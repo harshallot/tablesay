@@ -126,7 +126,7 @@ export async function POST(req: Request) {
     const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
     return textStream(async function* (signal) {
       const stream = await client.chat.completions.create({
-        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+        model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
         stream: true,
         max_tokens: 2500,
         reasoning_effort: "low",
@@ -186,7 +186,7 @@ export async function GET(req: Request) {
     return Response.json({ provider: process.env.THESYS_API_KEY ? "OpenUI Gateway" : process.env.ANTHROPIC_API_KEY ? "Claude" : "built-in", gemini: "no key set" });
   }
   const asked = new URL(req.url).searchParams.get("model") ?? "";
-  const model = /^[a-z0-9.-]{3,60}$/.test(asked) ? asked : process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const model = /^[a-z0-9.-]{3,60}$/.test(asked) ? asked : process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const client = new OpenAI({ apiKey: key, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
   const results = await Promise.all([
     probe("internet", async (signal) => (await fetch("https://www.gstatic.com/generate_204", { signal })).status),

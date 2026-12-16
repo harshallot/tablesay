@@ -37,7 +37,7 @@ Open http://localhost:3000.
 | `THESYS_API_KEY` | Uses the OpenUI Gateway. The default model, `google/gemini-3.6-flash-free`, is free. |
 | `OPENUI_MODEL` | Any Gateway model id. |
 | `GEMINI_API_KEY` | Calls Gemini through Google's OpenAI-compatible endpoint. A free Google AI Studio key works. |
-| `GEMINI_MODEL` | Any Gemini model id (`gemini-3.8-flash` by default). |
+| `GEMINI_MODEL` | Any Gemini model id (`gemini-3.5-flash-lite` by default). |
 | `ANTHROPIC_API_KEY` | Calls Claude directly instead (`claude-haiku-5-5` by default). |
 | `ANTHROPIC_MODEL` | Any Claude model id. |
 
