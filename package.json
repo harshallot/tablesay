@@ -1,0 +1,29 @@
+{
+  "name": "kesar-lantern-table",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A table menu that plans a meal for the whole group, built with OpenUI for Burn the Chat.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@openuidev/lang-core": "^1.3.0",
+    "@openuidev/react-lang": "^1.3.0",
+    "next": "^16.5.2",
+    "openai": "^6.49.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

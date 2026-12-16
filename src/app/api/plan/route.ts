@@ -1,0 +1,129 @@
+// POST /api/plan: the table's needs in, an OpenUI Lang program out, streamed as plain text.
+// The browser does all filtering and maths; the model only sees a short, pre-filtered menu.
+import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
+import { localPlan } from "@/lib/localPlanner";
+import { describeParty, menuLines, shortlist, type Party } from "@/lib/party";
+import { EMPTY_PARTY } from "@/lib/party";
+import { GATEWAY_SYSTEM_PROMPT, SYSTEM_PROMPT } from "@/lib/prompt";
+
+export const runtime = "nodejs";
+
+interface Body {
+  party?: Partial<Party>;
+  followUps?: string[];
+  currentTotal?: number;
+  previousPlan?: string;
+}
+
+const clean = (s: unknown, max = 200) => (typeof s === "string" ? s.slice(0, max) : "");
+
+function sanitize(input: Partial<Party> | undefined): Party {
+  const n = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+  const p = { ...EMPTY_PARTY, ...(input ?? {}) };
+  return {
+    nonveg: n(p.nonveg, 30),
+    veg: n(p.veg, 30),
+    jain: n(p.jain, 30),
+    vegan: n(p.vegan, 30),
+    kids: n(p.kids, 30),
+    budget: p.budget ? n(p.budget, 200000) : null,
+    spice: (["mild", "medium", "hot"] as const).includes(p.spice as "mild") ? p.spice : "medium",
+    avoid: Array.isArray(p.avoid) ? p.avoid.filter((a) => ["nuts", "dairy", "gluten", "shellfish", "egg", "sesame"].includes(a)) : [],
+    note: clean(p.note, 300),
+  };
+}
+
+function userMessage(party: Party, followUps: string[], previousPlan: string) {
+  const list = shortlist(party);
+  return [
+    `TABLE: ${describeParty(party)}`,
+    "",
+    "SHORTLIST (id|name|course|price|tags|description). Pick only from these:",
+    menuLines(list),
+    previousPlan ? `\nCURRENT PLAN:\n${previousPlan}` : "",
+    followUps.length ? `\nTHE TABLE NOW ASKS: ${followUps.map((f) => `"${f}"`).join(", then ")}. Rebuild the whole plan with that applied.` : "\nBuild the plan.",
+  ].join("\n");
+}
+
+const stripFences = (s: string) => s.replace(/^```[a-z-]*\n?/i, "").replace(/\n?```\s*$/, "");
+
+function textStream(gen: () => AsyncGenerator<string>, fallback: () => string): Response {
+  const enc = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let sent = 0;
+      let buffer = "";
+      try {
+        for await (const chunk of gen()) {
+          buffer += chunk;
+          // Hold back a possible opening code fence until we know what it is.
+          const out = stripFences(buffer);
+          if (out.length > sent && !/^`{1,3}[a-z-]*$/i.test(buffer.trim())) {
+            controller.enqueue(enc.encode(out.slice(sent)));
+            sent = out.length;
+          }
+        }
+      } catch (err) {
+        console.error("plan stream failed, using the built-in planner", err);
+        if (sent === 0) controller.enqueue(enc.encode(fallback()));
+      }
+      controller.close();
+    },
+  });
+  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-planner": "model" } });
+}
+
+export async function POST(req: Request) {
+  let body: Body = {};
+  try {
+    body = await req.json();
+  } catch {
+    // empty body is fine
+  }
+  const party = sanitize(body.party);
+  const followUps = (Array.isArray(body.followUps) ? body.followUps : []).slice(-5).map((f) => clean(f, 120)).filter(Boolean);
+  const previousPlan = clean(body.previousPlan, 4000);
+  const currentTotal = Number(body.currentTotal) || undefined;
+  const fallback = () => localPlan(party, followUps, currentTotal);
+
+  // 1. OpenUI Gateway (the Burn the Chat key). Free models are fine for this.
+  if (process.env.THESYS_API_KEY) {
+    const client = new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.OPENUI_BASE_URL || "https://api.thesys.dev/v1" });
+    return textStream(async function* () {
+      const stream = await client.chat.completions.create({
+        model: process.env.OPENUI_MODEL || "google/gemini-3.6-flash-free",
+        stream: true,
+        max_tokens: 1500,
+        messages: [
+          { role: "system", content: GATEWAY_SYSTEM_PROMPT },
+          { role: "user", content: userMessage(party, followUps, previousPlan) },
+        ],
+      });
+      for await (const part of stream) {
+        const t = part.choices[0]?.delta?.content;
+        if (t) yield t;
+      }
+    }, fallback);
+  }
+
+  // 2. Claude, called directly, if that is the key you have.
+  if (process.env.ANTHROPIC_API_KEY) {
+    const client = new Anthropic();
+    return textStream(async function* () {
+      const stream = client.messages.stream({
+        model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
+        max_tokens: 2000,
+        output_config: { effort: "low" },
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: userMessage(party, followUps, previousPlan) }],
+      } as Anthropic.MessageStreamParams);
+      for await (const event of stream) {
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+      }
+    }, fallback);
+  }
+
+  // 3. No key: the built-in planner writes the same kind of program, instantly.
+  return new Response(fallback(), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-planner": "built-in" } });
+}
