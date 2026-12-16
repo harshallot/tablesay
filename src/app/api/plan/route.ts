@@ -185,7 +185,8 @@ export async function GET(req: Request) {
   if (!key) {
     return Response.json({ provider: process.env.THESYS_API_KEY ? "OpenUI Gateway" : process.env.ANTHROPIC_API_KEY ? "Claude" : "built-in", gemini: "no key set" });
   }
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const asked = new URL(req.url).searchParams.get("model") ?? "";
+  const model = /^[a-z0-9.-]{3,60}$/.test(asked) ? asked : process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const client = new OpenAI({ apiKey: key, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
   const results = await Promise.all([
     probe("internet", async (signal) => (await fetch("https://www.gstatic.com/generate_204", { signal })).status),
