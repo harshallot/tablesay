@@ -48,14 +48,24 @@ function userMessage(party: Party, followUps: string[], previousPlan: string) {
 
 const stripFences = (s: string) => s.replace(/^```[a-z-]*\n?/i, "").replace(/\n?```\s*$/, "");
 
-function textStream(gen: () => AsyncGenerator<string>, fallback: () => string): Response {
+// Hosting platforms cut a request off at about 30 seconds, so give the model
+// 12 seconds to start and 24 to finish, then fall back to the built-in planner.
+const FIRST_TOKEN_MS = 12_000;
+const TOTAL_MS = 24_000;
+
+function textStream(gen: (signal: AbortSignal) => AsyncGenerator<string>, fallback: () => string, provider: string): Response {
   const enc = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       let sent = 0;
       let buffer = "";
+      const abort = new AbortController();
+      const started = Date.now();
+      const firstTimer = setTimeout(() => abort.abort(new Error("no first token in time")), FIRST_TOKEN_MS);
+      const totalTimer = setTimeout(() => abort.abort(new Error("took too long")), TOTAL_MS);
       try {
-        for await (const chunk of gen()) {
+        for await (const chunk of gen(abort.signal)) {
+          clearTimeout(firstTimer);
           buffer += chunk;
           // Hold back a possible opening code fence until we know what it is.
           const out = stripFences(buffer);
@@ -64,9 +74,13 @@ function textStream(gen: () => AsyncGenerator<string>, fallback: () => string): 
             sent = out.length;
           }
         }
+        console.log(`plan from ${provider} in ${Date.now() - started} ms, ${buffer.length} chars`);
       } catch (err) {
-        console.error("plan stream failed, using the built-in planner", err);
+        console.error(`plan from ${provider} failed after ${Date.now() - started} ms, using the built-in planner:`, err instanceof Error ? err.message : err);
         if (sent === 0) controller.enqueue(enc.encode(fallback()));
+      } finally {
+        clearTimeout(firstTimer);
+        clearTimeout(totalTimer);
       }
       controller.close();
     },
@@ -89,8 +103,8 @@ export async function POST(req: Request) {
 
   // 1. OpenUI Gateway (the Burn the Chat key). Free models are fine for this.
   if (process.env.THESYS_API_KEY) {
-    const client = new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.OPENUI_BASE_URL || "https://api.thesys.dev/v1" });
-    return textStream(async function* () {
+    const client = new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.OPENUI_BASE_URL || "https://api.thesys.dev/v1", maxRetries: 0 });
+    return textStream(async function* (signal) {
       const stream = await client.chat.completions.create({
         model: process.env.OPENUI_MODEL || "google/gemini-3.6-flash-free",
         stream: true,
@@ -99,18 +113,18 @@ export async function POST(req: Request) {
           { role: "system", content: GATEWAY_SYSTEM_PROMPT },
           { role: "user", content: userMessage(party, followUps, previousPlan) },
         ],
-      });
+      }, { signal });
       for await (const part of stream) {
         const t = part.choices[0]?.delta?.content;
         if (t) yield t;
       }
-    }, fallback);
+    }, fallback, "OpenUI Gateway");
   }
 
   // 2. Gemini, through Google's OpenAI-compatible endpoint (the free AI Studio key works here).
   if (process.env.GEMINI_API_KEY) {
-    const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/" });
-    return textStream(async function* () {
+    const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
+    return textStream(async function* (signal) {
       const stream = await client.chat.completions.create({
         model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
         stream: true,
@@ -120,29 +134,29 @@ export async function POST(req: Request) {
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: userMessage(party, followUps, previousPlan) },
         ],
-      });
+      }, { signal });
       for await (const part of stream) {
         const t = part.choices[0]?.delta?.content;
         if (t) yield t;
       }
-    }, fallback);
+    }, fallback, "Gemini");
   }
 
   // 3. Claude, called directly, if that is the key you have.
   if (process.env.ANTHROPIC_API_KEY) {
-    const client = new Anthropic();
-    return textStream(async function* () {
+    const client = new Anthropic({ maxRetries: 0 });
+    return textStream(async function* (signal) {
       const stream = client.messages.stream({
         model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
         max_tokens: 2000,
         output_config: { effort: "low" },
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: userMessage(party, followUps, previousPlan) }],
-      } as Anthropic.MessageStreamParams);
+      } as Anthropic.MessageStreamParams, { signal });
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       }
-    }, fallback);
+    }, fallback, "Claude");
   }
 
   // 4. No key: the built-in planner writes the same kind of program, instantly.
