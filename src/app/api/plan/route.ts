@@ -164,36 +164,51 @@ export async function POST(req: Request) {
 }
 
 // GET /api/plan?check=1: a quick health check of the model key, for setup only.
+// Every probe runs at once with an 8-second limit, so the whole check answers in about 8 seconds.
 // It reports the model in use, whether Google lists it, and how long a tiny call takes. It never returns the key.
+async function probe(name: string, run: (signal: AbortSignal) => Promise<unknown>) {
+  const started = Date.now();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(new Error("no answer in 8 s")), 8_000);
+  try {
+    return [name, { ms: Date.now() - started, ok: true, result: await run(abort.signal), done_ms: Date.now() - started }] as const;
+  } catch (err) {
+    return [name, { ms: Date.now() - started, ok: false, error: err instanceof Error ? err.message : String(err) }] as const;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function GET(req: Request) {
   if (new URL(req.url).searchParams.get("check") !== "1") return new Response("Not found", { status: 404 });
-  if (!process.env.GEMINI_API_KEY) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
     return Response.json({ provider: process.env.THESYS_API_KEY ? "OpenUI Gateway" : process.env.ANTHROPIC_API_KEY ? "Claude" : "built-in", gemini: "no key set" });
   }
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0, timeout: 20_000 });
-  const result: Record<string, unknown> = { provider: "Gemini", model };
-  try {
-    const ids: string[] = [];
-    for await (const m of client.models.list()) ids.push(m.id.replace(/^models\//, ""));
-    result.modelListed = ids.includes(model);
-    result.flashModels = ids.filter((id) => id.includes("flash")).slice(0, 15);
-  } catch (err) {
-    result.listError = err instanceof Error ? err.message : String(err);
-  }
-  for (const effort of ["low", "none"] as const) {
-    const started = Date.now();
-    try {
-      const r = await client.chat.completions.create({
-        model,
-        max_tokens: 20,
-        reasoning_effort: effort as "low",
-        messages: [{ role: "user", content: "Reply with the word OK." }],
+  const client = new OpenAI({ apiKey: key, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
+  const results = await Promise.all([
+    probe("internet", async (signal) => (await fetch("https://www.gstatic.com/generate_204", { signal })).status),
+    probe("models", async (signal) => {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key }, signal });
+      if (!r.ok) return { status: r.status, body: (await r.text()).slice(0, 300) };
+      const j = (await r.json()) as { models?: { name: string }[] };
+      const ids = (j.models ?? []).map((m) => m.name.replace(/^models\//, ""));
+      return { status: r.status, modelListed: ids.includes(model), flash: ids.filter((id) => id.includes("flash")).slice(0, 15) };
+    }),
+    probe("native_call", async (signal) => {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: "Reply with the word OK." }] }] }),
+        signal,
       });
-      result[`call_${effort}`] = { ms: Date.now() - started, text: r.choices[0]?.message?.content ?? null };
-    } catch (err) {
-      result[`call_${effort}`] = { ms: Date.now() - started, error: err instanceof Error ? err.message : String(err) };
-    }
-  }
-  return Response.json(result, { headers: { "cache-control": "no-store" } });
+      return { status: r.status, body: (await r.text()).slice(0, 300) };
+    }),
+    probe("openai_compat_call", async (signal) => {
+      const r = await client.chat.completions.create({ model, max_tokens: 50, reasoning_effort: "low", messages: [{ role: "user", content: "Reply with the word OK." }] }, { signal });
+      return r.choices[0]?.message?.content ?? null;
+    }),
+  ]);
+  return Response.json({ provider: "Gemini", model, ...Object.fromEntries(results) }, { headers: { "cache-control": "no-store" } });
 }
