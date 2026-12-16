@@ -2,8 +2,9 @@
 // The browser does all filtering and maths; the model only sees a short, pre-filtered menu.
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
+import { trimToBudget } from "@/lib/budgetTrim";
 import { localPlan } from "@/lib/localPlanner";
-import { describeParty, menuLines, shortlist, type Party } from "@/lib/party";
+import { describeParty, headcount, menuLines, shortlist, type Party } from "@/lib/party";
 import { EMPTY_PARTY } from "@/lib/party";
 import { GATEWAY_SYSTEM_PROMPT, SYSTEM_PROMPT } from "@/lib/prompt";
 
@@ -53,7 +54,9 @@ const stripFences = (s: string) => s.replace(/^```[a-z-]*\n?/i, "").replace(/\n?
 const FIRST_TOKEN_MS = 12_000;
 const TOTAL_MS = 24_000;
 
-function textStream(gen: (signal: AbortSignal) => AsyncGenerator<string>, fallback: () => string, provider: string): Response {
+// With finish set, the whole program is collected first and passed through it (used to fit a budget),
+// so the plan arrives in one piece instead of streaming. The fast models used here take a second or two.
+function textStream(gen: (signal: AbortSignal) => AsyncGenerator<string>, fallback: () => string, provider: string, finish?: (text: string) => string): Response {
   const enc = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -69,10 +72,16 @@ function textStream(gen: (signal: AbortSignal) => AsyncGenerator<string>, fallba
           buffer += chunk;
           // Hold back a possible opening code fence until we know what it is.
           const out = stripFences(buffer);
-          if (out.length > sent && !/^`{1,3}[a-z-]*$/i.test(buffer.trim())) {
+          if (!finish && out.length > sent && !/^`{1,3}[a-z-]*$/i.test(buffer.trim())) {
             controller.enqueue(enc.encode(out.slice(sent)));
             sent = out.length;
           }
+        }
+        if (finish) {
+          const out = stripFences(buffer).trim();
+          if (!out) throw new Error("empty answer");
+          controller.enqueue(enc.encode(finish(out)));
+          sent = out.length;
         }
         console.log(`plan from ${provider} in ${Date.now() - started} ms, ${buffer.length} chars`);
       } catch (err) {
@@ -100,6 +109,7 @@ export async function POST(req: Request) {
   const previousPlan = clean(body.previousPlan, 4000);
   const currentTotal = Number(body.currentTotal) || undefined;
   const fallback = () => localPlan(party, followUps, currentTotal);
+  const fitBudget = party.budget ? (text: string) => trimToBudget(text, party.budget, headcount(party)) : undefined;
 
   // 1. OpenUI Gateway (the Burn the Chat key). Free models are fine for this.
   if (process.env.THESYS_API_KEY) {
@@ -118,7 +128,7 @@ export async function POST(req: Request) {
         const t = part.choices[0]?.delta?.content;
         if (t) yield t;
       }
-    }, fallback, "OpenUI Gateway");
+    }, fallback, "OpenUI Gateway", fitBudget);
   }
 
   // 2. Gemini, through Google's OpenAI-compatible endpoint (the free AI Studio key works here).
@@ -139,7 +149,7 @@ export async function POST(req: Request) {
         const t = part.choices[0]?.delta?.content;
         if (t) yield t;
       }
-    }, fallback, "Gemini");
+    }, fallback, "Gemini", fitBudget);
   }
 
   // 3. Claude, called directly, if that is the key you have.
@@ -156,7 +166,7 @@ export async function POST(req: Request) {
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       }
-    }, fallback, "Claude");
+    }, fallback, "Claude", fitBudget);
   }
 
   // 4. No key: the built-in planner writes the same kind of program, instantly.
