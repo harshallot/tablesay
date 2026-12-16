@@ -162,3 +162,38 @@ export async function POST(req: Request) {
   // 4. No key: the built-in planner writes the same kind of program, instantly.
   return new Response(fallback(), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-planner": "built-in" } });
 }
+
+// GET /api/plan?check=1: a quick health check of the model key, for setup only.
+// It reports the model in use, whether Google lists it, and how long a tiny call takes. It never returns the key.
+export async function GET(req: Request) {
+  if (new URL(req.url).searchParams.get("check") !== "1") return new Response("Not found", { status: 404 });
+  if (!process.env.GEMINI_API_KEY) {
+    return Response.json({ provider: process.env.THESYS_API_KEY ? "OpenUI Gateway" : process.env.ANTHROPIC_API_KEY ? "Claude" : "built-in", gemini: "no key set" });
+  }
+  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0, timeout: 20_000 });
+  const result: Record<string, unknown> = { provider: "Gemini", model };
+  try {
+    const ids: string[] = [];
+    for await (const m of client.models.list()) ids.push(m.id.replace(/^models\//, ""));
+    result.modelListed = ids.includes(model);
+    result.flashModels = ids.filter((id) => id.includes("flash")).slice(0, 15);
+  } catch (err) {
+    result.listError = err instanceof Error ? err.message : String(err);
+  }
+  for (const effort of ["low", "none"] as const) {
+    const started = Date.now();
+    try {
+      const r = await client.chat.completions.create({
+        model,
+        max_tokens: 20,
+        reasoning_effort: effort as "low",
+        messages: [{ role: "user", content: "Reply with the word OK." }],
+      });
+      result[`call_${effort}`] = { ms: Date.now() - started, text: r.choices[0]?.message?.content ?? null };
+    } catch (err) {
+      result[`call_${effort}`] = { ms: Date.now() - started, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  return Response.json(result, { headers: { "cache-control": "no-store" } });
+}
