@@ -107,7 +107,28 @@ export async function POST(req: Request) {
     }, fallback);
   }
 
-  // 2. Claude, called directly, if that is the key you have.
+  // 2. Gemini, through Google's OpenAI-compatible endpoint (the free AI Studio key works here).
+  if (process.env.GEMINI_API_KEY) {
+    const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/" });
+    return textStream(async function* () {
+      const stream = await client.chat.completions.create({
+        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+        stream: true,
+        max_tokens: 2500,
+        reasoning_effort: "low",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userMessage(party, followUps, previousPlan) },
+        ],
+      });
+      for await (const part of stream) {
+        const t = part.choices[0]?.delta?.content;
+        if (t) yield t;
+      }
+    }, fallback);
+  }
+
+  // 3. Claude, called directly, if that is the key you have.
   if (process.env.ANTHROPIC_API_KEY) {
     const client = new Anthropic();
     return textStream(async function* () {
@@ -124,6 +145,6 @@ export async function POST(req: Request) {
     }, fallback);
   }
 
-  // 3. No key: the built-in planner writes the same kind of program, instantly.
+  // 4. No key: the built-in planner writes the same kind of program, instantly.
   return new Response(fallback(), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-planner": "built-in" } });
 }
