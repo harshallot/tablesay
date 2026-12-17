@@ -11,7 +11,9 @@ import {
 } from "@/lib/table";
 import { startFresh } from "@/lib/stores";
 import { showToast } from "@/lib/toast";
+import { useStrings } from "@/lib/useLang";
 import { DietMark, money } from "./marks";
+import { ServerView } from "./StaffView";
 
 const GROUPS: [string, (c: string) => boolean][] = [
   ["Starters and snacks", (c) => c === "starter" || c === "snack"],
@@ -23,6 +25,8 @@ const GROUPS: [string, (c: string) => boolean][] = [
 
 export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => void; onPlanMains: () => void }) {
   const t = useTable();
+  const s = useStrings();
+  const [staff, setStaff] = useState(false);
   const [breadText, setBreadText] = useState("");
   const [lastBreads, setLastBreads] = useState<string[]>([]);
   const [newName, setNewName] = useState("");
@@ -78,7 +82,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="order-title" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
-          <h2 id="order-title">Your order · Table {t.table}</h2>
+          <h2 id="order-title">{s.yourOrder} · {s.table(t.table)}</h2>
           <button ref={closeRef} className="link" onClick={onClose}>Close</button>
         </div>
         {t.review.length > 0 && (
@@ -86,6 +90,9 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
             These saved items aren&apos;t on today&apos;s menu: {t.review.join(", ")}.{" "}
             <button className="link small" onClick={clearReview}>OK</button>
           </div>
+        )}
+        {t.lines.length > 0 && (
+          <button className="primary wide show-server" onClick={() => setStaff(true)}>{s.showServer}</button>
         )}
         {!t.lines.length && !t.bar.length && <p className="muted">Nothing here yet. Tap + on any dish, or let us help you order.</p>}
 
@@ -103,7 +110,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
                     <DietMark dish={d} />
                     <div>
                       <div>{d.name}</div>
-                      {l.prep && <span className="line-prep">{prepNote(l.dishId, l.prep)}</span>}
+                      {l.prep && <span className="line-prep">{prepNote(l.dishId, l.prep)} · {s.awaitingKitchen}</span>}
                       {perPerson || l.who ? who(l.who, (v) => setLineWho(l.key, v), `For whom: ${d.name}`) : <div className="who">{d.portion}</div>}
                     </div>
                     <div className="stepper" role="group" aria-label={`${d.name} quantity`}>
@@ -209,6 +216,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
         <button className="link wide" onClick={() => { startFresh(); onClose(); showToast("New table. Everything from before is cleared.", () => undo()); }}>Start a new table</button>
         <p className="tiny muted" style={{ textAlign: "center" }}>This is a draft on this phone. Show it to your server to place the order.</p>
       </div>
+      {staff && <div onClick={(e) => e.stopPropagation()}><ServerView onClose={() => setStaff(false)} /></div>}
     </div>
   );
 }

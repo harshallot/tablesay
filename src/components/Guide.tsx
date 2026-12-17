@@ -1,0 +1,360 @@
+"use client";
+// The guide: one request, one view, one main action. The phone reads the request, works out the dishes
+// and the action from the menu, and asks the server to arrange the view. Adding always goes through the
+// table's checked add, once per proposal.
+import { Renderer } from "@openuidev/react-lang";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DISH_BY_ID, MENU } from "@/data/menu";
+import { ALLERGEN_WORDS, getLang, setLang, strings, type Lang } from "@/lib/i18n";
+import { useLang } from "@/lib/useLang";
+import { composable, localCompose, validateProgram } from "@/lib/guide/compose";
+import { GuideContext, guideLibrary, metaLine } from "@/lib/guide/library";
+import { guideSchema } from "@/lib/guide/serverLibrary";
+import { buildIndex, EMPTY_GUIDE, normalize, type GuideState } from "@/lib/guide/state";
+import { computeTurn, type Action, type Turn } from "@/lib/guide/turn";
+import { addLines, undo, useTable } from "@/lib/table";
+import { LangSwitch } from "./LangSwitch";
+import { DietMark, money } from "./marks";
+import { AllergyQuestion } from "./StaffView";
+
+const INDEX = buildIndex(MENU);
+const CLIENT_TIMEOUT_MS = 12000;
+// The guide remembers the table's context (people, limits) while the page is open.
+let remembered: GuideState | null = null;
+
+type View = { program: string | null; source: "generated" | "local" | "fallback" | null; loading: boolean };
+
+export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
+  initialText?: string;
+  onClose: () => void;
+  onOpenDish: (id: string, prep?: "jain" | "vegan") => void;
+  onPlan: (text: string) => void;
+}) {
+  const lang = useLang();
+  const t = strings(lang);
+  const table = useTable();
+  const draft = useMemo(() => table.lines.map((l) => ({ dishId: l.dishId, prep: l.prep ?? null })), [table.lines]);
+  const [state, setState] = useState<GuideState>(() => ({ ...(remembered ?? EMPTY_GUIDE), lang: getLang() }));
+  const [view, setView] = useState<View>({ program: null, source: null, loading: false });
+  const [text, setText] = useState("");
+  const [qty, setQty] = useState<number | null>(null);
+  const [added, setAdded] = useState<{ id: string; text: string; canUndo: boolean } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const latest = useRef(0);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const turn = useMemo(() => computeTurn(state, draft), [state, draft]);
+
+  useEffect(() => {
+    backRef.current?.focus();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  useEffect(() => {
+    remembered = state;
+  }, [state]);
+
+  /** Show this request's view: the phone's own at once if no model is needed, otherwise ask the server. */
+  const apply = useCallback(async (next: GuideState) => {
+    latest.current = next.seq;
+    setState(next);
+    setQty(null);
+    setAdded(null);
+    if (next.lang !== getLang()) setLang(next.lang);
+    const nextTurn = computeTurn(next, draft);
+    const local = localCompose(nextTurn, next.lang);
+    if (!composable(nextTurn) || !local) {
+      setView({ program: null, source: null, loading: false });
+      return;
+    }
+    setView({ program: null, source: null, loading: true });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS);
+    let program = local;
+    let source: View["source"] = "local";
+    try {
+      // Only the understood request goes to the server: no typed words, no names.
+      const { lang: l, people, goal, budget, mild, allergens, scope, focus, kinds, seen, widen, seq } = next;
+      const res = await fetch("/api/guide", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ state: { lang: l, people, goal, budget, mild, allergens, scope, focus, kinds, seen, widen, seq } }),
+        signal: ctrl.signal,
+      });
+      const body = (await res.json()) as { program?: string | null; source?: View["source"]; seq?: number };
+      if (latest.current !== next.seq || body.seq !== next.seq) return; // a newer request has taken over
+      // Checked again here against this phone's menu and request, whatever the server said.
+      if (body.program) {
+        const checked = validateProgram(body.program, nextTurn, guideSchema);
+        if (checked.ok) {
+          program = checked.program;
+          source = body.source === "generated" ? "generated" : "local";
+        }
+      }
+    } catch {
+      if (latest.current !== next.seq) return;
+    } finally {
+      clearTimeout(timer);
+    }
+    setView({ program, source, loading: false });
+  }, [draft]);
+
+  const submit = useCallback((raw: string) => {
+    const said = raw.trim();
+    if (!said) return;
+    const next = normalize(said, { ...state, lang: getLang() }, INDEX);
+    if (next.goal === "plan") {
+      onPlan(said);
+      return;
+    }
+    setText("");
+    void apply(next);
+  }, [state, apply, onPlan]);
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    if (initialText) submit(initialText);
+  }, [initialText, submit]);
+
+  const step = (patch: Partial<GuideState>) => void apply({ ...state, ...patch, seq: state.seq + 1, direct: [] });
+
+  const commit = (a: Extract<Action, { kind: "add" }>, n: number | null) => {
+    const adds = a.adds.map((x, i) => ({ dishId: x.dishId, qty: i === 0 && n ? n : x.qty, prep: x.prep, price: x.price }));
+    const id = n && n !== a.adds[0].qty ? `${a.id}.q${n}` : a.id;
+    const r = addLines(adds, { id, title: adds.map((x) => `${x.qty} × ${DISH_BY_ID[x.dishId].name}`).join(", "), course: "guide", held: turn.held.map((h) => h.dishId) });
+    if (r.ok) return setAdded({ id, text: t.addedToOrder, canUndo: true });
+    const name = r.dishId ? DISH_BY_ID[r.dishId]?.name ?? "" : "";
+    setAdded({
+      id,
+      canUndo: false,
+      text: r.problem === "duplicate" ? t.alreadyAdded : r.problem === "price" ? t.priceChanged(name) : r.problem === "unavailable" || r.problem === "unknown" ? t.unavailable(name) : t.checkKitchen,
+    });
+  };
+
+  const chips: { key: string; label: string; clear: Partial<GuideState> }[] = [];
+  if (state.people) chips.push({ key: "p", label: t.people(state.people), clear: { people: null } });
+  if (state.budget) chips.push({ key: "b", label: t.upTo(state.budget), clear: { budget: null } });
+  if (state.mild) chips.push({ key: "m", label: t.mild, clear: { mild: false } });
+  for (const a of state.allergens) chips.push({ key: `a-${a}`, label: t.allergy(ALLERGEN_WORDS[lang][a] ?? a), clear: { allergens: state.allergens.filter((x) => x !== a) } });
+
+  const ctx = useMemo(() => ({ turn, lang, onView: (id: string) => onOpenDish(id) }), [turn, lang, onOpenDish]);
+  const nothing = state.seq > 0 && !view.loading && !view.program && turn.action.kind === "menu";
+
+  return (
+    <div className="sheet-backdrop">
+      <div className="sheet full guide-sheet" role="dialog" aria-modal="true" aria-label={t.helpTitle}>
+        <div className="sheet-head">
+          <button ref={backRef} className="link" onClick={onClose}>← {t.menu}</button>
+          <LangSwitch lang={lang} onPick={(l) => { setLang(l); setState((s) => ({ ...s, lang: l })); if (state.seq) void apply({ ...state, lang: l, seq: state.seq + 1, direct: [] }); }} />
+        </div>
+
+        {chips.length > 0 && (
+          <div className="context-chips" aria-label={t.forN(state.people ?? 0)}>
+            {chips.map((c) => (
+              <button key={c.key} className="chip small removable" onClick={() => step(c.clear)} aria-label={t.removeContext(c.label)}>
+                {c.label} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="decision" aria-live="polite" aria-busy={view.loading}>
+          {view.loading && (
+            <>
+              <p className="muted small">{t.thinking}</p>
+              <div className="skeleton" style={{ height: 180 }} />
+            </>
+          )}
+          {!view.loading && view.program && (
+            <GuideContext.Provider value={ctx}>
+              <Renderer key={`${state.seq}-${lang}`} response={view.program} library={guideLibrary} isStreaming={false} />
+            </GuideContext.Provider>
+          )}
+          {turn.goal === "direct" && turn.direct.length > 0 && <DirectLines turn={turn} lang={lang} qty={qty} onQty={setQty} />}
+          {turn.goal === "allergy" && (
+            <section className="hold">
+              <h2>{t.checkKitchen}</h2>
+              {turn.held.map((h) => (
+                <p key={h.dishId}>{t.allergyLead(h.allergens.map((a) => ALLERGEN_WORDS[lang][a] ?? a).join(", "), DISH_BY_ID[h.dishId].name)}</p>
+              ))}
+              <p>{t.allergyBody}</p>
+            </section>
+          )}
+          {turn.held.length > 0 && turn.goal !== "allergy" && (
+            <p className="note allergy">{turn.held.map((h) => t.allergyLead(h.allergens.map((a) => ALLERGEN_WORDS[lang][a] ?? a).join(", "), DISH_BY_ID[h.dishId].name)).join(" ")} {t.allergyBody}</p>
+          )}
+          {turn.missing.length > 0 && <p className="note">{turn.missing.map((id) => t.unavailable(DISH_BY_ID[id]?.name ?? id)).join(" ")}</p>}
+          {turn.inDraft.length > 0 && <p className="note">{t.inOrderAlready(turn.inDraft.map((id) => DISH_BY_ID[id].name).join(", "))}</p>}
+          {nothing && <p className="muted">{t.nothingFound}</p>}
+        </div>
+
+        {!view.loading && (
+          <ActionArea
+            turn={turn}
+            state={state}
+            lang={lang}
+            qty={qty}
+            added={added}
+            onCommit={commit}
+            onUndo={() => { undo(); setAdded(null); }}
+            onStep={step}
+            onOpenDish={onOpenDish}
+            onAsk={() => setAsking(true)}
+            onMenu={onClose}
+            onPlan={() => onPlan("")}
+          />
+        )}
+
+        {view.source && !view.loading && <p className="planned-by">{view.source === "generated" ? t.arrangedAI : t.arrangedLocal}</p>}
+
+        <form className="ask-box" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
+          <label className="sr-only" htmlFor="guide-ask">{t.askPlaceholder}</label>
+          <input id="guide-ask" className="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={t.askPlaceholder} maxLength={300} enterKeyHint="send" autoComplete="off" />
+          <button className="primary" type="submit" disabled={!text.trim()}>{t.ask}</button>
+        </form>
+      </div>
+      {asking && <AllergyQuestion allergens={state.allergens} dishIds={turn.allowed} onClose={() => setAsking(false)} />}
+    </div>
+  );
+}
+
+function DirectLines({ turn, lang, qty, onQty }: { turn: Turn; lang: Lang; qty: number | null; onQty: (n: number) => void }) {
+  const t = strings(lang);
+  const [editing, setEditing] = useState(false);
+  return (
+    <section className="direct">
+      {turn.direct.map((l, i) => {
+        const d = DISH_BY_ID[l.dishId];
+        const n = i === 0 && qty ? qty : l.qty;
+        return (
+          <div key={l.dishId} className="direct-line">
+            <div className="focus-title">
+              <h3><DietMark dish={d} /> {n} × {d.name}</h3>
+              <span className="price">{money(d.price * n)}</span>
+            </div>
+            <p className="focus-meta">{t.each(n, d.price)} · {metaLine(d, lang)}</p>
+            {l.prep && <p className="focus-meta">{l.prep === "jain" ? t.jainRequested : t.veganRequested}{(l.prep === "jain" ? d.jainChange : d.veganChange) ? `: ${l.prep === "jain" ? d.jainChange : d.veganChange}` : ""}</p>}
+            <p className="focus-taste">{d.desc}</p>
+            {i === 0 && turn.direct.length === 1 && (editing ? (
+              <div className="stepper" role="group" aria-label={t.quantity}>
+                <button onClick={() => onQty(Math.max(1, n - 1))} aria-label="−1">−</button>
+                <span className="num" aria-live="polite">{n}</span>
+                <button onClick={() => onQty(Math.min(40, n + 1))} aria-label="+1">+</button>
+              </div>
+            ) : (
+              <button className="link small" onClick={() => setEditing(true)}>{t.changeQty}</button>
+            ))}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function ActionArea(p: {
+  turn: Turn; state: GuideState; lang: Lang; qty: number | null; added: { id: string; text: string; canUndo: boolean } | null;
+  onCommit: (a: Extract<Action, { kind: "add" }>, n: number | null) => void; onUndo: () => void;
+  onStep: (patch: Partial<GuideState>) => void; onOpenDish: (id: string, prep?: "jain" | "vegan") => void;
+  onAsk: () => void; onMenu: () => void; onPlan: () => void;
+}) {
+  const { turn, state, lang } = p;
+  const t = strings(lang);
+  const a = turn.action;
+  const name = (id: string) => DISH_BY_ID[id]?.name ?? id;
+  const foot = (s: string) => <p className="tiny muted center">{s}</p>;
+
+  if (p.added) {
+    return (
+      <div className="actions">
+        <p className="added" role="status">{p.added.text}{p.added.canUndo && <> <button className="link small" onClick={p.onUndo}>{t.undo}</button></>}</p>
+        <button className="secondary wide" onClick={p.onMenu}>{t.menu}</button>
+        {foot(t.savedOnPhone)}
+      </div>
+    );
+  }
+
+  if (a.kind === "add") {
+    const n = p.qty ?? a.adds[0].qty;
+    const total = a.adds.reduce((sum, x, i) => sum + x.price * (i === 0 ? n : x.qty), 0);
+    let label: string;
+    let note: string;
+    if (turn.goal === "tasting") {
+      label = a.only && a.adds.length === 1 ? t.addOnly(name(a.adds[0].dishId), total) : t.addTheN(a.adds.length, total);
+      const left = turn.tasting?.left;
+      note = a.only ? `${t.orderUnchanged} ${t.keepBrowsing}` : left && left > 0 ? t.budgetLeft(left) : t.notSent;
+    } else if (turn.goal === "direct") {
+      label = a.adds.length === 1 && n > 1 ? t.addN(n, total) : a.adds.length === 1 ? t.addPlate(n, a.adds[0].prep, total) : t.addTheN(a.adds.length, total);
+      note = t.notSent;
+    } else {
+      label = t.addOne(total);
+      note = t.notSent;
+    }
+    return (
+      <div className="actions">
+        {turn.more.includes("widen") && (
+          <div className="question">
+            <p>{t.widenAsk}</p>
+            <button className="link small" onClick={() => p.onStep({ widen: true })}>{t.widenLink}</button>
+          </div>
+        )}
+        <button className="primary wide" onClick={() => p.onCommit(a, p.qty)}>{label}</button>
+        {foot(note)}
+      </div>
+    );
+  }
+
+  if (a.kind === "compare") {
+    return (
+      <div className="actions">
+        <div className="link-row">
+          {turn.more.includes("another") && <button className="link" onClick={() => p.onStep({ seen: [...state.seen, turn.lead!] })}>{t.seeAnother}</button>}
+          {turn.more.includes("add-one") && turn.lead && (
+            <button className="link" onClick={() => p.onCommit({ kind: "add", id: `g${state.seq}-${turn.lead}.1.r`, adds: [{ dishId: turn.lead!, qty: 1, prep: null, price: DISH_BY_ID[turn.lead!].price }], total: DISH_BY_ID[turn.lead!].price, only: false }, null)}>{t.addToOrder}</button>
+          )}
+        </div>
+        <button className="primary wide" onClick={() => p.onStep({ goal: "compare", focus: a.dishIds })}>{t.compareWith(name(a.dishIds[1]))}</button>
+        {foot(t.justBrowsing)}
+      </div>
+    );
+  }
+
+  if (a.kind === "inspect") {
+    return (
+      <div className="actions">
+        <p className="small muted">{t.inspect}</p>
+        <div className="row-actions">
+          {a.dishIds.map((id) => <button key={id} className="secondary" onClick={() => p.onOpenDish(id)}>{t.view} {name(id)}</button>)}
+        </div>
+        {turn.more.includes("try-both") && (
+          <button className="link wide" onClick={() => p.onStep({ goal: "tasting", focus: a.dishIds, kinds: a.dishIds.length })}>{t.tryBoth}</button>
+        )}
+      </div>
+    );
+  }
+
+  if (a.kind === "view") {
+    return (
+      <div className="actions">
+        <button className="primary wide" onClick={() => p.onOpenDish(a.dishId)}>{t.view} {name(a.dishId)}</button>
+      </div>
+    );
+  }
+
+  if (a.kind === "staff") {
+    return (
+      <div className="actions">
+        <button className="primary wide" onClick={p.onAsk}>{t.showQuestion}</button>
+        {foot(t.guestNote)}
+      </div>
+    );
+  }
+
+  return (
+    <div className="actions">
+      <button className="secondary wide" onClick={p.onMenu}>{t.menu}</button>
+      <button className="link wide" onClick={p.onPlan}>{t.planInstead}</button>
+    </div>
+  );
+}

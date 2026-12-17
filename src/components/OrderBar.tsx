@@ -1,11 +1,13 @@
 "use client";
 import { barTotal, foodTotal, plateCount, useTable } from "@/lib/table";
+import { useStrings } from "@/lib/useLang";
 import { hideToast, useToast } from "@/lib/toast";
 import { money } from "./marks";
 
 export function OrderBar({ onOpen }: { onOpen: () => void }) {
   const table = useTable();
   const toast = useToast();
+  const s = useStrings();
   const count = plateCount(table);
   const total = foodTotal(table) + barTotal(table);
   return (
@@ -20,8 +22,8 @@ export function OrderBar({ onOpen }: { onOpen: () => void }) {
       )}
       {count > 0 && (
         <div className="order-bar-inner">
-          <button className="order-btn" onClick={onOpen} aria-label={`Your order: ${count} items, ${money(total)} so far`}>
-            <span>Your order <span className="sub">· {count} {count === 1 ? "item" : "items"}</span></span>
+          <button className="order-btn" onClick={onOpen} aria-label={`${s.yourOrder}: ${s.items(count)}, ${money(total)}`}>
+            <span>{s.yourOrder} <span className="sub">· {s.items(count)}</span></span>
             <span className="num">{money(total)}</span>
           </button>
         </div>

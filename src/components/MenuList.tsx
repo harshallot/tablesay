@@ -4,11 +4,12 @@ import { memo, useDeferredValue, useMemo, useState } from "react";
 import { MENU, SECTIONS, jainOk, rowDetail, searchDishes, veganOk, type Dish } from "@/data/menu";
 import { addDish, getTable, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
 import { showToast } from "@/lib/toast";
+import { useStrings } from "@/lib/useLang";
 import { DietMark, Heat, money } from "./marks";
 import { Heart, Search } from "./icons";
 
 type Filter = "veg" | "jain" | "vegan" | "mild" | "saved";
-const FILTERS: [Filter, string][] = [["veg", "Veg"], ["jain", "Jain"], ["vegan", "Vegan"], ["mild", "Not spicy"], ["saved", "Saved"]];
+const FILTERS: Filter[] = ["veg", "jain", "vegan", "mild", "saved"];
 
 const BY_SECTION = new Map<string, Dish[]>(SECTIONS.map((s) => [s, MENU.filter((d) => d.category === s)]));
 
@@ -34,10 +35,10 @@ function prepFor(d: Dish, f: Set<Filter>): Prep | null {
   return null;
 }
 
-const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish) => void; prep: Prep | null }) {
+const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish, prep?: Prep | null) => void; prep: Prep | null }) {
   return (
     <li className="row">
-      <button className="row-main" onClick={() => onOpen(dish)} aria-label={`${dish.name}, ${money(dish.price)}. Yeh kya hai?`}>
+      <button className="row-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}. Yeh kya hai?`}>
         <div className="row-title">
           <DietMark dish={dish} />
           <span className="row-name">{dish.name}</span>
@@ -54,7 +55,7 @@ const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { 
         <button className={`icon-btn heart ${saved ? "on" : ""}`} aria-pressed={saved} aria-label={saved ? `Unsave ${dish.name}` : `Save ${dish.name} as an idea`} onClick={() => toggleShortlist(dish.id)}>
           <Heart on={saved} />
         </button>
-        <button className={`add-btn ${inOrder ? "has" : ""}`} aria-label={`Add ${dish.name}${prep ? `, ${prep} preparation` : ""}${inOrder ? `, ${inOrder} in your order` : ""}`} onClick={() => add(dish, prep)}>
+        <button className={`add-btn ${inOrder ? "has" : ""}`} aria-label={`Add ${dish.name}${prep ? `, ${prep} preparation` : ""}${inOrder ? `, ${inOrder} in your order` : ""}`} onClick={() => (prep ? onOpen(dish, prep) : add(dish))}>
           {inOrder ? inOrder : "+"}
         </button>
       </div>
@@ -62,8 +63,9 @@ const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { 
   );
 });
 
-export function MenuList({ onOpen }: { onOpen: (d: Dish) => void }) {
+export function MenuList({ onOpen }: { onOpen: (d: Dish, prep?: Prep | null) => void }) {
   const table = useTable();
+  const t = useStrings();
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query);
   const [filters, setFilters] = useState<Set<Filter>>(new Set());
@@ -104,7 +106,7 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish) => void }) {
     <section className="menu" aria-label="Menu">
       <div className="search">
         <label htmlFor="menu-search" className="sr-only">Search the menu</label>
-        <input id="menu-search" type="search" inputMode="search" autoComplete="off" placeholder="Search paneer, vada pav, lassi…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input id="menu-search" type="search" inputMode="search" autoComplete="off" placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
         {query ? (
           <button className="clear" aria-label="Clear search" onClick={() => setQuery("")}>✕</button>
         ) : (
@@ -112,9 +114,9 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish) => void }) {
         )}
       </div>
       <div className="filters" role="group" aria-label="Filters">
-        {FILTERS.map(([f, label]) => (
+        {FILTERS.map((f) => (
           <button key={f} className="chip" aria-pressed={filters.has(f)} onClick={() => toggleFilter(f)}>
-            {label}{f === "saved" && table.shortlist.length ? ` · ${table.shortlist.length}` : ""}
+            {t.filters[f]}{f === "saved" && table.shortlist.length ? ` · ${table.shortlist.length}` : ""}
           </button>
         ))}
       </div>

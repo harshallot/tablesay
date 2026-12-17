@@ -1,5 +1,6 @@
 "use client";
 // "Help us order": tap once, speak, tap Done. Or type and tap. The mic opens only after a tap.
+import { useStrings } from "@/lib/useLang";
 import { useEffect, useRef, useState } from "react";
 import { CAP_S, WARN_S, canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
 import { startFresh } from "@/lib/stores";
@@ -36,14 +37,15 @@ export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; o
     onType();
   };
   const left = CAP_S - v.seconds;
+  const t = useStrings();
 
   return (
     <section className="help" aria-labelledby="help-title">
       <div className="help-grid">
         <div>
-          <h1 id="help-title">Help us order</h1>
-          <p>Tell us who&apos;s eating and what you&apos;re in the mood for.</p>
-          <p className="example">“Six of us, two veg. Starters first.”</p>
+          <h1 id="help-title">{t.helpTitle}</h1>
+          <p>{t.helpLine}</p>
+          <p className="example">{t.helpExample}</p>
         </div>
         <ServingHand className="help-art" />
       </div>
@@ -53,11 +55,11 @@ export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; o
           <div className="help-actions">
             {v.enabled && (
               <button type="button" className="btn-talk" onClick={() => void v.start()}>
-                <Mic /> Tap to talk
+                <Mic /> {t.talk}
               </button>
             )}
             <button type="button" className={v.enabled ? "btn-type" : "btn-talk"} onClick={onType}>
-              <Pencil /> Type or tap
+              <Pencil /> {t.type}
             </button>
           </div>
           {v.enabled && <p className="help-fine">Tap, speak, then Done. Done sends the clip to Gemini to read.</p>}

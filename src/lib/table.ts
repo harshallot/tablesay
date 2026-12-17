@@ -145,17 +145,82 @@ export function prepNote(dishId: string, prep: Prep | null | undefined): string 
 }
 const samePrep = (a: Prep | null | undefined, b: Prep | null | undefined) => (a ?? null) === (b ?? null);
 
+// ---------- one add path ----------
+// Every add (a row's +, the dish sheet, a planned round, a guided proposal) goes through checkAdd, so the
+// same dish, preparation and price rules hold everywhere. A Jain or vegan request on a dish that is only
+// changed "on request" stays its own line and is never merged into a regular plate.
+
+export type AddProblem = "unknown" | "unavailable" | "alcohol" | "qty" | "prep" | "price" | "held";
+export interface AddRequest { dishId: string; qty: number; prep?: Prep | null; who?: string | null; price?: number }
+export interface CheckedAdd { dishId: string; qty: number; prep: Prep | null; who: string | null }
+
+/** The preparation that goes on the line: a Jain or vegan request only where the kitchen lists that change. */
+export function resolvePrep(d: { jain: string; vegan: string }, prep: Prep | null | undefined): Prep | null | "invalid" {
+  if (!prep) return null;
+  const v = prep === "jain" ? d.jain : d.vegan;
+  if (v === "on_request") return prep;
+  if (v === "yes") return null; // already Jain or vegan as served: a regular plate is the same food
+  return "invalid";
+}
+
+/**
+ * Checks one add against today's menu. `price` is the price the guest was shown: if the menu has moved
+ * since, the add stops so they see the new price first. `held` lists dish ids on hold for an allergy.
+ */
+export function checkAdd(a: AddRequest, held: readonly string[] = []): { ok: true; line: CheckedAdd } | { ok: false; problem: AddProblem } {
+  const d = DISH_BY_ID[a.dishId];
+  if (!d) return { ok: false, problem: "unknown" };
+  if (!d.available) return { ok: false, problem: "unavailable" };
+  if (d.alcohol) return { ok: false, problem: "alcohol" };
+  if (!Number.isInteger(a.qty) || a.qty <= 0 || a.qty > 40) return { ok: false, problem: "qty" };
+  if (a.price !== undefined && a.price !== d.price) return { ok: false, problem: "price" };
+  if (held.includes(d.id)) return { ok: false, problem: "held" };
+  const prep = resolvePrep(d, a.prep);
+  if (prep === "invalid") return { ok: false, problem: "prep" };
+  return { ok: true, line: { dishId: d.id, qty: a.qty, prep, who: a.who ?? null } };
+}
+
+function mergeInto(lines: DraftLine[], adds: CheckedAdd[], round: string | null): DraftLine[] {
+  let out = [...lines];
+  for (const a of adds) {
+    const same = out.find((l) => l.dishId === a.dishId && l.who === a.who && samePrep(l.prep, a.prep));
+    out = same
+      ? out.map((l) => (l === same ? { ...l, qty: l.qty + a.qty } : l))
+      : [...out, { key: newKey(), dishId: a.dishId, qty: a.qty, who: a.who, round, ...(a.prep ? { prep: a.prep } : {}) }];
+  }
+  return out;
+}
+
+/**
+ * Adds several lines as one step with one undo, or nothing at all if any line fails. With an id it is
+ * recorded as a round, so a second tap on the same proposal can never add it twice.
+ */
+export function addLines(
+  adds: AddRequest[],
+  opts: { id?: string; title?: string; course?: string; held?: readonly string[] } = {},
+): { ok: true } | { ok: false; problem: AddProblem | "duplicate" | "empty"; dishId?: string } {
+  const s = state;
+  if (opts.id && s.rounds.some((r) => r.id === opts.id)) return { ok: false, problem: "duplicate" };
+  if (!adds.length) return { ok: false, problem: "empty" };
+  const checked: CheckedAdd[] = [];
+  for (const a of adds) {
+    const c = checkAdd(a, opts.held);
+    if (!c.ok) return { ok: false, problem: c.problem, dishId: a.dishId };
+    checked.push(c.line);
+  }
+  const lines = mergeInto(s.lines, checked, opts.id ?? null);
+  const label = opts.title ?? checked.map((c) => `${DISH_BY_ID[c.dishId].name}${c.prep ? ` (${c.prep === "jain" ? "Jain" : "vegan"})` : ""}`).join(", ");
+  const rounds = opts.id
+    ? [...s.rounds, { id: opts.id, title: label, course: opts.course ?? "guide", at: Date.now(), adds: checked.map(({ dishId, qty, prep }) => (prep ? { dishId, qty, prep } : { dishId, qty })) }]
+    : s.rounds;
+  commit({ ...s, lines, rounds }, `Added ${label}`);
+  return { ok: true };
+}
+
 export function addDish(dishId: string, qty = 1, who: string | null = null, prep: Prep | null = null): boolean {
   const d = DISH_BY_ID[dishId];
-  if (!d || !d.available || qty <= 0) return false;
-  if (d.alcohol) return addBar(dishId, who);
-  const s = state;
-  const existing = s.lines.find((l) => l.dishId === dishId && l.who === who && samePrep(l.prep, prep));
-  const lines = existing
-    ? s.lines.map((l) => (l === existing ? { ...l, qty: l.qty + qty } : l))
-    : [...s.lines, { key: newKey(), dishId, qty, who, round: null, ...(prep ? { prep } : {}) }];
-  commit({ ...s, lines }, `Added ${d.name}${prep ? ` (${prep === "jain" ? "Jain" : "vegan"})` : ""}`);
-  return true;
+  if (d?.alcohol) return d.available ? addBar(dishId, who) : false;
+  return addLines([{ dishId, qty, who, prep }]).ok;
 }
 
 export function setLineQty(key: string, qty: number) {
@@ -177,22 +242,9 @@ export function setLineWho(key: string, who: string | null) {
  * Returns false when it was already added.
  */
 export function addRound(id: string, title: string, course: string, adds: { dishId: string; qty: number; who?: string | null; prep?: Prep | null }[]): boolean {
-  const s = state;
-  if (s.rounds.some((r) => r.id === id)) return false;
-  const clean = adds.filter((a) => DISH_BY_ID[a.dishId] && !DISH_BY_ID[a.dishId].alcohol && a.qty > 0);
-  if (!clean.length) return false;
-  let lines = [...s.lines];
-  for (const a of clean) {
-    const who = a.who ?? null;
-    const prep = a.prep ?? null;
-    const same = lines.find((l) => l.dishId === a.dishId && l.who === who && samePrep(l.prep, prep));
-    lines = same
-      ? lines.map((l) => (l === same ? { ...l, qty: l.qty + a.qty } : l))
-      : [...lines, { key: newKey(), dishId: a.dishId, qty: a.qty, who, round: id, ...(prep ? { prep } : {}) }];
-  }
-  const adds2 = clean.map(({ dishId, qty, prep }) => (prep ? { dishId, qty, prep } : { dishId, qty }));
-  commit({ ...s, lines, rounds: [...s.rounds, { id, title, course, at: Date.now(), adds: adds2 }] }, `Added ${title}`);
-  return true;
+  // Plans may name a dish that has since gone off the menu or a drink with alcohol: leave those out, keep the rest.
+  const clean = adds.filter((a) => checkAdd({ ...a, qty: a.qty }).ok);
+  return addLines(clean, { id, title, course }).ok;
 }
 
 export const roundAdded = (id: string) => state.rounds.some((r) => r.id === id);
