@@ -1,8 +1,14 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+"use client";
+// Shared state for one rendered plan. The model only chooses dishes and words; plate counts, shares
+// and totals are worked out here from the menu data, on every change.
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { DISH_BY_ID } from "../data/menu";
+import { allocate, computeQuantities, type Allocation, type PlateLine } from "./allocate";
 import type { Party } from "./party";
 
-/** A tiny external store, so generated components can share totals without React prop drilling. */
+export interface PlanPick { dishId: string; hint: number; override: number | null; each: boolean }
+type Picks = Record<string, PlanPick>;
+
 function createStore<T>(initial: T) {
   let state = initial;
   const subs = new Set<() => void>();
@@ -19,29 +25,64 @@ function createStore<T>(initial: T) {
   };
 }
 
-export type Picks = Record<string, { dishId: string; qty: number }>;
 export const planStore = createStore<Picks>({});
+const EMPTY: Picks = {};
 
-export function setPick(key: string, dishId: string, qty: number) {
-  planStore.set({ ...planStore.get(), [key]: { dishId, qty } });
+export function setPick(key: string, pick: PlanPick) {
+  const cur = planStore.get()[key];
+  if (cur && cur.dishId === pick.dishId && cur.hint === pick.hint && cur.override === pick.override && cur.each === pick.each) return;
+  planStore.set({ ...planStore.get(), [key]: pick });
 }
 export function dropPick(key: string) {
+  if (!planStore.get()[key]) return;
   const next = { ...planStore.get() };
   delete next[key];
   planStore.set(next);
 }
 export function usePicks(): Picks {
-  return useSyncExternalStore(planStore.subscribe, planStore.get, planStore.get);
-}
-export function planTotal(picks: Picks): number {
-  return Object.values(picks).reduce((s, p) => s + (DISH_BY_ID[p.dishId]?.price ?? 0) * p.qty, 0);
+  return useSyncExternalStore(planStore.subscribe, planStore.get, () => EMPTY);
 }
 
-export const PartyContext = createContext<Party | null>(null);
-export const useParty = () => useContext(PartyContext);
-
-export interface TrayApi {
-  add: (items: { dishId: string; qty: number }[], from?: string) => void;
+export interface PlanContextValue {
+  party: Party;
+  allowed: Set<string>; // dish ids the server offered for this round; anything else is ignored
+  roundId: string;
+  course: "starters" | "mains";
+  scale: number; // how hungry: light, regular or hungry
+  checking: boolean; // a budgeted plan is still being checked
 }
-export const TrayContext = createContext<TrayApi>({ add: () => {} });
-export const useTray = () => useContext(TrayContext);
+export const PlanContext = createContext<PlanContextValue | null>(null);
+export const usePlanContext = () => useContext(PlanContext);
+
+/** Plates per pick: shared dishes are counted for the table, per-person items keep their count. */
+export function resolveLines(picks: Picks, party: Party, scale = 1): Record<string, number> {
+  const entries = Object.entries(picks);
+  const sharedIds = [...new Set(entries.filter(([, p]) => !p.each && p.override === null).map(([, p]) => p.dishId))];
+  const auto = new Map(computeQuantities(sharedIds, party, scale).map((l) => [l.dishId, l.qty]));
+  const seen = new Set<string>();
+  const out: Record<string, number> = {};
+  for (const [key, p] of entries) {
+    if (p.override !== null) out[key] = p.override;
+    else if (p.each) out[key] = Math.max(1, Math.round(p.hint));
+    else if (seen.has(p.dishId)) out[key] = 0; // a dish named twice is counted once
+    else out[key] = Math.max(1, auto.get(p.dishId) ?? 1);
+    seen.add(p.dishId);
+  }
+  return out;
+}
+
+export function usePlanLines(): { qty: Record<string, number>; lines: PlateLine[]; shared: Allocation | null; total: number } {
+  const picks = usePicks();
+  const ctx = usePlanContext();
+  return useMemo(() => {
+    const party = ctx?.party;
+    if (!party) return { qty: {}, lines: [], shared: null, total: 0 };
+    const qty = resolveLines(picks, party, ctx.scale);
+    const merged = new Map<string, number>();
+    for (const [key, p] of Object.entries(picks)) merged.set(p.dishId, (merged.get(p.dishId) ?? 0) + (qty[key] ?? 0));
+    const lines = [...merged].filter(([, n]) => n > 0).map(([dishId, n]) => ({ dishId, qty: n }));
+    const sharedLines = lines.filter((l) => !Object.values(picks).find((p) => p.dishId === l.dishId)?.each);
+    const total = lines.reduce((s, l) => s + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
+    return { qty, lines, shared: allocate(sharedLines, party), total };
+  }, [picks, ctx]);
+}

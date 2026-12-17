@@ -1,37 +1,26 @@
 "use client";
-// The components the model is allowed to use. Every number on screen comes from the menu data
-// here in the browser; the model only chooses dish ids, quantities and short words.
+// The components the model may use. The model chooses dish ids and short words; every plate count,
+// share, price and split on screen is worked out here from the menu data.
 import { createLibrary, defineComponent, useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
 import { useEffect, useId, useState } from "react";
 import { z } from "zod/v4";
-import { DISH_BY_ID, type Dish } from "../data/menu";
-import { eaters, headcount, suits } from "./party";
+import { DietMark, Heat, money } from "@/components/marks";
+import { DISH_BY_ID } from "../data/menu";
+import { blocked, budgetLeft, eachLabel } from "./allocate";
+import { allergyGuests, headcount } from "./party";
 import {
   BillSplitProps, CourseProps, DESCRIPTIONS, DishPickProps, MealPlanProps, NoteProps, RefineProps,
   ShareMapProps, ShareRowProps,
 } from "./spec";
-import { dropPick, planStore, planTotal, setPick, useParty, usePicks, useTray } from "./stores";
-
-export const rupees = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
-
-export function DietMark({ dish }: { dish: Dish }) {
-  const nonveg = dish.diet !== "veg";
-  return (
-    <span className={`diet-mark ${nonveg ? "nonveg" : "veg"}`} aria-label={nonveg ? (dish.diet === "egg" ? "Contains egg" : "Non-vegetarian") : "Vegetarian"}>
-      <span />
-    </span>
-  );
-}
-
-export function Spice({ level }: { level: number }) {
-  if (!level) return null;
-  return <span className="spice" aria-label={`Spice ${level} of 3`}>{"●".repeat(level)}<span className="dim">{"●".repeat(3 - level)}</span></span>;
-}
+import { dropPick, setPick, usePlanContext, usePlanLines } from "./stores";
+import { addRound, roundAdded, undo, useTable } from "./table";
 
 function renderList(value: unknown, renderNode: (v: unknown) => React.ReactNode) {
   if (!Array.isArray(value)) return null;
   return value.map((v, i) => <div key={i} className="contents">{renderNode(v)}</div>);
 }
+
+const amount = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 const DishPick = defineComponent({
   name: "DishPick",
@@ -39,46 +28,57 @@ const DishPick = defineComponent({
   props: DishPickProps,
   component: function DishPickView({ props }) {
     const key = useId();
-    const party = useParty();
-    const options = [props.dishId, ...(props.swaps ?? [])].filter((id, i, all) => DISH_BY_ID[id] && all.indexOf(id) === i);
+    const ctx = usePlanContext();
+    // Only ids the server offered for this round, on today's menu, with no alcohol and no known conflict.
+    const options = [props.dishId, ...(props.swaps ?? [])].filter(
+      (id, i, all) =>
+        typeof id === "string" && DISH_BY_ID[id] && all.indexOf(id) === i && !DISH_BY_ID[id].alcohol &&
+        (!ctx || (ctx.allowed.has(id) && !blocked(DISH_BY_ID[id], ctx.party))),
+    );
     const [index, setIndex] = useState(0);
-    const [qty, setQty] = useState(Math.max(1, Math.round(props.qty || 1)));
-    const dishId = options[index] ?? options[0];
-    const dish = dishId ? DISH_BY_ID[dishId] : undefined;
+    const [override, setOverride] = useState<number | null>(null);
+    const dish = options[index % Math.max(1, options.length)] ? DISH_BY_ID[options[index % options.length]] : undefined;
+    const each = Boolean(dish && (dish.course === "bread" || dish.sharing === "individual"));
+    const hint = Math.max(1, Math.min(40, Math.round(Number(props.qty) || 1)));
+    const { qty } = usePlanLines();
 
-    useEffect(() => setQty(Math.max(1, Math.round(props.qty || 1))), [props.qty]);
     useEffect(() => {
-      if (!dish) return;
-      setPick(key, dish.id, qty);
-      return () => dropPick(key);
-    }, [key, dish, qty]);
+      if (dish) setPick(key, { dishId: dish.id, hint, override, each });
+      else dropPick(key);
+    }, [key, dish, hint, override, each]);
+    useEffect(() => () => dropPick(key), [key]);
 
-    if (!dish) return null; // an id that is not on the menu never reaches the guest
-    const who = party ? eaters(dish, party) : [];
+    if (!dish) return null; // an id that isn't on the menu, or isn't allowed, never reaches the table
+    const n = override ?? qty[key] ?? (each ? hint : 1);
+    if (n === 0 && override === null) return null; // the same dish named twice
+    const next = options.length > 1 ? DISH_BY_ID[options[(index + 1) % options.length]] : null;
     return (
       <div className="pick">
         <div className="pick-main">
           <div className="pick-title">
             <DietMark dish={dish} />
             <span className="pick-name">{dish.name}</span>
-            {dish.signature && <span className="badge">House</span>}
-            <Spice level={dish.spice} />
+            <Heat dish={dish} />
           </div>
-          <div className="pick-why">{props.forWho ? <strong>{props.forWho}. </strong> : null}{props.why}</div>
-          <div className="tags">{who.map((w) => <span key={w} className="tag">{w}</span>)}<span className="tag ghost">serves {dish.serves}</span></div>
-        </div>
-        <div className="pick-side">
-          <div className="price">{rupees(dish.price * qty)}</div>
-          <div className="stepper" role="group" aria-label={`Plates of ${dish.name}`}>
-            <button onClick={() => setQty(Math.max(1, qty - 1))} aria-label="One less">−</button>
-            <span>{qty}</span>
-            <button onClick={() => setQty(qty + 1)} aria-label="One more">+</button>
+          <div className="pick-meta">
+            {dish.portion}
+            {props.forWho ? ` · ${props.forWho}` : ""}
           </div>
-          {options.length > 1 && (
-            <button className="swap" onClick={() => setIndex((index + 1) % options.length)}>
-              Swap for {DISH_BY_ID[options[(index + 1) % options.length]].name}
+          {props.why && <div className="pick-why">{props.why}</div>}
+          {next && (
+            <button className="link small" onClick={() => { setIndex(index + 1); setOverride(null); }}>
+              Swap for {next.name}
             </button>
           )}
+        </div>
+        <div className="pick-side">
+          <div className="price num">{money(dish.price * n)}</div>
+          <div className="stepper" role="group" aria-label={`Plates of ${dish.name}`}>
+            <button onClick={() => setOverride(Math.max(1, n - 1))} aria-label={`One less ${dish.name}`}>−</button>
+            <span className="num" aria-live="polite">{n}</span>
+            <button onClick={() => setOverride(Math.min(40, n + 1))} aria-label={`One more ${dish.name}`}>+</button>
+          </div>
+          {override === null && !each ? <span className="muted tiny">counted for your table</span> : null}
         </div>
       </div>
     );
@@ -97,64 +97,82 @@ const Course = defineComponent({
   ),
 });
 
+// Rows are part of the contract so the model can describe the groups, but the screen draws the shares
+// from the plates actually in the plan, so a wrong row can never mislead the table.
 const ShareRow = defineComponent({
   name: "ShareRow",
   description: DESCRIPTIONS.ShareRow,
   props: ShareRowProps,
-  component: function ShareRowView({ props }) {
-    const picks = usePicks();
-    const planned = new Set(Object.values(picks).map((p) => p.dishId));
-    // Checked in code: the model's list is only shown where the menu data agrees.
-    const ok = [...planned].map((id) => DISH_BY_ID[id]).filter((d) => d && suits(d, props.diet));
-    const claimed = (props.dishIds ?? []).filter((id) => planned.has(id) && DISH_BY_ID[id] && !suits(DISH_BY_ID[id], props.diet));
-    return (
-      <div className="share-row">
-        <div className="share-group">{props.group}</div>
-        <div className="share-dishes">
-          {ok.length ? ok.map((d) => <span key={d.id} className="chip small">{d.name}</span>) : <span className="warn">Nothing planned fits yet. Ask your server.</span>}
-          {claimed.length > 0 && <span className="warn">Not marked {props.diet} on our menu: {claimed.map((id) => DISH_BY_ID[id].name).join(", ")}. Check with your server.</span>}
-        </div>
-      </div>
-    );
-  },
+  component: () => null,
 });
 
 const ShareMap = defineComponent({
   name: "ShareMap",
   description: DESCRIPTIONS.ShareMap,
   props: ShareMapProps(ShareRow.ref),
-  component: ({ props, renderNode }) => (
-    <section className="card share">
-      <h3>Who eats what</h3>
-      {renderList(props.rows, renderNode)}
-    </section>
-  ),
+  component: function ShareMapView() {
+    const { shared } = usePlanLines();
+    const ctx = usePlanContext();
+    if (!shared || !ctx || !shared.byKind.length) return null;
+    const each = ctx.party.piecesEach;
+    const allPieces = shared.lines.every((l) => DISH_BY_ID[l.dishId]?.pieces && !shared.estimate);
+    return (
+      <section className="card share">
+        <h3>Who eats what</h3>
+        {shared.byKind.map((b) => (
+          <div className="share-row" key={b.kind.key}>
+            <div className="share-group">{b.kind.label}</div>
+            <div className="share-dishes">
+              {b.shares.length ? (
+                b.shares.map((s) => (
+                  <span key={s.dishId} className="chip small">
+                    {amount(s.amount)} {s.unit === "pieces" ? (s.amount === 1 ? "piece" : "pieces") : s.amount === 1 ? "serving" : "servings"} {DISH_BY_ID[s.dishId].name}
+                  </span>
+                ))
+              ) : (
+                <span className="warn">Nothing here suits this group yet.</span>
+              )}
+              {b.got > 0 && b.got < b.need - 0.001 && <span className="warn">A little short. Add a plate if they're hungry.</span>}
+            </div>
+          </div>
+        ))}
+        <p className="muted small">
+          {allPieces
+            ? `${shared.totalPieces} pieces in all, about ${amount(each)} each.`
+            : "Plates without a piece count are estimated from how many they serve."}{" "}
+          You can change {amount(each)} a head in the order summary.
+        </p>
+      </section>
+    );
+  },
 });
 
 const BillSplit = defineComponent({
   name: "BillSplit",
   description: DESCRIPTIONS.BillSplit,
   props: BillSplitProps,
-  component: function BillSplitView({ props }) {
-    const party = useParty();
-    const total = planTotal(usePicks());
-    const people = party ? headcount(party) : 1;
-    const adults = party ? Math.max(1, people - party.kids) : people;
-    const kidsFree = props.mode === "kids-free" && party && party.kids > 0;
-    const each = total / Math.max(1, kidsFree ? adults : people);
-    const budget = party?.budget ?? null;
-    const pct = budget ? Math.min(100, (total / budget) * 100) : 0;
+  component: function BillSplitView() {
+    const ctx = usePlanContext();
+    const { total, shared } = usePlanLines();
+    const table = useTable();
+    if (!ctx) return null;
+    const people = shared?.people || headcount(ctx.party) || 1;
+    const spent = table.rounds.reduce((s, r) => s + r.adds.reduce((t, a) => t + (DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty, 0), 0);
+    const left = budgetLeft(ctx.party, spent);
+    const pct = left ? Math.min(100, (total / Math.max(1, left)) * 100) : 0;
     return (
       <section className="card bill">
-        <div className="bill-row"><span>Food total</span><strong>{rupees(total)}</strong></div>
-        <div className="bill-row"><span>{kidsFree ? `Each of ${adults} adults` : `Each of ${people}`}</span><strong>{rupees(each)}</strong></div>
-        {budget ? (
+        <div className="bill-row"><span>This round</span><strong className="num">{money(total)}</strong></div>
+        <div className="bill-row"><span>About each, for {people}</span><strong className="num">{eachLabel(total, people)}</strong></div>
+        {left !== null && (
           <div className="budget">
-            <div className={`bar ${total > budget ? "over" : ""}`}><span style={{ width: `${pct}%` }} /></div>
-            <div className="muted">{total > budget ? `${rupees(total - budget)} over your ${rupees(budget)}` : `${rupees(budget - total)} left of ${rupees(budget)}`}</div>
+            <div className={`bar ${total > left ? "over" : ""}`}><span style={{ width: `${pct}%` }} /></div>
+            <div className="muted small">
+              {ctx.checking ? "Checking the budget…" : total > left ? `${money(total - left)} over the ${money(left)} you set${ctx.party.budgetScope === "meal" && spent ? " for the rest of the meal" : ""}` : `${money(left - total)} left of ${money(left)}`}
+            </div>
           </div>
-        ) : null}
-        <div className="muted small">Before taxes and service. Changes as you edit plates.</div>
+        )}
+        <div className="muted small">An estimate before taxes. The restaurant's bill is final.</div>
       </section>
     );
   },
@@ -165,8 +183,10 @@ const Note = defineComponent({
   description: DESCRIPTIONS.Note,
   props: NoteProps,
   component: ({ props }) => {
-    // Allergy notes always end with the same reminder, whatever the model wrote.
-    const text = props.kind === "allergy" && !/server|staff/i.test(props.text ?? "") ? `${props.text} Please confirm with your server.` : props.text;
+    const raw = String(props.text ?? "").replace(/<[^>]*>/g, "").replace(/https?:\/\/\S+/g, "").slice(0, 220);
+    if (!raw.trim()) return null;
+    // Allergy notes always end with the kitchen check, whatever the model wrote.
+    const text = props.kind === "allergy" && !/kitchen|server|staff/i.test(raw) ? `${raw} The kitchen must confirm.` : raw;
     return <div className={`note ${props.kind}`}>{text}</div>;
   },
 });
@@ -178,10 +198,11 @@ const Refine = defineComponent({
   component: function RefineView({ props }) {
     const trigger = useTriggerAction();
     const streaming = useIsStreaming();
+    const ctx = usePlanContext();
     return (
-      <div className="refine">
-        {(props.options ?? []).slice(0, 4).map((o) => (
-          <button key={o} className="chip" disabled={streaming} onClick={() => trigger(o)}>{o}</button>
+      <div className="refine" aria-label="Change this round">
+        {(props.options ?? []).filter((o) => typeof o === "string" && o.length <= 40).slice(0, 3).map((o) => (
+          <button key={o} className="chip" disabled={streaming || ctx?.checking} onClick={() => trigger(o)}>{o}</button>
         ))}
       </div>
     );
@@ -195,26 +216,51 @@ const MealPlan = defineComponent({
   description: DESCRIPTIONS.MealPlan,
   props: MealPlanProps(Section),
   component: function MealPlanView({ props, renderNode }) {
-    const tray = useTray();
+    const ctx = usePlanContext();
     const streaming = useIsStreaming();
-    const [added, setAdded] = useState(false);
+    const { lines, total, shared } = usePlanLines();
+    useTable(); // re-render when the round is added or undone
+    const [justAdded, setJustAdded] = useState(false);
+    const added = ctx ? roundAdded(ctx.roundId) : false;
+    const plates = lines.reduce((s, l) => s + l.qty, 0);
+    const busy = streaming || Boolean(ctx?.checking);
+    const kept = ctx ? allergyGuests(ctx.party) : 0;
+    const uncovered = shared?.uncovered ?? [];
     return (
-      <article className="plan">
+      <article className="plan" aria-busy={busy}>
         <header>
-          <h2>{props.title}</h2>
-          {props.summary && <p>{props.summary}</p>}
+          <h2>{String(props.title ?? "").slice(0, 60)}</h2>
+          {props.summary && <p>{String(props.summary).slice(0, 200)}</p>}
         </header>
         {renderList(props.sections, renderNode)}
-        <button
-          className="primary wide"
-          disabled={streaming}
-          onClick={() => {
-            tray.add(Object.values(planStore.get()), props.title);
-            setAdded(true);
-          }}
-        >
-          {added ? "Added. Add again" : "Add this plan to our order"}
-        </button>
+        {!busy && uncovered.length > 0 && <div className="note budget">Nothing in this round suits {uncovered.map((k) => k.label).join(" and ")} yet. Swap a dish or ask your server.</div>}
+        {!busy && kept > 0 && (
+          <div className="note allergy">
+            {kept === 1 ? "The guest" : `The ${kept} guests`} with an allergy aren't counted in this round. Our allergen notes aren't verified, so please ask the kitchen what they can eat.
+          </div>
+        )}
+        {ctx && (
+          <div className="plan-actions">
+            {added ? (
+              <p className="added" role="status">
+                Added to your order.{" "}
+                {justAdded && <button className="link" onClick={() => { undo(); setJustAdded(false); }}>Undo</button>}
+              </p>
+            ) : (
+              <button
+                className="primary wide"
+                disabled={busy || plates === 0}
+                onClick={() => {
+                  const ok = addRound(ctx.roundId, String(props.title ?? "this round"), ctx.course, lines.map((l) => ({ ...l, who: null })));
+                  if (ok) setJustAdded(true);
+                }}
+              >
+                {busy ? (ctx.checking ? "Checking the budget…" : "Planning…") : `Add ${plates} ${plates === 1 ? "plate" : "plates"} to the order · ${money(total)}`}
+              </button>
+            )}
+            <p className="muted tiny">This adds to your draft order. Nothing goes to the kitchen until your server takes it.</p>
+          </div>
+        )}
       </article>
     );
   },
@@ -224,3 +270,4 @@ export const tableLibrary = createLibrary({
   root: "MealPlan",
   components: [MealPlan, Course, DishPick, ShareMap, ShareRow, BillSplit, Note, Refine],
 });
+

@@ -1,24 +1,43 @@
-# Kesar Lantern · a table menu that plans the meal
+# Menu Sagar · a table menu that helps a group order
 
-A QR-code table menu for groups. Tap who's at the table (or just type "6 of us, ₹3,000, two Jain, one kid"), and the screen builds a shared meal plan: courses, plates to share, who can eat what, and a live per-person split. Add the plan to your order in one tap, tweak it with follow-ups like "Less spicy", or save it as "our usual" for next time.
+A phone menu for one table at a made-up Mumbai restaurant. Scan the full menu straight away, or tell it "Six of us, two veg. Starters first." and get a shared round with the right number of plates, who each plate is for, and a per-person estimate. Not sure what you want? Swipe through a short deck in "Kuch bhi?". Everything you add lands in one draft order that stays on the phone.
 
-Built for the **Burn the Chat** buildathon (Application track) with [OpenUI](https://github.com/thesysdev/openui). Kesar Lantern is a made-up restaurant.
+Built for the **Burn the Chat** buildathon (Application track) with [OpenUI](https://github.com/thesysdev/openui). Menu Sagar is a made-up restaurant, and this repo was first built as Kesar Lantern.
 
-## Why it's built this way
+## What a guest can do
 
-- **Taps first, typing optional, voice only while you hold the button.** Nobody has to talk to their phone at dinner. Regulars can skip planning and reorder "our usual".
-- **The model never does maths.** Allergen filtering, diet checks, prices, totals and the split all run in the browser from the menu data. The model only picks dish ids from a short, pre-filtered list and writes a few words, so a plan is about 2,500 tokens in and 500 out.
-- **The model can't put an unsafe or made-up dish on screen.** Dishes with an allergen the table avoids are removed before the model sees the menu. An unknown dish id renders nothing. "Who eats what" is re-checked against the menu data, and every allergy note ends with "please confirm with your server".
-- **Works with no key at all.** A built-in planner writes the same OpenUI Lang program from rules, so the demo never stalls.
+- **Scan the menu.** All 118 dishes in 21 sections, as text, with no photos loaded. Search covers names, Hindi and Marathi names and common spellings. Filters for veg, Jain, vegan, not spicy and saved dishes. The plus adds a plate to the order, the heart saves an idea, and Undo takes either back.
+- **"Yeh kya hai?"** Tap a dish for what it is, how many it serves, the Jain or vegan change the kitchen can make, and a reference photo where one exists.
+- **Help us order.** Type, tap or hold to talk. The planner asks the smallest useful question ("And the other four?"), then builds one round: starters only, or mains with breads ("Aur kitni bhook hai?"). It can stay inside a budget for this round or the whole meal.
+- **Kuch bhi?** A deck of up to six varied dishes. Right is "Yeh chalega" (saved, not ordered), left is "Aaj nahi". After two likes it offers to build a round from them, and "Tum hi decide karo" is always there.
+- **Your order.** Rounds, extra plates, breads by name ("Harshal ko ek garlic naan, Rahul ko do butter roti", then "ek naan aur"), a separate bar tally for the people drinking, a running estimate and an equal split. Save it as "our usual" for next time.
+
+## Rules the code keeps, not the model
+
+- **Counts and money are worked out on the phone.** Quantities, totals and the split come from the menu data, in whole paise. The model only picks dish ids from a short list the server has already filtered, and writes a few words.
+- **Nothing unsafe or made up reaches the screen.** Unavailable dishes, alcohol and anything that clashes with a stated allergy are removed before the model sees the menu. An id that isn't on the list renders nothing.
+- **Allergy notes only ever remove dishes.** Allergen data is unverified, every allergy note says the kitchen must confirm, and nothing is planned for a guest with an allergy.
+- **Alcohol is drinkers only.** A plan, a swipe, "our usual" or a children's flow never adds a drink with alcohol. The bar tally is assigned by name and never split across the table.
+- **Honest labels.** "Planned with AI" shows only when a model wrote the plan. If the model doesn't start in time or breaks off, the built-in planner takes over and the label says so.
+- **Works with no key.** The built-in planner writes the same OpenUI Lang program from rules.
 
 ## How OpenUI is used
 
 `src/lib/spec.ts` defines eight components as Zod schemas: `MealPlan`, `Course`, `DishPick`, `ShareMap`, `ShareRow`, `BillSplit`, `Note` and `Refine`. The same contracts feed:
 
 - the **browser library** (`src/lib/library.tsx`), rendered with `<Renderer>` from `@openuidev/react-lang` as the program streams in, and
-- the **system prompt** (`src/lib/prompt.ts`), made with `library.prompt()` for direct model calls or `generateSystemPrompt({ cloud: true })` for the OpenUI Gateway, which checks and corrects the program while it streams.
+- the **system prompt** (`src/lib/prompt.ts`), made with `library.prompt()` for direct model calls or `generateSystemPrompt({ cloud: true })` for the OpenUI Gateway.
 
-`Refine` chips use `useTriggerAction`, which comes back through `onAction` as `continue_conversation` and rebuilds the plan with the change.
+`Refine` chips use `useTriggerAction` to rebuild the round with the change.
+
+## Speed
+
+The first screen is the text menu with Starters open. The planner, Kuch bhi, the dish sheet and the order sheet load only when opened, and no dish photo is requested until a dish sheet is opened.
+
+| Production build | First-load JS + CSS (gzip) |
+| --- | --- |
+| Kesar Lantern (before) | 307.3 KB |
+| Menu Sagar | 198.2 KB |
 
 ## Run it
 
@@ -28,7 +47,7 @@ cp .env.example .env.local   # optional
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Checks: `npm run typecheck`, `npm run lint` (types plus menu data checks), `npm test`, `npm run build`.
 
 ### Keys (all optional)
 
@@ -36,29 +55,44 @@ Open http://localhost:3000.
 | --- | --- |
 | `THESYS_API_KEY` | Uses the OpenUI Gateway. The default model, `google/gemini-3.6-flash-free`, is free. |
 | `OPENUI_MODEL` | Any Gateway model id. |
-| `GEMINI_API_KEY` | Calls Gemini through Google's OpenAI-compatible endpoint. A free Google AI Studio key works. |
+| `GEMINI_API_KEY` | Calls Gemini through Google's OpenAI-compatible endpoint. |
 | `GEMINI_MODEL` | Any Gemini model id (`gemini-3.5-flash-lite` by default). |
-| `ANTHROPIC_API_KEY` | Calls Claude directly instead (`claude-haiku-5-5` by default). |
+| `ANTHROPIC_API_KEY` | Calls Claude directly (`claude-haiku-5-5` by default). |
 | `ANTHROPIC_MODEL` | Any Claude model id. |
 
-With no key, the built-in planner is used and the screen says "Planned on this device, no AI used".
+The first key found is used, in that order. With none, the built-in planner is used.
+
+## The menu
+
+The catalogue lives in `data/menu-sagar.csv`. After editing it, run `npm run menu:import`, which writes `src/data/menu.generated.ts` and `src/data/photos.generated.ts` and refuses rows with contradictory flags. Saved Kesar Lantern orders move to the same dish where one exists (`src/data/legacy.ts`); anything else is listed for the guest to pick again, never swapped silently.
 
 ## Files
 
 ```
-src/data/menu.ts          46 dishes with diet, Jain, vegan, spice, allergens, serves, kid-friendly
-src/lib/party.ts          table needs, typed-sentence parser, shortlist sent to the model
-src/lib/spec.ts           component contracts and prompt rules (shared)
-src/lib/library.tsx       the components guests see
-src/lib/prompt.ts         system prompts (server only)
-src/lib/localPlanner.ts   no-AI planner that writes OpenUI Lang
-src/app/api/plan/route.ts streams a plan from the Gateway, Claude, or the built-in planner
-src/app/page.tsx          table screen: taps, plan, menu, our usual, order tray
+data/menu-sagar.csv         the catalogue: 118 dishes, 21 sections
+scripts/import-menu.mjs     CSV to typed menu data, with checks (--check to verify only)
+src/data/                   menu, photo credits, theme, old-id mapping
+src/lib/party.ts            who's eating, the note parser, bread asks
+src/lib/candidates.ts       which dishes a round may use, and varied picks
+src/lib/allocate.ts         plate counts, pieces, totals and the paise split
+src/lib/localPlanner.ts     no-AI planner that writes OpenUI Lang
+src/lib/table.ts            the draft order, shortlist, swipes, bar tally and our usual
+src/lib/spec.ts, library.tsx, prompt.ts   OpenUI contracts, components and prompts
+src/app/api/plan/route.ts   streams a round from the Gateway, Gemini or Claude, or the built-in planner
+src/components/             menu, help band, dish sheet, planner, Kuch bhi, order sheet
+tests/                      data, planning, order and route tests
 ```
+
+`preview/index.html` is the old static Kesar Lantern preview and is not part of the app.
 
 ## Not for real allergy decisions
 
-Dish tags are a guide. Guests should always tell their server about allergies before ordering.
+Dish tags and allergen notes are a guide. Guests should always tell their server about allergies before ordering.
+
+## Credits
+
+- Capriola, © The Capriola Project Authors, SIL Open Font License 1.1 (`public/fonts/OFL.txt`).
+- Reference photos come from Wikimedia Commons. Each one shows its author and license in the dish sheet.
 
 ## License
 

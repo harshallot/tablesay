@@ -2,12 +2,15 @@
   "name": "kesar-lantern-table",
   "version": "0.1.0",
   "private": true,
-  "description": "A table menu that plans a meal for the whole group, built with OpenUI for Burn the Chat.",
+  "description": "Menu Sagar: a table menu that helps a group order, built with OpenUI for Burn the Chat.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit && node scripts/import-menu.mjs --check",
+    "test": "node --import tsx --import ./tests/setup.ts --test tests/*.test.ts",
+    "menu:import": "node scripts/import-menu.mjs"
   },
   "license": "MIT",
   "dependencies": {
@@ -24,6 +27,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }
