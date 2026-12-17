@@ -1,6 +1,6 @@
 // One short voice note in, checked facts out. Audio and transcripts are never logged or stored here.
 import OpenAI from "openai";
-import { VOICE_MAX_BYTES as MAX_BYTES, takeSlot, voiceEnabled } from "../../../lib/voiceGate";
+import { VOICE_MAX_BYTES as MAX_BYTES, takeSlot, voiceEnabled, voiceMissing } from "../../../lib/voiceGate";
 import { VOICE_CONTEXTS, VOICE_INSTRUCTION, VOICE_JSON_SCHEMA, readIntent, type VoiceContext } from "../../../lib/voiceIntent";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ const isWav = (b: Uint8Array) =>
   b.length > 44 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WAVE";
 
 export async function GET() {
-  return Response.json({ enabled: voiceEnabled(), maxSeconds: 30 }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ enabled: voiceEnabled(), maxSeconds: 30, missing: voiceMissing() }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(req: Request) {

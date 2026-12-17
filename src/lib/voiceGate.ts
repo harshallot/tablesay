@@ -8,6 +8,11 @@ const SITE_PER_MINUTE = 30; // all phones together, to keep a free-tier key insi
 
 const on = (v: string | undefined) => /^(1|true|on|yes)$/i.test(v ?? "");
 export const voiceEnabled = () => on(process.env.MENU_SAGAR_VOICE_ENABLED) && !!process.env.GEMINI_API_KEY;
+/** Names of the settings that keep voice off, for the setup check. Never a value. */
+export const voiceMissing = () => [
+  ...(on(process.env.MENU_SAGAR_VOICE_ENABLED) ? [] : ["MENU_SAGAR_VOICE_ENABLED"]),
+  ...(process.env.GEMINI_API_KEY ? [] : ["GEMINI_API_KEY"]),
+];
 
 const hits = new Map<string, number[]>();
 const busy = new Set<string>();

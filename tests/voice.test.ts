@@ -103,7 +103,9 @@ test("switch off: GET says disabled and POST is refused before reading audio", a
 
 test("switch on without a key stays off", async () => {
   delete process.env.GEMINI_API_KEY;
-  assert.equal((await (await route.GET()).json()).enabled, false);
+  const j = await (await route.GET()).json();
+  assert.equal(j.enabled, false);
+  assert.deepEqual(j.missing, ["GEMINI_API_KEY"]); // names only, never values
 });
 
 test("bad uploads are refused without calling the provider", async () => {
