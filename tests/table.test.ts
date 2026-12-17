@@ -5,7 +5,7 @@ import { DISH_BY_ID } from "../src/data/menu";
 import { parseBreads } from "../src/lib/party";
 import {
   __resetTable, addBar, addDish, addRound, assignBar, barTotal, foodTotal, getTable, hydrateTable, react, restoreUsual,
-  saveUsual, undo, undoReaction,
+  readUsual, saveUsual, setParty, startNewTable, tableInUse, undo, undoReaction,
 } from "../src/lib/table";
 
 beforeEach(() => {
@@ -85,4 +85,26 @@ test("the draft and shortlist survive a reload", async () => {
   hydrateTable("7");
   assert.equal(getTable().lines[0]?.dishId, "vada-pav");
   assert.deepEqual(getTable().shortlist, ["dahi-puri"]);
+});
+
+test("Start a new table empties the saved table, keeps our usual, and undo brings it back", async () => {
+  addDish("vada-pav");
+  react("dahi-puri", "like");
+  setParty({ ...getTable().party, total: 6, veg: 2 });
+  saveUsual();
+  assert.equal(tableInUse(), true);
+  const before = getTable().session;
+  startNewTable();
+  assert.equal(tableInUse(), false);
+  assert.notEqual(getTable().session, before);
+  await flush();
+  __resetTable();
+  hydrateTable("7");
+  assert.equal(tableInUse(), false);
+  assert.ok(readUsual().usual);
+  startNewTable();
+  addDish("vada-pav");
+  startNewTable();
+  assert.equal(undo(), "Started a new table");
+  assert.equal(getTable().lines[0]?.dishId, "vada-pav");
 });

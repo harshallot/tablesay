@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from "react"
 import { DISH_BY_ID } from "../data/menu";
 import { allocate, computeQuantities, type Allocation, type PlateLine } from "./allocate";
 import type { Party } from "./party";
+import { startNewTable } from "./table";
 
 export interface PlanPick { dishId: string; hint: number; override: number | null; each: boolean }
 type Picks = Record<string, PlanPick>;
@@ -62,6 +63,11 @@ export function clearOverrides() {
   const next: Picks = {};
   for (const [k, p] of Object.entries(planStore.get())) next[k] = { ...p, override: null };
   planStore.set(next);
+}
+/** A new group sits down: the saved table and any plan on screen both start empty. */
+export function startFresh() {
+  startNewTable();
+  planStore.set({});
 }
 export const hasOverrides = (picks: Picks) => Object.values(picks).some((p) => p.override !== null);
 

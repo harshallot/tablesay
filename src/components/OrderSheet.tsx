@@ -9,6 +9,7 @@ import {
   addDish, addName, assignBar, barTotal, clearOrder, clearReview, foodTotal, readUsual, removeBar, restoreUsual,
   prepNote, saveUsual, setLineQty, setLineWho, setParty, undo, useTable,
 } from "@/lib/table";
+import { startFresh } from "@/lib/stores";
 import { showToast } from "@/lib/toast";
 import { DietMark, money } from "./marks";
 
@@ -205,6 +206,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
         {(t.lines.length > 0 || t.bar.length > 0) && (
           <button className="link wide" onClick={() => { clearOrder(); showToast("Order cleared", () => undo()); }}>Clear the order</button>
         )}
+        <button className="link wide" onClick={() => { startFresh(); onClose(); showToast("New table. Everything from before is cleared.", () => undo()); }}>Start a new table</button>
         <p className="tiny muted" style={{ textAlign: "center" }}>This is a draft on this phone. Show it to your server to place the order.</p>
       </div>
     </div>

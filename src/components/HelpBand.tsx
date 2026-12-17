@@ -2,6 +2,9 @@
 // "Help us order": tap once, speak, tap Done. Or type and tap. The mic opens only after a tap.
 import { useEffect, useRef, useState } from "react";
 import { CAP_S, WARN_S, canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
+import { startFresh } from "@/lib/stores";
+import { tableInUse, undo, useTable } from "@/lib/table";
+import { showToast } from "@/lib/toast";
 import type { VoiceIntent } from "@/lib/voiceIntent";
 import { Mic, Pencil, ServingHand } from "./icons";
 
@@ -10,6 +13,7 @@ const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; onVoice: (v: VoiceIntent, ms: number) => void; onKuchBhi: () => void }) {
   const v = useVoiceNote({ context: "table", onIntent: onVoice });
   const [said, setSaid] = useState("");
+  const inUse = tableInUse(useTable());
   const doneRef = useRef<HTMLButtonElement>(null);
 
   // Screen readers hear each change of state once, never the running clock.
@@ -124,6 +128,11 @@ export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; o
       <div className="help-foot">
         <span className="sr-only" aria-live="polite">{said}</span>
         <button type="button" className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>
+        {inUse && (
+          <button type="button" className="kuch new-table" onClick={() => { startFresh(); showToast("New table. Everything from before is cleared.", () => undo()); }}>
+            Start a new table
+          </button>
+        )}
       </div>
     </section>
   );

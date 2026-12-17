@@ -64,6 +64,7 @@ h1, h2, h3, .display { font-family: var(--display); font-weight: 400; letter-spa
 .btn-type { background: transparent; border: 1.5px solid var(--curry); }
 .help-foot { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 28px; }
 .kuch { background: none; border: 0; padding: 6px 0; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.kuch.new-table { font-weight: 550; }
 .listening { font-size: 0.875rem; color: var(--curry); }
 .help-actions .btn-small { flex: 0 0 auto; padding: 0 16px; }
 .rec-state { flex: 1 1 auto; min-height: 48px; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--curry); font-variant-numeric: tabular-nums; }

@@ -26,7 +26,7 @@ export interface TableState {
   review: string[]; // saved items that no longer match today's menu
 }
 
-const fresh = (table = RESTAURANT.defaultTable): TableState => ({
+const fresh = (table: string = RESTAURANT.defaultTable): TableState => ({
   v: 1,
   table,
   session: Math.random().toString(36).slice(2, 10),
@@ -274,6 +274,19 @@ export function clearReview() {
 
 export function clearOrder() {
   commit({ ...state, lines: [], bar: [], rounds: [] }, "Cleared the order");
+}
+
+/** Anything the last group left on this phone: dishes, drinks, saved ideas, swipes, names or who's eating. */
+export function tableInUse(s: TableState = state) {
+  return Boolean(
+    s.lines.length || s.bar.length || s.shortlist.length || s.reactions.length || s.rounds.length || s.names.length ||
+      JSON.stringify(s.party) !== JSON.stringify(EMPTY_PARTY),
+  );
+}
+
+/** For the next group at this table: empties everything saved for it. "Our usual" stays, and Undo brings it back. */
+export function startNewTable() {
+  commit(fresh(state.table), "Started a new table");
 }
 
 // ---------- totals ----------
