@@ -28,11 +28,32 @@ export function eligible(p: Party, course: RoundCourse, exclude: string[] = []):
     if (conflicts(d, p).length) return false;
     if (p.spice === "mild" && (d.spice === "hot" || d.spice === "medium")) return false;
     if (d.veg === "unknown") return false;
+    if (p.allVeg && d.veg !== "yes") return false;
+    if (p.riceLater && isRice(d)) return false;
     // Before the rest are described, keep both veg and non-veg in play without assuming either.
     if (ks.length && p.others !== null) return ks.some((k) => k.ok(d));
     if (d.veg === "no") return restCount(p) > 0 || p.veg === 0;
     return true;
   });
+}
+
+/** Rice plates, biryani and pulao: held back when the table wants rice later. */
+export const isRice = (d: Dish) => ["rice", "biryani", "pulao"].includes(d.role) || /\brice\b/i.test(d.name);
+
+/** A light nudge toward what the table said it fancies; never a filter. */
+export function cravingScore(d: Dish, p: Party): number {
+  switch (p.craving) {
+    case "crispy":
+      return d.textures.some((t) => /crisp|fried|crunch/.test(t)) ? 2 : 0;
+    case "tandoor":
+      return d.textures.some((t) => /grill|smok|char|tandoor/.test(t)) || /tandoor/i.test(d.desc) ? 2 : 0;
+    case "mild":
+      return d.spice === "mild" || d.spice === "none" ? 1.5 : d.spice === "hot" ? -1.5 : 0;
+    case "spicy":
+      return d.spice === "hot" ? 2 : d.spice === "medium" ? 1 : 0;
+    default:
+      return 0;
+  }
 }
 
 const SPICE_N = { none: 0, mild: 1, medium: 2, hot: 3, "n/a": 0 } as const;
@@ -54,6 +75,7 @@ export function varied(list: Dish[], p: Party, n: number, opts: { photos?: boole
     (opts.photos && d.hasPhoto ? 1.5 : 0) +
     (p.spice === "hot" ? SPICE_N[d.spice] * 0.4 : 0) +
     (p.budget ? -d.price / 300 : 0) +
+    cravingScore(d, p) +
     (opts.prefer?.(d) ?? 0);
   const out: Dish[] = [];
   const pool = [...list];

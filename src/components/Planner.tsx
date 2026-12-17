@@ -8,10 +8,12 @@ import { DISH_BY_ID } from "@/data/menu";
 import { eligible, type RoundCourse } from "@/lib/candidates";
 import { tableLibrary } from "@/lib/library";
 import { localPlan } from "@/lib/localPlanner";
-import { countProblems, headcount, parseNote, readyToPlan, restCount, summary, type Party } from "@/lib/party";
+import { countProblems, headcount, looksLikeBreadAsk, parseBreads, parseNote, readyToPlan, restCount, summary, type Party } from "@/lib/party";
 import { FALLBACK_MARK } from "@/lib/planWire";
 import { PlanContext, planStore, type PlanContextValue } from "@/lib/stores";
-import { getTable, roundAdded, setParty, useTable } from "@/lib/table";
+import { addRound, getTable, roundAdded, setParty, useTable } from "@/lib/table";
+import { canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
+import { intentToParty, matchItems, type ItemMatch, type VoiceIntent } from "@/lib/voiceIntent";
 
 const ALLERGY_CHIPS: [Allergen, string][] = [["peanut", "Peanut"], ["tree_nut", "Tree nuts"], ["milk", "Milk"], ["wheat", "Gluten"], ["crustacean", "Shellfish"], ["egg", "Egg"]];
 const BUDGETS: [number | null, string][] = [[null, "No limit"], [800, "₹800"], [1500, "₹1,500"], [3000, "₹3,000"]];
@@ -35,16 +37,36 @@ function Counter({ label, value, set, min = 0, max = 30, hint }: { label: string
   );
 }
 
-interface Props { initialText?: string; course?: RoundCourse; onClose: () => void; onKuchBhi: () => void }
+interface Props { initialText?: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number; onClose: () => void; onKuchBhi: () => void }
 
-export default function Planner({ initialText = "", course: startCourse, onClose, onKuchBhi }: Props) {
+/** The deck needs to know who can eat what, but not how many people there are. */
+const deckReady = (p: Party) => {
+  const a = readyToPlan(p).ask;
+  return a === null || a === "people" || a === "total";
+};
+const recentBreads = () => getTable().lines.map((l) => l.dishId).filter((id) => /naan|roti|paratha|chapati|pav|dosa/.test(id));
+const typedItems = (text: string): ItemMatch[] =>
+  parseBreads(text, recentBreads()).map((b) => ({ phrase: DISH_BY_ID[b.dishId]?.name ?? b.dishId, qty: b.qty, person: b.who, mode: "add" as const, dishId: b.dishId, options: [b.dishId] }));
+
+function start(initialText: string, voice: VoiceIntent | undefined, startCourse: RoundCourse | undefined) {
+  const base = getTable().party;
+  let p = voice ? intentToParty(voice, base) : initialText ? parseNote(initialText, base) : base;
+  if (startCourse === "mains") p = { ...p, course: "mains" };
+  const items = voice ? matchItems(voice.items, recentBreads()) : initialText && looksLikeBreadAsk(initialText) ? typedItems(initialText) : [];
+  return { p, items };
+}
+
+export default function Planner({ initialText = "", course: startCourse, voice, voiceMs, onClose, onKuchBhi }: Props) {
   const table = useTable();
+  const first = useRef<ReturnType<typeof start> | null>(null);
+  if (!first.current) first.current = start(initialText, voice, startCourse);
   const [text, setText] = useState(initialText);
-  const [party, setP] = useState<Party>(() => {
-    const base = getTable().party;
-    const p = initialText ? parseNote(initialText, base) : base;
-    return startCourse === "mains" ? { ...p, course: "mains" } : p;
-  });
+  const [party, setP] = useState<Party>(first.current.p);
+  const [items, setItems] = useState<ItemMatch[]>(first.current.items);
+  const [itemsId, setItemsId] = useState(() => `items-${Date.now().toString(36)}`);
+  const [itemsDone, setItemsDone] = useState("");
+  const [editing, setEditing] = useState(!initialText && !voice && !getTable().party.note);
+  const [extras, setExtras] = useState(false);
   const [someoneElse, setSomeoneElse] = useState(false);
   const [response, setResponse] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
@@ -58,6 +80,7 @@ export default function Planner({ initialText = "", course: startCourse, onClose
   const abortRef = useRef<AbortController | null>(null);
   const planRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const askRef = useRef<HTMLDivElement>(null);
   const prevRound = useRef<string>("");
 
   const course: RoundCourse = party.course === "mains" ? "mains" : "starters";
@@ -67,8 +90,11 @@ export default function Planner({ initialText = "", course: startCourse, onClose
   const needsHunger = course === "mains" && !party.hunger;
 
   useEffect(() => {
-    if (initialText && parseNote(initialText).kuchBhi) onKuchBhi();
-    else if (!initialText) textRef.current?.focus();
+    const p = first.current!.p;
+    if (initialText || voice) setParty(p); // the note's facts are the table's now, as if tapped
+    if (voiceMs !== undefined) performance.mark?.("voice-summary-shown");
+    if (p.kuchBhi && (initialText || voice) && deckReady(p) && !first.current!.items.length) onKuchBhi();
+    else if (editing) textRef.current?.focus();
     return () => abortRef.current?.abort();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -81,16 +107,39 @@ export default function Planner({ initialText = "", course: startCourse, onClose
     setP(p);
     setParty(p); // remembered for the table, so the order sheet and the next round see it
   };
-  const readNote = () => {
-    if (!text.trim()) return;
-    const p = parseNote(text, party);
-    if (p.kuchBhi && headcount(p) === 0) {
-      update(p);
-      onKuchBhi();
+  /** After a note or an answer: Kuch bhi goes to the deck as soon as we know who can eat what. */
+  const settle = (p: Party) => {
+    update(p);
+    if (p.kuchBhi && deckReady(p) && !response) onKuchBhi();
+    else requestAnimationFrame(() => askRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
+  const showItems = (list: ItemMatch[]) => {
+    setItems(list);
+    setItemsDone("");
+    setItemsId(`items-${Date.now().toString(36)}`);
+  };
+  const applyNote = () => {
+    const t = text.trim();
+    if (!t) return;
+    if (looksLikeBreadAsk(t)) {
+      showItems(typedItems(t));
+      setEditing(false);
       return;
     }
-    update(p);
+    const p = parseNote(t, party);
+    setEditing(false);
+    settle(p);
   };
+  const heard = (v: VoiceIntent) => {
+    setText(v.transcript);
+    const list = matchItems(v.items, recentBreads());
+    if (list.length) showItems(list);
+    const p = intentToParty(v, party);
+    setEditing(false);
+    if (p !== party) settle(p);
+  };
+  const mic = useVoiceNote({ context: course === "mains" ? (items.length ? "breads" : "mains") : table.rounds.length ? "topup" : "table", onIntent: heard });
+  const pending = Boolean(text.trim()) && text.trim() !== party.note;
 
   const spent = table.rounds.reduce((s, r) => s + r.adds.reduce((t, a) => t + (DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty, 0), 0);
 
@@ -167,7 +216,7 @@ export default function Planner({ initialText = "", course: startCourse, onClose
   }, [response, roundId, spent]);
 
   const plan = () => {
-    const p = text.trim() && text.trim() !== party.note ? parseNote(text, party) : party;
+    const p = pending && !looksLikeBreadAsk(text) ? parseNote(text, party) : party;
     update(p);
     if (!readyToPlan(p).ok) return;
     run(p, []);
@@ -184,6 +233,9 @@ export default function Planner({ initialText = "", course: startCourse, onClose
   );
 
   const rest = restCount(party);
+  const chip = (label: string, act: () => void, key?: string) => (
+    <button key={key ?? label} type="button" className="chip" aria-pressed={false} onClick={act}>{label}</button>
+  );
   const question = (() => {
     if (ready.ask === "people") return (
       <div className="question">
@@ -191,12 +243,21 @@ export default function Planner({ initialText = "", course: startCourse, onClose
         <Counter label="People" value={headcount(party)} min={0} set={(n) => update({ ...party, total: n })} />
       </div>
     );
+    if (ready.ask === "total") return (
+      <div className="question">
+        <h3>Is that everyone, {word(headcount(party))} of you?</h3>
+        <div className="chips">
+          {chip(`Yes, ${headcount(party)}`, () => settle({ ...party, total: headcount(party) }))}
+          {chip("There are more", () => update({ ...party, total: headcount(party) + 1 }))}
+        </div>
+      </div>
+    );
     if (ready.ask === "overlap") return (
       <div className="question">
         <h3>{problems[0] ?? `Are the ${word(party.jain + party.vegan)} ${party.jain ? "Jain" : "vegan"} part of the ${word(party.veg)} veg?`}</h3>
         <div className="chips">
-          <button className="chip" onClick={() => update({ ...party, overlapAsk: false })}>Yes, part of them</button>
-          <button className="chip" onClick={() => update({ ...party, overlapAsk: false, veg: party.veg + party.jain + party.vegan, total: party.total !== null ? Math.max(party.total, party.veg + party.jain + party.vegan) : null })}>No, they&apos;re extra</button>
+          {chip("Yes, part of them", () => settle({ ...party, overlapAsk: false }))}
+          {chip("No, they're extra", () => settle({ ...party, overlapAsk: false, veg: party.veg + party.jain + party.vegan, total: party.total !== null ? Math.max(party.total, party.veg + party.jain + party.vegan) : null }))}
         </div>
       </div>
     );
@@ -204,9 +265,9 @@ export default function Planner({ initialText = "", course: startCourse, onClose
       <div className="question">
         <h3>And the other {word(rest)}?</h3>
         <div className="chips" role="group" aria-label={`What the other ${rest} eat`}>
-          <button className="chip" aria-pressed={false} onClick={() => update({ ...party, others: "both" })}>Chicken &amp; veg</button>
-          <button className="chip" aria-pressed={false} onClick={() => update({ ...party, others: "chicken" })}>Chicken only</button>
-          <button className="chip" aria-pressed={someoneElse} onClick={() => setSomeoneElse(true)}>Something else</button>
+          {chip("Chicken & veg", () => settle({ ...party, others: "both", eatsChicken: true }))}
+          {chip("Chicken only", () => settle({ ...party, others: "chicken", eatsChicken: true }))}
+          <button type="button" className="chip" aria-pressed={someoneElse} onClick={() => setSomeoneElse(true)}>Something else</button>
         </div>
         {someoneElse && (
           <div style={{ marginTop: 10 }}>
@@ -216,12 +277,21 @@ export default function Planner({ initialText = "", course: startCourse, onClose
         )}
       </div>
     );
+    if (ready.ask === "sharing") return (
+      <div className="question">
+        <h3>Chicken waale paneer bhi khaayenge?</h3>
+        <div className="chips">
+          {chip("Haan, dono", () => settle({ ...party, others: "both" }))}
+          {chip("Sirf chicken", () => settle({ ...party, others: "chicken" }))}
+        </div>
+      </div>
+    );
     if (needsScope) return (
       <div className="question">
         <h3>Is ₹{party.budget!.toLocaleString("en-IN")} for {course === "mains" ? "the mains" : "the starters"} or the whole meal?</h3>
         <div className="chips">
-          <button className="chip" onClick={() => update({ ...party, budgetScope: "round" })}>{course === "mains" ? "The mains" : "Just starters"}</button>
-          <button className="chip" onClick={() => update({ ...party, budgetScope: "meal" })}>Whole meal</button>
+          {chip(course === "mains" ? "The mains" : "Just starters", () => settle({ ...party, budgetScope: "round" }))}
+          {chip("Whole meal", () => settle({ ...party, budgetScope: "meal" }))}
         </div>
       </div>
     );
@@ -229,9 +299,7 @@ export default function Planner({ initialText = "", course: startCourse, onClose
       <div className="question">
         <h3>Aur kitni bhook hai?</h3>
         <div className="chips">
-          {(["light", "regular", "hungry"] as const).map((h) => (
-            <button key={h} className="chip" onClick={() => update({ ...party, hunger: h })}>{h === "light" ? "Light" : h === "regular" ? "Regular" : "Hungry"}</button>
-          ))}
+          {(["light", "regular", "hungry"] as const).map((h) => chip(h === "light" ? "Light" : h === "regular" ? "Regular" : "Hungry", () => settle({ ...party, hunger: h }), h))}
         </div>
       </div>
     );
@@ -240,71 +308,152 @@ export default function Planner({ initialText = "", course: startCourse, onClose
 
   const canPlan = ready.ok && !needsScope && !needsHunger && headcount(party) > 0;
   const prevAdded = prevRound.current && roundAdded(prevRound.current);
+  const line = summary(party);
+
+  // Items someone named ("Harshal ko ek garlic naan"): shown first, added once, never on their own.
+  const resolved = items.filter((i) => i.dishId);
+  const itemsTotal = resolved.reduce((t, i) => t + (DISH_BY_ID[i.dishId!]?.price ?? 0) * i.qty, 0);
+  const addItems = () => {
+    const ok = addRound(itemsId, resolved.length === 1 ? DISH_BY_ID[resolved[0].dishId!].name : "breads and extras", course === "mains" ? "breads" : "extras",
+      resolved.map((i) => ({ dishId: i.dishId!, qty: i.qty, who: i.person })));
+    setItemsDone(ok ? `Added. Running total ₹${(getTable().lines.reduce((t, l) => t + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0)).toLocaleString("en-IN")}.` : "Already added.");
+  };
+  const itemsCard = items.length > 0 && (
+    <div className="question items-preview">
+      <h3>{itemsDone ? "In your order" : "Add these?"}</h3>
+      <ul className="items-list">
+        {items.map((i, n) => {
+          const d = i.dishId ? DISH_BY_ID[i.dishId] : null;
+          return (
+            <li key={n}>
+              {d ? (
+                <span>{i.qty} × {d.name}{i.person ? ` · ${i.person}` : ""} <span className="muted">₹{(d.price * i.qty).toLocaleString("en-IN")}</span></span>
+              ) : i.options.length ? (
+                <span>
+                  Which “{i.phrase}”?{" "}
+                  {i.options.map((id) => (
+                    <button key={id} type="button" className="chip small" onClick={() => setItems(items.map((x, k) => (k === n ? { ...x, dishId: id } : x)))}>{DISH_BY_ID[id].name}</button>
+                  ))}
+                </span>
+              ) : (
+                <span className="muted">“{i.phrase}” isn&apos;t on today&apos;s menu.</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {itemsDone ? (
+        <p className="small" aria-live="polite">{itemsDone}</p>
+      ) : (
+        <div className="chips">
+          <button type="button" className="primary" disabled={!resolved.length || items.some((i) => !i.dishId && i.options.length > 1)} onClick={addItems}>
+            Add {resolved.length ? `· ₹${itemsTotal.toLocaleString("en-IN")}` : ""}
+          </button>
+          <button type="button" className="secondary" onClick={() => setItems([])}>Not now</button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet full" role="dialog" aria-modal="true" aria-labelledby="planner-title" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet full" role="dialog" aria-modal="true" aria-labelledby="planner-title" data-voice-ms={voiceMs} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2 id="planner-title">{course === "mains" ? "Plan the mains" : "Help us order"}</h2>
-          <button className="link" onClick={onClose}>Back to menu</button>
+          <button type="button" className="link" onClick={onClose}>Back to menu</button>
         </div>
 
-        <div className="field">
-          <label htmlFor="note">Who&apos;s eating, and what are you in the mood for?</label>
-          <textarea id="note" ref={textRef} rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={readNote}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); readNote(); } }}
-            placeholder="Six of us, two veg. Starters first." />
+        <div className="summary-line" aria-live="polite">
+          <p className={line ? "said" : "said muted"}>{line || "Tell us who's eating."}{pending && !editing ? " (not updated yet)" : ""}</p>
+          <button type="button" className="link small" aria-expanded={editing} aria-controls="planner-edit" onClick={() => setEditing(!editing)}>{editing ? "Close" : "Edit"}</button>
+        </div>
+        {party.allergies.length > 0 && <p className="tiny muted">Our allergen notes aren&apos;t verified. The kitchen has to confirm food for that guest, so nothing is added for them automatically.</p>}
+
+        <div ref={askRef} style={{ scrollMarginTop: 12 }}>
+          {itemsCard}
+          {question}
         </div>
 
-        <div className="summary" aria-live="polite">
-          <div className="small muted" style={{ marginBottom: 6 }}>{summary(party) || "Tap to tell us, or type above."}</div>
-          <Counter label="People" value={headcount(party)} set={(n) => update({ ...party, total: n, veg: Math.min(party.veg, n) })} />
-          <Counter label="Veg" hint="Jain and vegan included" value={party.veg} max={headcount(party) || 30} set={(n) => update({ ...party, veg: n, jain: Math.min(party.jain, n), vegan: Math.min(party.vegan, n), overlapAsk: false })} />
-          <Counter label="Jain" hint="part of veg" value={party.jain} max={party.veg} set={(n) => update({ ...party, jain: n, overlapAsk: false })} />
-          <Counter label="Vegan" hint="part of veg" value={party.vegan} max={party.veg} set={(n) => update({ ...party, vegan: n, overlapAsk: false })} />
-          <div className="field">
-            <span className="label">This round</span>
-            <div className="chips">
-              <button className="chip" aria-pressed={course === "starters"} onClick={() => update({ ...party, course: "starters" })}>Starters</button>
-              <button className="chip" aria-pressed={course === "mains"} onClick={() => update({ ...party, course: "mains" })}>Mains</button>
+        {editing && (
+          <div id="planner-edit" className="summary">
+            <form onSubmit={(e) => { e.preventDefault(); applyNote(); }}>
+              <label htmlFor="note" className="label">What you said</label>
+              <textarea id="note" ref={textRef} rows={2} value={text} onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); applyNote(); } }}
+                placeholder={course === "mains" ? "Mains light rakhna. Harshal ko ek garlic naan." : "Six of us, two veg. Starters first."} />
+              {pending && <p className="tiny muted">The summary updates when you use this note.</p>}
+              <div className="note-actions">
+                <button type="submit" className="primary" disabled={!text.trim()}>Use this note</button>
+                {mic.enabled && (mic.phase === "ready" || mic.phase === "empty" || mic.phase === "failed") && (
+                  <button type="button" className="secondary" onClick={() => void mic.start()}>Tap to talk</button>
+                )}
+                {mic.phase === "starting" && <button type="button" className="secondary" onClick={mic.cancel}>Starting mic… Cancel</button>}
+                {mic.phase === "recording" && <button type="button" className="primary" onClick={mic.done}>Done · 0:{String(mic.seconds).padStart(2, "0")}</button>}
+                {mic.phase === "sending" && <span className="small">Making sense of it…</span>}
+                {mic.phase === "held" && <button type="button" className="secondary" onClick={mic.sendHeld}>Use this voice note</button>}
+              </div>
+              {mic.phase === "empty" && <p className="tiny">Didn&apos;t catch that. Try again or type.</p>}
+              {mic.phase === "failed" && (
+                <p className="tiny">{problemText(mic.problem)} {canRetry(mic.problem) && mic.hasClip() && <button type="button" className="link small" onClick={mic.retry}>Retry note</button>}</p>
+              )}
+            </form>
+            <Counter label="People" value={headcount(party)} set={(n) => update({ ...party, total: n, veg: Math.min(party.veg, n) })} />
+            <Counter label="Veg" hint="Jain and vegan included" value={party.veg} max={headcount(party) || 30} set={(n) => update({ ...party, veg: n, jain: Math.min(party.jain, n), vegan: Math.min(party.vegan, n), overlapAsk: false })} />
+            <Counter label="Jain" hint="part of veg" value={party.jain} max={party.veg} set={(n) => update({ ...party, jain: n, overlapAsk: false })} />
+            <Counter label="Vegan" hint="part of veg" value={party.vegan} max={party.veg} set={(n) => update({ ...party, vegan: n, overlapAsk: false })} />
+            <div className="field">
+              <span className="label">This round</span>
+              <div className="chips">
+                <button type="button" className="chip" aria-pressed={course === "starters"} onClick={() => update({ ...party, course: "starters" })}>Starters</button>
+                <button type="button" className="chip" aria-pressed={course === "mains"} onClick={() => update({ ...party, course: "mains" })}>Mains</button>
+                {course === "mains" && (
+                  <button type="button" className="chip" aria-pressed={party.riceLater} onClick={() => update({ ...party, riceLater: !party.riceLater })}>Rice later</button>
+                )}
+              </div>
             </div>
+            <button type="button" className="link small" aria-expanded={extras} onClick={() => setExtras(!extras)}>
+              {extras ? "Hide budget, heat and allergies" : "Budget, heat and allergies"}
+            </button>
+            {extras && (
+              <>
+                <div className="field">
+                  <span className="label">Budget</span>
+                  <div className="chips">
+                    {BUDGETS.map(([b, l]) => (
+                      <button key={l} type="button" className="chip" aria-pressed={party.budget === b} onClick={() => update({ ...party, budget: b, budgetScope: b ? party.budgetScope : null })}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <span className="label">Heat</span>
+                  <div className="chips">
+                    {(["any", "mild", "hot"] as const).map((sp) => (
+                      <button key={sp} type="button" className="chip" aria-pressed={party.spice === sp} onClick={() => update({ ...party, spice: sp })}>{sp === "any" ? "Any" : sp === "mild" ? "Mild" : "Spicy"}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <span className="label">Allergies at the table</span>
+                  <div className="chips">
+                    {ALLERGY_CHIPS.map(([a, l]) => {
+                      const on = party.allergies.some((x) => x.allergen === a);
+                      return (
+                        <button key={a} type="button" className="chip" aria-pressed={on} onClick={() => update({ ...party, allergies: on ? party.allergies.filter((x) => x.allergen !== a) : [...party.allergies, { allergen: a, count: 1 }] })}>{l}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-          <div className="field">
-            <span className="label">Budget</span>
-            <div className="chips">
-              {BUDGETS.map(([b, l]) => (
-                <button key={l} className="chip" aria-pressed={party.budget === b} onClick={() => update({ ...party, budget: b, budgetScope: b ? party.budgetScope : null })}>{l}</button>
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <span className="label">Heat</span>
-            <div className="chips">
-              {(["any", "mild", "hot"] as const).map((s) => (
-                <button key={s} className="chip" aria-pressed={party.spice === s} onClick={() => update({ ...party, spice: s })}>{s === "any" ? "Any" : s === "mild" ? "Mild" : "Spicy"}</button>
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <span className="label">Allergies at the table</span>
-            <div className="chips">
-              {ALLERGY_CHIPS.map(([a, l]) => {
-                const on = party.allergies.some((x) => x.allergen === a);
-                return (
-                  <button key={a} className="chip" aria-pressed={on} onClick={() => update({ ...party, allergies: on ? party.allergies.filter((x) => x.allergen !== a) : [...party.allergies, { allergen: a, count: 1 }] })}>{l}</button>
-                );
-              })}
-            </div>
-            {party.allergies.length > 0 && <p className="tiny muted">We leave out dishes our notes link to these, but the notes aren&apos;t verified. The kitchen has to confirm food for that guest, so nothing is added for them automatically.</p>}
-          </div>
-        </div>
+        )}
 
-        {question}
-
-        <button className="primary wide" disabled={!canPlan || streaming} onClick={plan}>
+        <button type="button" className="primary wide" disabled={!canPlan || streaming} onClick={plan}>
           {streaming ? "Planning…" : response ? `Plan ${course} again` : `Plan ${course}`}
         </button>
-        <button className="link wide" onClick={onKuchBhi}>Kuch bhi? Tum hi decide karo</button>
+        <button type="button" className="link wide" onClick={() => settle({ ...party, kuchBhi: true })}>
+          Kuch bhi? Tum hi decide karo
+        </button>
 
         <div ref={planRef} style={{ scrollMarginTop: 12 }}>
           {error && <p className="note">{error}</p>}
@@ -332,7 +481,7 @@ export default function Planner({ initialText = "", course: startCourse, onClose
               {!streaming && response && (
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <input className="text" value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && refine(ask)} placeholder="Change something, like “no prawns”" aria-label="Change the round" />
-                  <button className="secondary" onClick={() => refine(ask)} disabled={!ask.trim()}>Change</button>
+                  <button type="button" className="secondary" onClick={() => refine(ask)} disabled={!ask.trim()}>Change</button>
                 </div>
               )}
               {planner && !streaming && (

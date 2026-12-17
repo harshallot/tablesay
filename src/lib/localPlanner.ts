@@ -2,7 +2,7 @@
 // so the app works with no key and the demo never stalls on a network call.
 import { DISH_BY_ID, jainOk, type Dish } from "../data/menu";
 import { chooseDishes, eligible, type RoundCourse } from "./candidates";
-import { headcount, kinds, planKinds, allergyGuests, type Party } from "./party";
+import { headcount, kinds, planKinds, allergyGuests, suitsLabel, type Party } from "./party";
 
 export interface Mods { lessSpicy: boolean; moreChicken: boolean; cheaper: boolean }
 
@@ -27,14 +27,7 @@ const q = (s: string) => JSON.stringify(s);
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const inWords = (n: number) => WORDS[n] ?? String(n);
 
-function forWho(d: Dish, p: Party): string {
-  const ks = planKinds(p);
-  const fits = ks.filter((k) => k.ok(d));
-  if (fits.length === ks.length) return "Everyone";
-  if (fits.every((k) => k.key === "chicken" || k.key === "both")) return "Chicken lovers";
-  if (fits.length === 1 && fits[0].key === "jain") return "Jain diners";
-  return "Veg diners and anyone sharing";
-}
+const forWho = (d: Dish, p: Party) => suitsLabel(d, p);
 
 function why(d: Dish): string {
   const first = d.desc.split(/[,.;]/)[0].trim();
@@ -79,7 +72,7 @@ export function localPlan(party: Party, followUps: string[] = [], opts: { course
     const jain = p.jain > 0;
     const bread = (jain ? ["butter-roti", "tandoori-roti"] : ["butter-roti", "garlic-naan"]).map((id) => DISH_BY_ID[id]).find((d) => d && eligible(p, "breads").includes(d));
     if (bread && people) {
-      body.push(`b1 = DishPick(${q(bread.id)}, ${people * breadsEach}, "Everyone", ${q(`About ${inWords(breadsEach)} each, add more anytime`)}, ["tandoori-roti", "butter-naan"])`);
+      body.push(`b1 = DishPick(${q(bread.id)}, ${people * breadsEach}, ${q(suitsLabel(bread, p))}, ${q(`About ${inWords(breadsEach)} each, add more anytime`)}, ["tandoori-roti", "butter-naan"])`);
       body.push(`c2 = Course("Breads", [b1])`);
       sections.push("c2");
     }

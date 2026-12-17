@@ -1,110 +1,37 @@
 "use client";
-// "Help us order": hold to talk, or type and tap. The mic is asked for only while the button is held.
-import { useCallback, useEffect, useRef, useState } from "react";
+// "Help us order": tap once, speak, tap Done. Or type and tap. The mic opens only after a tap.
+import { useEffect, useRef, useState } from "react";
+import { CAP_S, WARN_S, canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
+import type { VoiceIntent } from "@/lib/voiceIntent";
 import { Mic, Pencil, ServingHand } from "./icons";
 
-type Rec = {
-  lang: string; interimResults: boolean; continuous: boolean;
-  onstart: (() => void) | null;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void; stop: () => void; abort: () => void;
-};
-type State = "idle" | "starting" | "listening";
+const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 
-export function HelpBand({ onType, onHeard, onKuchBhi }: { onType: () => void; onHeard: (text: string) => void; onKuchBhi: () => void }) {
-  const [state, setState] = useState<State>("idle");
-  const [heard, setHeard] = useState("");
-  const [msg, setMsg] = useState("");
-  const rec = useRef<Rec | null>(null);
-  const held = useRef(false);
-  const cancelled = useRef(false);
-  const text = useRef("");
+export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; onVoice: (v: VoiceIntent, ms: number) => void; onKuchBhi: () => void }) {
+  const v = useVoiceNote({ context: "table", onIntent: onVoice });
+  const [said, setSaid] = useState("");
+  const doneRef = useRef<HTMLButtonElement>(null);
 
-  const cancel = useCallback(() => {
-    held.current = false;
-    cancelled.current = true;
-    text.current = "";
-    rec.current?.abort();
-    rec.current = null;
-    setState("idle");
-    setHeard("");
-  }, []);
-
-  // No background listening: anything that takes focus away ends it.
+  // Screen readers hear each change of state once, never the running clock.
   useEffect(() => {
-    const off = () => held.current || rec.current ? cancel() : undefined;
-    window.addEventListener("blur", off);
-    document.addEventListener("visibilitychange", off);
-    return () => {
-      window.removeEventListener("blur", off);
-      document.removeEventListener("visibilitychange", off);
-      rec.current?.abort();
+    const t: Record<string, string> = {
+      starting: "Starting mic.",
+      recording: "Recording. Tap Done when you've finished.",
+      sending: "Making sense of your order.",
+      held: "Recording stopped. Use this note or discard it.",
+      empty: "Didn't catch that.",
+      failed: problemText(v.problem),
+      ready: "",
     };
-  }, [cancel]);
+    setSaid(t[v.phase] ?? "");
+    if (v.phase === "recording") doneRef.current?.focus();
+  }, [v.phase, v.problem]);
 
-  const start = () => {
-    if (held.current) return;
-    const W = window as unknown as Record<string, new () => Rec>;
-    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
-    if (!Ctor) {
-      setMsg("Voice isn't available in this browser. You can type or tap instead.");
-      return;
-    }
-    held.current = true;
-    cancelled.current = false;
-    text.current = "";
-    setMsg("");
-    setHeard("");
-    setState("starting");
-    const r = new Ctor();
-    r.lang = "en-IN";
-    r.interimResults = true;
-    r.continuous = true;
-    r.onstart = () => {
-      // Permission may resolve after the finger has lifted: never listen then.
-      if (!held.current) {
-        cancelled.current = true;
-        r.abort();
-        return;
-      }
-      setState("listening");
-    };
-    r.onresult = (e) => {
-      text.current = Array.from(e.results).map((x) => x[0].transcript).join(" ").trim();
-      setHeard(text.current);
-    };
-    r.onerror = (e) => {
-      cancelled.current = true;
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setMsg("The mic is off for this site. You can type or tap instead.");
-      else if (e.error === "no-speech") setMsg("I didn't catch that. Hold the button while you speak.");
-      else if (e.error !== "aborted") setMsg("Voice didn't work just now. You can type or tap instead.");
-    };
-    r.onend = () => {
-      rec.current = null;
-      held.current = false;
-      setState("idle");
-      const said = text.current;
-      text.current = "";
-      setHeard("");
-      if (!cancelled.current && said) onHeard(said);
-    };
-    rec.current = r;
-    try {
-      r.start();
-    } catch {
-      cancel();
-      setMsg("Voice didn't work just now. You can type or tap instead.");
-    }
+  const typeInstead = () => {
+    v.cancel();
+    onType();
   };
-
-  const release = () => {
-    if (!held.current && !rec.current) return;
-    held.current = false;
-    if (state === "listening") rec.current?.stop(); // ends and delivers what was said
-    else cancel(); // released before the mic opened: nothing starts
-  };
+  const left = CAP_S - v.seconds;
 
   return (
     <section className="help" aria-labelledby="help-title">
@@ -116,36 +43,87 @@ export function HelpBand({ onType, onHeard, onKuchBhi }: { onType: () => void; o
         </div>
         <ServingHand className="help-art" />
       </div>
-      <div className="help-actions">
-        <button
-          className={`btn-talk ${state !== "idle" ? "on" : ""}`}
-          aria-pressed={state === "listening"}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-            start();
-          }}
-          onPointerUp={release}
-          onPointerCancel={cancel}
-          onLostPointerCapture={() => held.current && release()}
-          onKeyDown={(e) => {
-            if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-              e.preventDefault();
-              start();
-            } else if (e.key === "Escape") cancel();
-          }}
-          onKeyUp={(e) => (e.key === " " || e.key === "Enter") && release()}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          <Mic /> {state === "listening" ? "Listening…" : state === "starting" ? "Opening mic…" : "Hold to talk"}
-        </button>
-        <button className="btn-type" onClick={onType}>
-          <Pencil /> Type or tap
-        </button>
-      </div>
+
+      {v.phase === "ready" && (
+        <>
+          <div className="help-actions">
+            {v.enabled && (
+              <button type="button" className="btn-talk" onClick={() => void v.start()}>
+                <Mic /> Tap to talk
+              </button>
+            )}
+            <button type="button" className={v.enabled ? "btn-type" : "btn-talk"} onClick={onType}>
+              <Pencil /> Type or tap
+            </button>
+          </div>
+          {v.enabled && <p className="help-fine">Tap, speak, then Done. Done sends the clip to Gemini to read.</p>}
+        </>
+      )}
+
+      {v.phase === "starting" && (
+        <div className="help-actions">
+          <span className="rec-state">Starting mic…</span>
+          <button type="button" className="btn-type" onClick={v.cancel}>Cancel</button>
+        </div>
+      )}
+
+      {v.phase === "recording" && (
+        <div className="help-actions">
+          <span className="rec-state">
+            <span className="rec-dot" aria-hidden="true" />
+            Recording · {clock(v.seconds)}
+            {v.seconds >= WARN_S && <span className="rec-left"> · {left}s left</span>}
+          </span>
+          <button type="button" ref={doneRef} className="btn-talk" onClick={v.done}>Done</button>
+          <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
+        </div>
+      )}
+
+      {v.phase === "sending" && (
+        <div className="help-actions">
+          <span className="rec-state">Making sense of your order…</span>
+          <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
+        </div>
+      )}
+
+      {v.phase === "held" && (
+        <>
+          <p className="help-msg">Recording stopped at {clock(v.seconds)}. Send this note?</p>
+          <div className="help-actions">
+            <button type="button" className="btn-talk" onClick={v.sendHeld}>Use this note</button>
+            <button type="button" className="btn-type" onClick={v.discard}>Discard</button>
+          </div>
+        </>
+      )}
+
+      {v.phase === "empty" && (
+        <>
+          <p className="help-msg">Didn&apos;t catch that.</p>
+          <div className="help-actions">
+            <button type="button" className="btn-talk" onClick={() => void v.start()}>Try again</button>
+            <button type="button" className="btn-type" onClick={typeInstead}>Type instead</button>
+          </div>
+        </>
+      )}
+
+      {v.phase === "failed" && (
+        <>
+          <p className="help-msg">{problemText(v.problem)}</p>
+          <div className="help-actions">
+            {canRetry(v.problem) && v.hasClip() ? (
+              <button type="button" className="btn-talk" onClick={v.retry}>Retry note</button>
+            ) : v.problem !== "denied" && v.problem !== "nomic" && v.problem !== "unsupported" && v.problem !== "off" && v.problem !== "convert" ? (
+              <button type="button" className="btn-talk" onClick={() => void v.start()}>Try again</button>
+            ) : null}
+            <button type="button" className={canRetry(v.problem) ? "btn-type" : "btn-talk"} onClick={typeInstead}>Type instead</button>
+            {canRetry(v.problem) && v.hasClip() && <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>}
+          </div>
+        </>
+      )}
+
       <div className="help-foot">
-        <span className="listening" aria-live="polite">{heard || msg}</span>
-        <button className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>
+        <span className="sr-only" aria-live="polite">{said}</span>
+        <button type="button" className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>
       </div>
     </section>
   );

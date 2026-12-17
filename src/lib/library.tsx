@@ -6,13 +6,13 @@ import { useEffect, useId, useState } from "react";
 import { z } from "zod/v4";
 import { DietMark, Heat, money } from "@/components/marks";
 import { DISH_BY_ID } from "../data/menu";
-import { blocked, budgetLeft, eachLabel } from "./allocate";
-import { allergyGuests, headcount } from "./party";
+import { blocked, budgetLeft, eachLabel, withPrep } from "./allocate";
+import { allergyGuests, headcount, suitsLabel } from "./party";
 import {
   BillSplitProps, CourseProps, DESCRIPTIONS, DishPickProps, MealPlanProps, NoteProps, RefineProps,
   ShareMapProps, ShareRowProps,
 } from "./spec";
-import { dropPick, setPick, usePlanContext, usePlanLines } from "./stores";
+import { clearOverrides, dropPick, hasOverrides, setOverride, setPick, usePicks, usePlanContext, usePlanLines } from "./stores";
 import { addRound, roundAdded, undo, useTable } from "./table";
 
 function renderList(value: unknown, renderNode: (v: unknown) => React.ReactNode) {
@@ -36,16 +36,17 @@ const DishPick = defineComponent({
         (!ctx || (ctx.allowed.has(id) && !blocked(DISH_BY_ID[id], ctx.party))),
     );
     const [index, setIndex] = useState(0);
-    const [override, setOverride] = useState<number | null>(null);
+    const override = usePicks()[key]?.override ?? null;
     const dish = options[index % Math.max(1, options.length)] ? DISH_BY_ID[options[index % options.length]] : undefined;
     const each = Boolean(dish && (dish.course === "bread" || dish.sharing === "individual"));
     const hint = Math.max(1, Math.min(40, Math.round(Number(props.qty) || 1)));
     const { qty } = usePlanLines();
+    const set = (n: number) => setOverride(key, n, qty);
 
     useEffect(() => {
-      if (dish) setPick(key, { dishId: dish.id, hint, override, each });
+      if (dish) setPick(key, { dishId: dish.id, hint, each });
       else dropPick(key);
-    }, [key, dish, hint, override, each]);
+    }, [key, dish, hint, each]);
     useEffect(() => () => dropPick(key), [key]);
 
     if (!dish) return null; // an id that isn't on the menu, or isn't allowed, never reaches the table
@@ -62,11 +63,14 @@ const DishPick = defineComponent({
           </div>
           <div className="pick-meta">
             {dish.portion}
-            {props.forWho ? ` · ${props.forWho}` : ""}
+            {/* Who it suits comes from the same rules as the filters, never from the model's words. */}
+            {ctx ? ` · ${suitsLabel(dish, ctx.party)}` : ""}
           </div>
           {props.why && <div className="pick-why">{props.why}</div>}
+          {ctx && ctx.party.jain > 0 && dish.jain === "on_request" && <div className="pick-prep">Jain on request{dish.jainChange ? `: ${dish.jainChange}` : ""}</div>}
+          {ctx && ctx.party.vegan > 0 && dish.vegan === "on_request" && <div className="pick-prep">Vegan on request{dish.veganChange ? `: ${dish.veganChange}` : ""}</div>}
           {next && (
-            <button className="link small" onClick={() => { setIndex(index + 1); setOverride(null); }}>
+            <button className="link small" onClick={() => setIndex(index + 1)}>
               Swap for {next.name}
             </button>
           )}
@@ -74,11 +78,11 @@ const DishPick = defineComponent({
         <div className="pick-side">
           <div className="price num">{money(dish.price * n)}</div>
           <div className="stepper" role="group" aria-label={`Plates of ${dish.name}`}>
-            <button onClick={() => setOverride(Math.max(1, n - 1))} aria-label={`One less ${dish.name}`}>−</button>
+            <button onClick={() => set(n - 1)} disabled={n === 0} aria-label={`One less ${dish.name}`}>−</button>
             <span className="num" aria-live="polite">{n}</span>
-            <button onClick={() => setOverride(Math.min(40, n + 1))} aria-label={`One more ${dish.name}`}>+</button>
+            <button onClick={() => set(n + 1)} aria-label={`One more ${dish.name}`}>+</button>
           </div>
-          {override === null && !each ? <span className="muted tiny">counted for your table</span> : null}
+          {override === null && !each ? <span className="muted tiny">counted for your table</span> : n === 0 ? <span className="muted tiny">left out</span> : null}
         </div>
       </div>
     );
@@ -136,6 +140,13 @@ const ShareMap = defineComponent({
             </div>
           </div>
         ))}
+        {shared.dishes.some((d) => d.spare >= 1) && (
+          <p className="small">
+            Spare:{" "}
+            {shared.dishes.filter((d) => d.spare >= 1).map((d) => `${amount(d.spare)} ${d.unit === "pieces" ? (d.spare === 1 ? "piece" : "pieces") : "servings"} ${DISH_BY_ID[d.dishId].name}`).join(", ")}
+.
+          </p>
+        )}
         <p className="muted small">
           {allPieces
             ? `${shared.totalPieces} pieces in all, about ${amount(each)} each.`
@@ -219,6 +230,7 @@ const MealPlan = defineComponent({
     const ctx = usePlanContext();
     const streaming = useIsStreaming();
     const { lines, total, shared } = usePlanLines();
+    const edited = hasOverrides(usePicks());
     useTable(); // re-render when the round is added or undone
     const [justAdded, setJustAdded] = useState(false);
     const added = ctx ? roundAdded(ctx.roundId) : false;
@@ -251,12 +263,17 @@ const MealPlan = defineComponent({
                 className="primary wide"
                 disabled={busy || plates === 0}
                 onClick={() => {
-                  const ok = addRound(ctx.roundId, String(props.title ?? "this round"), ctx.course, lines.map((l) => ({ ...l, who: null })));
+                  // Plates shared out to Jain or vegan diners go in as their own lines, with the kitchen's change.
+                  const adds = shared ? withPrep(lines, shared) : lines.map((l) => ({ ...l, prep: null }));
+                  const ok = addRound(ctx.roundId, String(props.title ?? "this round"), ctx.course, adds.map((l) => ({ ...l, who: null })));
                   if (ok) setJustAdded(true);
                 }}
               >
                 {busy ? (ctx.checking ? "Checking the budget…" : "Planning…") : `Add ${plates} ${plates === 1 ? "plate" : "plates"} to the order · ${money(total)}`}
               </button>
+            )}
+            {edited && !added && !busy && (
+              <button className="link small wide" onClick={clearOverrides}>Rebalance for the table</button>
             )}
             <p className="muted tiny">This adds to your draft order. Nothing goes to the kitchen until your server takes it.</p>
           </div>

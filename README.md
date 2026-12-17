@@ -62,6 +62,16 @@ Open http://localhost:3000. Checks: `npm run typecheck`, `npm run lint` (types p
 
 The first key found is used, in that order. With none, the built-in planner is used.
 
+### Voice notes (off by default)
+
+| Variable | What it does |
+| --- | --- |
+| `MENU_SAGAR_VOICE_ENABLED` | `1` turns voice notes on. Needs `GEMINI_API_KEY` too; without both, the mic button is hidden and uploads get 403. |
+| `GEMINI_VOICE_MODEL` | Gemini model that reads the audio (`gemini-3.5-flash-lite` by default). |
+| `GEMINI_VOICE_SCHEMA` | `off` asks for plain JSON instead of a JSON schema, if a model refuses the schema. |
+
+The phone records after a tap (MediaRecorder), turns the clip into 16 kHz mono WAV with Web Audio, drops silence locally, and posts it to `/api/voice-intent`. The server sends it to Gemini with a fixed schema, checks the answer with zod, and returns preferences only: no prices, plates or orders. Audio and transcripts are never logged or saved; the retry clip lives in memory for two minutes at most. Limits: 30 seconds, 2 MB, one note at a time per phone, 6 a minute per phone, 30 a minute for the site.
+
 ## The menu
 
 The catalogue lives in `data/menu-sagar.csv`. After editing it, run `npm run menu:import`, which writes `src/data/menu.generated.ts` and `src/data/photos.generated.ts` and refuses rows with contradictory flags. Saved Kesar Lantern orders move to the same dish where one exists (`src/data/legacy.ts`); anything else is listed for the guest to pick again, never swapped silently.
@@ -79,8 +89,10 @@ src/lib/localPlanner.ts     no-AI planner that writes OpenUI Lang
 src/lib/table.ts            the draft order, shortlist, swipes, bar tally and our usual
 src/lib/spec.ts, library.tsx, prompt.ts   OpenUI contracts, components and prompts
 src/app/api/plan/route.ts   streams a round from the Gateway, Gemini or Claude, or the built-in planner
+src/app/api/voice-intent/   a recorded voice note to checked preferences (Gemini audio)
+src/lib/voiceIntent.ts, voiceGate.ts, wav.ts, useVoiceNote.ts   voice schema, limits, WAV encoder, recorder hook
 src/components/             menu, help band, dish sheet, planner, Kuch bhi, order sheet
-tests/                      data, planning, order and route tests
+tests/                      data, planning, order, route, voice and Preview 2 regression tests
 ```
 
 `preview/index.html` is the old static Kesar Lantern preview and is not part of the app.

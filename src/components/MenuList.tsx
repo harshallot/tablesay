@@ -2,7 +2,7 @@
 // The text menu: search, filters, a compact jump bar and sections. Only open sections mount rows.
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import { MENU, SECTIONS, jainOk, rowDetail, searchDishes, veganOk, type Dish } from "@/data/menu";
-import { addDish, getTable, toggleShortlist, undo, useTable } from "@/lib/table";
+import { addDish, getTable, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
 import { showToast } from "@/lib/toast";
 import { DietMark, Heat, money } from "./marks";
 import { Heart, Search } from "./icons";
@@ -21,12 +21,20 @@ function passes(d: Dish, f: Set<Filter>, saved: string[]) {
   return true;
 }
 
-export function add(d: Dish) {
-  if (!addDish(d.id)) return;
-  showToast(d.alcohol ? `${d.name} added to the bar tally` : `${d.name} added`, () => undo());
+export function add(d: Dish, prep: Prep | null = null) {
+  if (!addDish(d.id, 1, null, prep)) return;
+  const how = prep === "jain" ? " · Jain preparation" : prep === "vegan" ? " · vegan preparation" : "";
+  showToast(d.alcohol ? `${d.name} added to the bar tally` : `${d.name} added${how}`, () => undo());
 }
 
-const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen }: { dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish) => void }) {
+/** With the Jain or Vegan filter on, an "on request" dish is added as that preparation. */
+function prepFor(d: Dish, f: Set<Filter>): Prep | null {
+  if (f.has("jain") && d.jain === "on_request") return "jain";
+  if (f.has("vegan") && d.vegan === "on_request") return "vegan";
+  return null;
+}
+
+const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish) => void; prep: Prep | null }) {
   return (
     <li className="row">
       <button className="row-main" onClick={() => onOpen(dish)} aria-label={`${dish.name}, ${money(dish.price)}. Yeh kya hai?`}>
@@ -39,13 +47,14 @@ const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen }: { dish: 
           {dish.alcohol ? "Drinkers only · " : ""}
           {rowDetail(dish)}
         </div>
+        {prep && <div className="line-prep">{prep === "jain" ? "Jain on request" : "Vegan on request"}</div>}
       </button>
       <div className="row-side">
         <span className="price">{money(dish.price)}</span>
         <button className={`icon-btn heart ${saved ? "on" : ""}`} aria-pressed={saved} aria-label={saved ? `Unsave ${dish.name}` : `Save ${dish.name} as an idea`} onClick={() => toggleShortlist(dish.id)}>
           <Heart on={saved} />
         </button>
-        <button className={`add-btn ${inOrder ? "has" : ""}`} aria-label={`Add ${dish.name}${inOrder ? `, ${inOrder} in your order` : ""}`} onClick={() => add(dish)}>
+        <button className={`add-btn ${inOrder ? "has" : ""}`} aria-label={`Add ${dish.name}${prep ? `, ${prep} preparation` : ""}${inOrder ? `, ${inOrder} in your order` : ""}`} onClick={() => add(dish, prep)}>
           {inOrder ? inOrder : "+"}
         </button>
       </div>
@@ -88,7 +97,7 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish) => void }) {
     () => (q.trim() ? searchDishes(q).filter((d) => passes(d, filters, getTable().shortlist)) : null),
     [q, filters, table.shortlist], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const row = (d: Dish) => <DishRow key={d.id} dish={d} inOrder={counts.get(d.id) ?? 0} saved={table.shortlist.includes(d.id)} onOpen={onOpen} />;
+  const row = (d: Dish) => <DishRow key={d.id} dish={d} inOrder={counts.get(d.id) ?? 0} saved={table.shortlist.includes(d.id)} onOpen={onOpen} prep={prepFor(d, filters)} />;
   const filtering = filters.size > 0;
 
   return (

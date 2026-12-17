@@ -5,10 +5,11 @@ import { DISH_BY_ID, RESTAURANT } from "../data/menu";
 import { migrateLines } from "../data/legacy";
 import { EMPTY_PARTY, type Party } from "./party";
 
-export interface DraftLine { key: string; dishId: string; qty: number; who: string | null; round: string | null }
+export type Prep = "jain" | "vegan";
+export interface DraftLine { key: string; dishId: string; qty: number; who: string | null; round: string | null; prep?: Prep | null }
 export interface BarLine { key: string; dishId: string; who: string | null }
 export interface Reaction { session: string; participant: string; dishId: string; round: number; value: "like" | "pass"; at: number }
-export interface Round { id: string; title: string; course: string; at: number; adds: { dishId: string; qty: number }[] }
+export interface Round { id: string; title: string; course: string; at: number; adds: { dishId: string; qty: number; prep?: Prep | null }[] }
 
 export interface TableState {
   v: 1;
@@ -135,16 +136,25 @@ export function undo(): string | null {
 // ---------- food ----------
 
 /** Plus on a row: one more plate of this dish in the draft. Never adds alcohol: drinks with alcohol go to the bar tally. */
-export function addDish(dishId: string, qty = 1, who: string | null = null): boolean {
+/** The kitchen's own words for a Jain or vegan preparation of this dish, or null when there is none to ask for. */
+export function prepNote(dishId: string, prep: Prep | null | undefined): string | null {
+  const d = DISH_BY_ID[dishId];
+  if (!d || !prep) return null;
+  const change = prep === "jain" ? d.jainChange : d.veganChange;
+  return change ? `${prep === "jain" ? "Jain" : "Vegan"}: ${change}` : `${prep === "jain" ? "Jain" : "Vegan"} preparation`;
+}
+const samePrep = (a: Prep | null | undefined, b: Prep | null | undefined) => (a ?? null) === (b ?? null);
+
+export function addDish(dishId: string, qty = 1, who: string | null = null, prep: Prep | null = null): boolean {
   const d = DISH_BY_ID[dishId];
   if (!d || !d.available || qty <= 0) return false;
   if (d.alcohol) return addBar(dishId, who);
   const s = state;
-  const existing = s.lines.find((l) => l.dishId === dishId && l.who === who);
+  const existing = s.lines.find((l) => l.dishId === dishId && l.who === who && samePrep(l.prep, prep));
   const lines = existing
     ? s.lines.map((l) => (l === existing ? { ...l, qty: l.qty + qty } : l))
-    : [...s.lines, { key: newKey(), dishId, qty, who, round: null }];
-  commit({ ...s, lines }, `Added ${d.name}`);
+    : [...s.lines, { key: newKey(), dishId, qty, who, round: null, ...(prep ? { prep } : {}) }];
+  commit({ ...s, lines }, `Added ${d.name}${prep ? ` (${prep === "jain" ? "Jain" : "vegan"})` : ""}`);
   return true;
 }
 
@@ -166,7 +176,7 @@ export function setLineWho(key: string, who: string | null) {
  * Adds a reviewed round in one step. The same round can't be added twice, and earlier rounds stay.
  * Returns false when it was already added.
  */
-export function addRound(id: string, title: string, course: string, adds: { dishId: string; qty: number; who?: string | null }[]): boolean {
+export function addRound(id: string, title: string, course: string, adds: { dishId: string; qty: number; who?: string | null; prep?: Prep | null }[]): boolean {
   const s = state;
   if (s.rounds.some((r) => r.id === id)) return false;
   const clean = adds.filter((a) => DISH_BY_ID[a.dishId] && !DISH_BY_ID[a.dishId].alcohol && a.qty > 0);
@@ -174,10 +184,14 @@ export function addRound(id: string, title: string, course: string, adds: { dish
   let lines = [...s.lines];
   for (const a of clean) {
     const who = a.who ?? null;
-    const same = lines.find((l) => l.dishId === a.dishId && l.who === who);
-    lines = same ? lines.map((l) => (l === same ? { ...l, qty: l.qty + a.qty } : l)) : [...lines, { key: newKey(), dishId: a.dishId, qty: a.qty, who, round: id }];
+    const prep = a.prep ?? null;
+    const same = lines.find((l) => l.dishId === a.dishId && l.who === who && samePrep(l.prep, prep));
+    lines = same
+      ? lines.map((l) => (l === same ? { ...l, qty: l.qty + a.qty } : l))
+      : [...lines, { key: newKey(), dishId: a.dishId, qty: a.qty, who, round: id, ...(prep ? { prep } : {}) }];
   }
-  commit({ ...s, lines, rounds: [...s.rounds, { id, title, course, at: Date.now(), adds: clean.map(({ dishId, qty }) => ({ dishId, qty })) }] }, `Added ${title}`);
+  const adds2 = clean.map(({ dishId, qty, prep }) => (prep ? { dishId, qty, prep } : { dishId, qty }));
+  commit({ ...s, lines, rounds: [...s.rounds, { id, title, course, at: Date.now(), adds: adds2 }] }, `Added ${title}`);
   return true;
 }
 
@@ -274,16 +288,20 @@ export const plateCount = (s: TableState = state) => s.lines.reduce((t, l) => t 
 
 // ---------- our usual ----------
 
-export interface Usual { lines: { dishId: string; qty: number }[]; at: number }
+export interface Usual { lines: { dishId: string; qty: number; prep?: Prep | null }[]; at: number }
 
 /** Saves the food only. Drinks with alcohol are never saved into a usual. */
 export function saveUsual(): number {
-  const merged = new Map<string, number>();
+  // Jain and vegan preparations stay separate lines, so a reorder asks the kitchen for the same thing.
+  const merged = new Map<string, { dishId: string; qty: number; prep?: Prep }>();
   for (const l of state.lines) {
     if (DISH_BY_ID[l.dishId]?.alcohol) continue;
-    merged.set(l.dishId, (merged.get(l.dishId) ?? 0) + l.qty);
+    const k = `${l.dishId}|${l.prep ?? ""}`;
+    const m = merged.get(k);
+    if (m) m.qty += l.qty;
+    else merged.set(k, l.prep ? { dishId: l.dishId, qty: l.qty, prep: l.prep } : { dishId: l.dishId, qty: l.qty });
   }
-  const usual: Usual = { lines: [...merged].map(([dishId, qty]) => ({ dishId, qty })), at: Date.now() };
+  const usual: Usual = { lines: [...merged.values()], at: Date.now() };
   try {
     localStorage.setItem(USUAL_KEY, JSON.stringify(usual));
   } catch {

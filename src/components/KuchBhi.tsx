@@ -2,7 +2,8 @@
 // Kuch bhi: a short, varied deck for one phone. Right shortlists, left passes for this round.
 // Nothing here adds to the order or calls the network.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DISH_BY_ID, SPICE_LABEL, jainOk, veganOk, type Dish } from "@/data/menu";
+import { DISH_BY_ID, SPICE_LABEL, type Dish } from "@/data/menu";
+import { suitsLabel, type Party } from "@/lib/party";
 import { eligible, varied, type RoundCourse } from "@/lib/candidates";
 import { nextDeckRound, react, roundReactions, undoReaction, useTable } from "@/lib/table";
 import { CRAVING_ART } from "./icons";
@@ -18,19 +19,20 @@ function craving(d: Dish): [string, string] {
   return ["any", "Kuch naya?"];
 }
 
-function suits(d: Dish): string {
-  if (d.veg === "no") return "For the non-veg eaters";
-  const bits = ["Veg"];
-  if (jainOk(d)) bits.push(d.jain === "yes" ? "Jain" : "Jain on request");
-  if (veganOk(d)) bits.push(d.vegan === "yes" ? "vegan" : "vegan on request");
-  return bits.length > 1 ? `${bits[0]}, ${bits.slice(1).join(", ")}` : "Suits the veg eaters, and everyone else";
+function suits(d: Dish, p: Party): string {
+  const who = suitsLabel(d, p);
+  const prep = [
+    p.jain > 0 && d.jain === "on_request" ? "Jain on request" : "",
+    p.vegan > 0 && d.vegan === "on_request" ? "vegan on request" : "",
+  ].filter(Boolean);
+  return prep.length ? `${who} · ${prep.join(", ")}` : who;
 }
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPlan: () => void }) {
   const table = useTable();
-  const [course, setCourse] = useState<RoundCourse>("starters");
+  const [course, setCourse] = useState<RoundCourse>(table.party.course === "mains" ? "mains" : "starters");
   const [batch, setBatch] = useState(0);
   const [dx, setDx] = useState(0);
   const [leaving, setLeaving] = useState<"like" | "pass" | null>(null);
@@ -137,7 +139,7 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
             <span className="num">{money(d.price)}</span> · {d.portion}{d.spice !== "n/a" ? ` · ${SPICE_LABEL[d.spice]}` : ""}
           </div>
           <p className="small" style={{ margin: "4px 0" }}>{d.desc.split(/(?<=\.)\s/)[0]}</p>
-          <p className="tiny muted" style={{ margin: 0 }}>{suits(d)}</p>
+          <p className="tiny muted" style={{ margin: 0 }}>{suits(d, table.party)}</p>
         </div>
       </div>
     );

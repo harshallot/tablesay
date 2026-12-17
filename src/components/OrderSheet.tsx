@@ -7,7 +7,7 @@ import { eachLabel } from "@/lib/allocate";
 import { headcount, looksLikeBreadAsk, parseBreads } from "@/lib/party";
 import {
   addDish, addName, assignBar, barTotal, clearOrder, clearReview, foodTotal, readUsual, removeBar, restoreUsual,
-  saveUsual, setLineQty, setLineWho, setParty, undo, useTable,
+  prepNote, saveUsual, setLineQty, setLineWho, setParty, undo, useTable,
 } from "@/lib/table";
 import { showToast } from "@/lib/toast";
 import { DietMark, money } from "./marks";
@@ -102,6 +102,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
                     <DietMark dish={d} />
                     <div>
                       <div>{d.name}</div>
+                      {l.prep && <span className="line-prep">{prepNote(l.dishId, l.prep)}</span>}
                       {perPerson || l.who ? who(l.who, (v) => setLineWho(l.key, v), `For whom: ${d.name}`) : <div className="who">{d.portion}</div>}
                     </div>
                     <div className="stepper" role="group" aria-label={`${d.name} quantity`}>
@@ -164,7 +165,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
           <div className="bill-row"><span>Food</span><strong>{money(food)}</strong></div>
           <div className="bill-row">
             <span>
-              Food split evenly between{" "}
+              Food split evenly (estimate) between{" "}
               <span className="stepper" style={{ verticalAlign: "middle" }}>
                 <button aria-label="One fewer person" onClick={() => setSplitN(Math.max(1, splitN - 1))}>−</button>
                 <span className="num">{splitN}</span>

@@ -28,10 +28,17 @@ function createStore<T>(initial: T) {
 export const planStore = createStore<Picks>({});
 const EMPTY: Picks = {};
 
-export function setPick(key: string, pick: PlanPick) {
+export function setPick(key: string, pick: Omit<PlanPick, "override"> & { override?: number | null }) {
   const cur = planStore.get()[key];
-  if (cur && cur.dishId === pick.dishId && cur.hint === pick.hint && cur.override === pick.override && cur.each === pick.each) return;
-  planStore.set({ ...planStore.get(), [key]: pick });
+  // A swap to another dish starts that line fresh; otherwise a hand-set count stays.
+  const override = pick.override !== undefined ? pick.override : cur && cur.dishId === pick.dishId ? cur.override : null;
+  if (cur && cur.dishId !== pick.dishId && cur.override !== null) {
+    clearOverrides(); // a swap changes the mix, so the table is counted again from scratch
+  }
+  const nextPick: PlanPick = { dishId: pick.dishId, hint: pick.hint, each: pick.each, override: cur && cur.dishId !== pick.dishId ? null : override };
+  const now = planStore.get()[key];
+  if (now && now.dishId === nextPick.dishId && now.hint === nextPick.hint && now.override === nextPick.override && now.each === nextPick.each) return;
+  planStore.set({ ...planStore.get(), [key]: nextPick });
 }
 export function dropPick(key: string) {
   if (!planStore.get()[key]) return;
@@ -39,6 +46,25 @@ export function dropPick(key: string) {
   delete next[key];
   planStore.set(next);
 }
+/**
+ * A hand edit changes only the line that was edited: every other pick keeps the count it shows right now,
+ * instead of being recomputed around the edit. Rebalance (clearOverrides) is the separate way back to auto.
+ */
+export function freezePicks(picks: Picks, qty: Record<string, number>, key: string, n: number): Picks {
+  const out: Picks = {};
+  for (const [k, p] of Object.entries(picks)) out[k] = { ...p, override: k === key ? n : p.override ?? qty[k] ?? 0 };
+  return out;
+}
+export function setOverride(key: string, n: number, qty: Record<string, number>) {
+  planStore.set(freezePicks(planStore.get(), qty, key, Math.max(0, Math.min(40, n))));
+}
+export function clearOverrides() {
+  const next: Picks = {};
+  for (const [k, p] of Object.entries(planStore.get())) next[k] = { ...p, override: null };
+  planStore.set(next);
+}
+export const hasOverrides = (picks: Picks) => Object.values(picks).some((p) => p.override !== null);
+
 export function usePicks(): Picks {
   return useSyncExternalStore(planStore.subscribe, planStore.get, () => EMPTY);
 }

@@ -9,6 +9,7 @@ import { OrderBar } from "@/components/OrderBar";
 import { RESTAURANT, type Dish } from "@/data/menu";
 import type { RoundCourse } from "@/lib/candidates";
 import { hydrateTable } from "@/lib/table";
+import type { VoiceIntent } from "@/lib/voiceIntent";
 
 const DishSheet = dynamic(() => import("@/components/DishSheet"), { ssr: false });
 const OrderSheet = dynamic(() => import("@/components/OrderSheet"), { ssr: false });
@@ -19,7 +20,7 @@ type Overlay =
   | { kind: "none" }
   | { kind: "dish"; id: string }
   | { kind: "order" }
-  | { kind: "planner"; text: string; course?: RoundCourse }
+  | { kind: "planner"; text: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number }
   | { kind: "kuchbhi" };
 
 export default function TablePage() {
@@ -52,7 +53,7 @@ export default function TablePage() {
       </header>
       <HelpBand
         onType={() => setOverlay({ kind: "planner", text: "" })}
-        onHeard={(text) => setOverlay({ kind: "planner", text })}
+        onVoice={(voice, voiceMs) => setOverlay({ kind: "planner", text: voice.transcript, voice, voiceMs })}
         onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
       />
       <MenuList onOpen={openDish} />
@@ -60,7 +61,7 @@ export default function TablePage() {
 
       {overlay.kind === "dish" && <DishSheet dishId={overlay.id} onClose={close} />}
       {overlay.kind === "order" && <OrderSheet onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
-      {overlay.kind === "planner" && <Planner initialText={overlay.text} course={overlay.course} onClose={close} onKuchBhi={() => setOverlay({ kind: "kuchbhi" })} />}
+      {overlay.kind === "planner" && <Planner initialText={overlay.text} course={overlay.course} voice={overlay.voice} voiceMs={overlay.voiceMs} onClose={close} onKuchBhi={() => setOverlay({ kind: "kuchbhi" })} />}
       {overlay.kind === "kuchbhi" && <KuchBhi onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
     </main>
   );

@@ -5,6 +5,8 @@ import { conflicts, planKinds, type Kind, type Party } from "./party";
 export interface PlateLine { dishId: string; qty: number }
 export interface Share { dishId: string; amount: number; unit: "pieces" | "servings"; estimate: boolean }
 export interface KindShare { kind: Kind; need: number; got: number; shares: Share[] }
+/** Per dish: what the plates hold, what is shared out, and what is left over. allocated + spare = available. */
+export interface DishShare { dishId: string; unit: "pieces" | "servings"; available: number; allocated: number; spare: number }
 export interface Allocation {
   lines: PlateLine[];
   byKind: KindShare[];
@@ -14,6 +16,7 @@ export interface Allocation {
   people: number; // people this round is planned for
   uncovered: Kind[];
   estimate: boolean; // some plates counted by serving range, not pieces
+  dishes: DishShare[];
 }
 
 const plates = (d: Dish, qty: number, each: number) => qty * plateUnits(d, each).bites;
@@ -85,7 +88,16 @@ export function allocate(lines: PlateLine[], p: Party): Allocation {
   }
   const totalPieces = ds.reduce((s, { d, qty }) => s + (plateUnits(d, each).unit === "pieces" ? d.pieces! * qty : 0), 0);
   const totalBites = ds.reduce((s, { d, qty }) => s + plates(d, qty, each), 0);
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+  const dishes: DishShare[] = ds.map(({ d, qty }) => {
+    const u = plateUnits(d, each);
+    const scaleTo = u.unit === "pieces" ? 1 : each; // servings are shown as servings, not bites
+    const available = round1(plates(d, qty, each) / scaleTo);
+    const spare = round1(remaining.get(d.id)! / scaleTo);
+    return { dishId: d.id, unit: u.unit, available, allocated: round1(available - spare), spare };
+  });
   return {
+    dishes,
     lines: ds.map(({ d, qty }) => ({ dishId: d.id, qty })),
     byKind,
     totalPieces,
@@ -130,4 +142,31 @@ export function budgetLeft(p: Party, previousRounds: number): number | null {
 
 export function blocked(d: Dish, p: Party): boolean {
   return conflicts(d, p).length > 0 || !d.available;
+}
+
+/**
+ * Splits plates the Jain or vegan diners eat into their own lines when the dish needs a change for them
+ * ("on request"). Plates they share with nobody else get the change; the rest stay as the kitchen's usual.
+ */
+export function withPrep(lines: PlateLine[], a: Allocation): { dishId: string; qty: number; prep: "jain" | "vegan" | null }[] {
+  const out: { dishId: string; qty: number; prep: "jain" | "vegan" | null }[] = [];
+  for (const l of lines) {
+    const d = DISH_BY_ID[l.dishId];
+    if (!d) continue;
+    let left = l.qty;
+    for (const key of ["jain", "vegan"] as const) {
+      const status = key === "jain" ? d.jain : d.vegan;
+      if (status !== "on_request" || left <= 0) continue;
+      const share = a.byKind.find((b) => b.kind.key === key)?.shares.find((s) => s.dishId === d.id);
+      if (!share || share.amount <= 0) continue;
+      const perPlate = share.unit === "pieces" ? d.pieces ?? 1 : (d.servesMin + d.servesMax) / 2;
+      const n = Math.min(left, Math.ceil(share.amount / perPlate - 1e-9));
+      if (n > 0) {
+        out.push({ dishId: d.id, qty: n, prep: key });
+        left -= n;
+      }
+    }
+    if (left > 0) out.push({ dishId: d.id, qty: left, prep: null });
+  }
+  return out;
 }
