@@ -136,3 +136,19 @@ export const briefOf = (d: Decision, seq: number): AskBrief => ({
   budget: d.kind === "budget" || (d.kind === "compare" && d.compare?.cap !== null),
   seq,
 });
+
+/** Why a model's reply was not used. The phone's own arrangement stays in every case. */
+export type ReplyVerdict = AskChecked | { ok: false; category: "stale" | "meal" | "shape" };
+
+/**
+ * Decides whether a reply from /api/ask may replace the phone's arrangement.
+ * A reply for an older request or an earlier meal is ignored, and so is anything that fails the checks above.
+ */
+export function acceptReply(reply: unknown, ctx: { seq: number; latest: number; mealAtSend: string; mealNow: string; d: Decision; schema: object }): ReplyVerdict {
+  if (!reply || typeof reply !== "object") return { ok: false, category: "shape" };
+  const r = reply as { program?: unknown; seq?: unknown };
+  if (r.seq !== ctx.seq || ctx.seq !== ctx.latest) return { ok: false, category: "stale" };
+  if (ctx.mealAtSend !== ctx.mealNow) return { ok: false, category: "meal" };
+  if (typeof r.program !== "string" || !r.program.trim()) return { ok: false, category: "empty" };
+  return validateAsk(r.program, ctx.d, ctx.schema);
+}

@@ -6,7 +6,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DISH_BY_ID } from "@/data/menu";
 import { decide, readAsk, routeFor, type Decision, type Read } from "@/lib/ask/decide";
-import { briefOf, localAsk, SHAPES, validateAsk } from "@/lib/ask/compose";
+import { acceptReply, briefOf, localAsk, SHAPES } from "@/lib/ask/compose";
 import { AskContext, askLibrary, type AskActions } from "@/lib/ask/library";
 import { askSchema } from "@/lib/ask/serverLibrary";
 import { addProblemText } from "@/lib/addProblem";
@@ -62,23 +62,20 @@ export default function AskSheet({ text, onClose, onOpenDish, onPlanner, onServe
     try {
       const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brief: briefOf(d, seq) }), signal: ctrl.signal });
       if (!res.ok) return;
-      const reply = (await res.json()) as { program: string | null; seq: number; source: string };
-      if (reply.seq !== seqRef.current || getTable().session !== meal.current || !reply.program) {
-        trace(d.kind, "local", componentsOf(localAsk(d)));
+      const verdict = acceptReply(await res.json().catch(() => null), { seq, latest: seqRef.current, mealAtSend: meal.current, mealNow: getTable().session, d, schema: askSchema });
+      if (!verdict.ok) {
+        trace(d.kind, verdict.category === "stale" || verdict.category === "meal" ? "local" : "rejected", verdict.category === "stale" || verdict.category === "meal" ? componentsOf(localAsk(d)) : []);
         return;
       }
-      const checked = validateAsk(reply.program, d, askSchema);
-      if (!checked.ok) {
-        trace(d.kind, "rejected", []);
-        return;
-      }
+      const checked = verdict;
       trace(d.kind, "generated", checked.components);
       setStack((s) => s.map((e) => (e.seq === seq ? { ...e, program: checked.program, source: "generated" } : e)));
     } catch {
       /* the phone's own arrangement stays */
     } finally {
       clearTimeout(timer);
-      setLoading(false);
+      // A slow reply for an earlier request must not clear the spinner of the current one.
+      if (seq === seqRef.current) setLoading(false);
     }
   }, []);
 

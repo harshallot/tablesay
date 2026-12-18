@@ -5,13 +5,13 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DISH_BY_ID, MENU } from "../src/data/menu";
 import { decide, readAsk, routeFor } from "../src/lib/ask/decide";
-import { localAsk, SHAPES, validateAsk, briefOf } from "../src/lib/ask/compose";
+import { acceptReply, localAsk, SHAPES, validateAsk, briefOf } from "../src/lib/ask/compose";
 import { arrangeAsk, sanitizeBrief } from "../src/lib/ask/arrange";
 import { askSchema, ASK_SYSTEM_PROMPT } from "../src/lib/ask/serverLibrary";
 import { asksForItems, correctItems, itemsTotal, readDiet, readOrderItems } from "../src/lib/orderText";
 import { EMPTY_PARTY, parseNote, type Party } from "../src/lib/party";
 import { allocatePieces, equalShare, planPortion, proteinCoverage, rankForTarget, usable, type NutritionRecord } from "../src/lib/protein";
-import { __hydrateForTest, __resetTable, askServer, foodTotal, getTable, setParty } from "../src/lib/table";
+import { __hydrateForTest, __resetTable, addLines, askServer, foodTotal, getTable, setParty } from "../src/lib/table";
 
 beforeEach(() => {
   __resetTable();
@@ -258,4 +258,33 @@ test("fixture: the 31 arithmetic checks in the test data agree with the portion 
     const spare = p.bigger && c.personalPieces > p.pieces ? p.bigger.spare : p.spare;
     assert.deepEqual([pieces, plates, spare], [c.personalPieces, c.requiredPlates, c.sparePieces], `${c.targetGrams} g`);
   }
+});
+
+// ---------- G2. Lost connection, late replies and bad trees ----------
+
+test("G2: a late, stale, incomplete or unknown-dish reply is ignored and the local options and draft stay", () => {
+  const meal = getTable().session;
+  addLines([{ dishId: "paneer-tikka", qty: 1, price: DISH_BY_ID["paneer-tikka"].price }], { id: "g2-draft", title: "Draft", course: "starters", meal });
+  const before = foodTotal(getTable());
+  const d = decide(readAsk("Kuch crispy hai?"), { party: EMPTY_PARTY, subtotal: before });
+  const local = localAsk(d);
+  assert.ok(validateAsk(local, d, askSchema).ok, "the phone's own options are valid without any network");
+  const ids = d.shortlist!.items.map((i) => i.dishId);
+  const good = `root = Decision("Crisp bites to share", lead, [])\nlead = Shortlist(${JSON.stringify(ids.slice(0, 2))}, "share")`;
+  const ctx = { seq: 3, latest: 3, mealAtSend: meal, mealNow: meal, d, schema: askSchema };
+  assert.ok(acceptReply({ program: good, seq: 3 }, ctx).ok);
+  // A delayed reply to the previous request arrives after a new one was sent.
+  assert.deepEqual(acceptReply({ program: good, seq: 2 }, { ...ctx, seq: 2 }), { ok: false, category: "stale" });
+  // A reply that claims another request's number.
+  assert.deepEqual(acceptReply({ program: good, seq: 9 }, ctx), { ok: false, category: "stale" });
+  // The table was reset while the reply was on its way.
+  assert.deepEqual(acceptReply({ program: good, seq: 3 }, { ...ctx, mealNow: "another-meal" }), { ok: false, category: "meal" });
+  // An incomplete tree, an unknown ID and junk are refused.
+  assert.equal(acceptReply({ program: good.slice(0, -12), seq: 3 }, ctx).ok, false);
+  assert.deepEqual(acceptReply({ program: good.replace(ids[0], "jain-lobster"), seq: 3 }, ctx), { ok: false, category: "dish" });
+  assert.deepEqual(acceptReply(null, ctx), { ok: false, category: "shape" });
+  assert.deepEqual(acceptReply({ program: null, seq: 3 }, ctx), { ok: false, category: "empty" });
+  // None of this touched the order.
+  assert.equal(foodTotal(getTable()), before);
+  assert.equal(getTable().lines.length, 1);
 });
