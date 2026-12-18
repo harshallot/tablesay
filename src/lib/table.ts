@@ -414,6 +414,8 @@ const qtyById = (lines: DraftLine[]) => {
   return m;
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The price a plate was added at, or today's price for a plate from before prices were kept. */
+export const linePrice = (l: { dishId: string; price?: number }) => (typeof l.price === "number" ? l.price : DISH_BY_ID[l.dishId]?.price ?? 0);
 const priceOf = (l: { dishId: string; price?: number }) => (typeof l.price === "number" ? l.price : DISH_BY_ID[l.dishId]?.price ?? 0);
 
 /**

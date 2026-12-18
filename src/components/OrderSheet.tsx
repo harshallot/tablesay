@@ -7,8 +7,11 @@ import { eachLabel } from "@/lib/allocate";
 import { headcount, looksLikeBreadAsk, parseBreads } from "@/lib/party";
 import {
   addDish, addName, assignBar, barTotal, clearOrder, clearReview, foodTotal, readUsual, removeBar, restoreUsual,
-  lineRequest, saveUsual, splitPlaced, stepLine, setLineWho, setParty, undo, useTable,
+  fixLine, lineCheck, linePrice, lineRequest, saveUsual, splitPlaced, stepLine, setLineWho, setParty, undo, useTable,
+  type DraftLine, type OpResult,
 } from "@/lib/table";
+import { openHold } from "@/lib/hold";
+import { addProblemText } from "@/lib/addProblem";
 import { startFresh } from "@/lib/stores";
 import { showToast } from "@/lib/toast";
 import { useStrings } from "@/lib/useLang";
@@ -52,7 +55,28 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
   }, [t]);
   const placedQty = (l: { key: string }) => placed.get(l.key) ?? 0;
   const split = useMemo(() => splitPlaced(t), [t]);
-  const newTotal = split.fresh.reduce((sum, l) => sum + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
+  const newTotal = split.fresh.reduce((sum, l) => sum + linePrice(l) * l.qty, 0);
+  /** A stepper or fix that didn't go in says why; a table rule opens the hold sheet. */
+  const report = (r: OpResult, dishId: string) => {
+    if (r.ok) return;
+    if (r.problem === "diet" && r.rule) return openHold({ dishId, qty: 1, rule: r.rule });
+    showToast(addProblemText(r));
+  };
+  /** A line that needs the diner before the server sees it: a moved price, a sold-out dish, an older Jain request. */
+  const checkFor = (l: DraftLine) => {
+    const c = lineCheck(l, t);
+    if (!c) return null;
+    const d = DISH_BY_ID[l.dishId];
+    const act = (label: string, a: Parameters<typeof fixLine>[1], primary = false) => (
+      <button type="button" className={primary ? "secondary small" : "link small"} onClick={() => report(fixLine(l.key, a), l.dishId)}>{label}</button>
+    );
+    const body =
+      c.kind === "price" ? <>The price of {d.name} is now {money(c.now)} (was {money(c.was)}). {act(`Keep at ${money(c.now)}`, "reprice", true)} {act("Remove", "remove")}</>
+      : c.kind === "soldout" ? <>{d.name} is sold out right now. {act("Remove", "remove", true)}</>
+      : c.kind === "jain-split" ? <>An earlier version saved {l.qty} × {d.name} as Jain. Which should it be? {act(`All ${l.qty} ${DISH_BY_ID[c.jainId].name}`, "jain-all", true)} {act(`All ${l.qty} regular`, "regular-all")} {act("Remove", "remove")}</>
+      : <>An earlier version asked for {d.name} as Jain, and it isn&apos;t on the Jain menu. {act("Keep it regular", "regular-all", true)} {act("Remove", "remove")}</>;
+    return <p className="note line-check" role="status">{body}</p>;
+  };
   const barByName = useMemo(() => {
     const m = new Map<string, number>();
     for (const b of t.bar) if (b.who) m.set(b.who, (m.get(b.who) ?? 0) + DISH_BY_ID[b.dishId].price);
@@ -127,11 +151,12 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
                       {perPerson || l.who ? who(l.who, (v) => setLineWho(l.key, v), `For whom: ${d.name}`) : <div className="who">{d.portion}</div>}
                     </div>
                     <div className="stepper" role="group" aria-label={`${d.name} quantity`}>
-                      <button onClick={() => stepLine(l.key, -1)} aria-label={`One less ${d.name}`}>−</button>
+                      <button onClick={() => report(stepLine(l.key, -1), l.dishId)} aria-label={`One less ${d.name}`}>−</button>
                       <span className="num">{l.qty - placedQty(l)}</span>
-                      <button onClick={() => stepLine(l.key, 1)} aria-label={`One more ${d.name}`}>+</button>
+                      <button onClick={() => report(stepLine(l.key, 1), l.dishId)} aria-label={`One more ${d.name}`}>+</button>
                     </div>
-                    <span className="price">{money(d.price * (l.qty - placedQty(l)))}</span>
+                    <span className="price">{money(linePrice(l) * (l.qty - placedQty(l)))}</span>
+                    {checkFor(l)}
                   </div>
                 );
               })}
@@ -143,7 +168,7 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
             <summary><span>Already ordered with server</span><span className="num">{money(food - newTotal)}</span></summary>
             <ul className="saved-lines">
               {split.earlier.map((l) => (
-                <li key={l.key}><span>{l.qty} × {DISH_BY_ID[l.dishId]?.name}{lineRequest(l) ? <span className="muted"> · {lineRequest(l)}</span> : null}</span><span className="num">{money((DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty)}</span></li>
+                <li key={l.key}><span>{l.qty} × {DISH_BY_ID[l.dishId]?.name}{lineRequest(l) ? <span className="muted"> · {lineRequest(l)}</span> : null}</span><span className="num">{money(linePrice(l) * l.qty)}</span></li>
               ))}
             </ul>
           </details>

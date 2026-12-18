@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { DISH_BY_ID, RESTAURANT } from "@/data/menu";
 import { ALLERGEN_WORDS, strings, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/useLang";
-import { foodTotal, lineRequest, prepNote, splitPlaced, useTable, type DraftLine } from "@/lib/table";
+import { foodTotal, getTable, lineCheck, linePrice, lineRequest, prepNote, splitPlaced, useTable, type DraftLine } from "@/lib/table";
 import { money } from "./marks";
 
 function useEscape(onClose: () => void) {
@@ -29,16 +29,17 @@ function StaffLines({ lines }: { lines: DraftLine[] }) {
         const asked = lineRequest(l);
         return (
           <li key={l.key}>
-            <div className="staff-line"><b>{l.qty} × {d.name}</b><span className="num">{money(d.price * l.qty)}</span></div>
-            {d.pieces ? <div className="small muted">{d.pieces * l.qty} pieces{l.qty > 1 ? ` in ${l.qty} portions` : ""}</div> : null}
+            <div className="staff-line"><b>{l.qty} × {d.name}</b><span className="num">{money(linePrice(l) * l.qty)}</span></div>
+            {d.pieces && d.pieces > 1 ? <div className="small muted">{d.pieces * l.qty} pieces{l.qty > 1 ? ` in ${l.qty} portions` : ""}</div> : null}
             {asked && <div className="staff-prep">{asked}.{kitchen && l.prep ? ` ${kitchen}.` : ""}</div>}
+            {lineCheck(getTable().lines.find((x) => x.key === l.key) ?? l) && <div className="staff-prep">The guest still has to confirm this line.</div>}
           </li>
         );
       })}
     </ul>
   );
 }
-const sum = (lines: DraftLine[]) => lines.reduce((t, l) => t + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
+const sum = (lines: DraftLine[]) => lines.reduce((t, l) => t + linePrice(l) * l.qty, 0);
 
 /**
  * The order as staff need it: dish, count, the requested preparation and the food subtotal. No names or splits.

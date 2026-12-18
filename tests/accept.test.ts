@@ -43,7 +43,7 @@ test("fixture: the 33 Jain-menu ids and their prices match the app's catalogue",
 });
 
 test("fixture: every food check's subtotal adds up with the app's prices", () => {
-  for (const c of fixture.foodChecks as { description: string; linesByItemId: Record<string, number>; expectedFoodSubtotalInr: number }[]) {
+  for (const c of fixture.foodChecks as unknown as { description: string; linesByItemId: Record<string, number>; expectedFoodSubtotalInr: number }[]) {
     const sum = Object.entries(c.linesByItemId).reduce((t, [id, n]) => t + DISH_BY_ID[id].price * n, 0);
     assert.equal(sum, c.expectedFoodSubtotalInr, c.description);
   }
