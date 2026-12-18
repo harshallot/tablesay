@@ -191,7 +191,7 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
             {!deck.length && reactions.length > 0 && <p className="tiny muted">Start over brings back the dishes you passed.</p>}
           </div>
         )}
-        <button className="link wide" onClick={onPlan}>Tum hi decide karo</button>
+        <button className="link wide" onClick={onPlan}>Kuch bhi? You decide.</button>
       </div>
     </div>
   );

@@ -9,7 +9,9 @@ export type Prep = "jain" | "vegan";
 export interface DraftLine { key: string; dishId: string; qty: number; who: string | null; round: string | null; prep?: Prep | null }
 export interface BarLine { key: string; dishId: string; who: string | null }
 export interface Reaction { session: string; participant: string; dishId: string; round: number; value: "like" | "pass"; at: number }
-export interface Round { id: string; title: string; course: string; at: number; adds: { dishId: string; qty: number; prep?: Prep | null }[] }
+export type RoundAdd = { dishId: string; qty: number; prep?: Prep | null };
+/** One saved round. `prev` is the round as it stood before its last update, so that update can be undone on its own. */
+export interface Round { id: string; title: string; course: string; at: number; adds: RoundAdd[]; prev?: RoundAdd[] }
 
 export interface TableState {
   v: 1;
@@ -94,7 +96,7 @@ const known = (id: string) => Boolean(DISH_BY_ID[id]);
 const newKey = () => Math.random().toString(36).slice(2, 9);
 
 /** Read the saved draft once, on the client, after the first paint. */
-export function hydrateTable(table = RESTAURANT.defaultTable) {
+export function hydrateTable(table: string = RESTAURANT.defaultTable) {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   let next = fresh(table);
@@ -264,6 +266,79 @@ export function addRound(id: string, title: string, course: string, adds: { dish
 }
 
 export const roundAdded = (id: string) => state.rounds.some((r) => r.id === id);
+export const getRound = (id: string, s: TableState = state) => s.rounds.find((r) => r.id === id) ?? null;
+export const roundTotal = (r: { adds: RoundAdd[] }) => r.adds.reduce((t, a) => t + (DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty, 0);
+export const roundPlates = (r: { adds: RoundAdd[] }) => r.adds.reduce((t, a) => t + a.qty, 0);
+
+/** Takes a round's plates back out of the draft, from that round's own lines first. */
+function subtract(lines: DraftLine[], adds: RoundAdd[], roundId: string): DraftLine[] {
+  let out = lines.map((l) => ({ ...l }));
+  for (const a of adds) {
+    let left = a.qty;
+    const order = [...out.filter((l) => l.round === roundId), ...out.filter((l) => l.round !== roundId)];
+    for (const l of order) {
+      if (!left) break;
+      if (l.dishId !== a.dishId || !samePrep(l.prep, a.prep)) continue;
+      const take = Math.min(l.qty, left);
+      l.qty -= take;
+      left -= take;
+    }
+  }
+  out = out.filter((l) => l.qty > 0);
+  return out;
+}
+
+const sameAdds = (a: RoundAdd[], b: RoundAdd[]) => {
+  const k = (x: RoundAdd[]) => x.map((y) => `${y.dishId}|${y.prep ?? ""}|${y.qty}`).sort().join(",");
+  return k(a) === k(b);
+};
+
+export type RoundProblem = AddProblem | "missing" | "unchanged" | "empty";
+
+/**
+ * Replaces one saved round with its corrected plates, in one step with one undo. Every plate is checked again
+ * against today's menu first; if any fails, the order stays exactly as it was. Other rounds and lines are untouched.
+ */
+export function replaceRound(id: string, adds: AddRequest[], opts: { held?: readonly string[] } = {}): { ok: true } | { ok: false; problem: RoundProblem; dishId?: string } {
+  const s = state;
+  const round = getRound(id, s);
+  if (!round) return { ok: false, problem: "missing" };
+  if (!adds.length) return { ok: false, problem: "empty" };
+  const checked: CheckedAdd[] = [];
+  for (const a of adds) {
+    const c = checkAdd(a, opts.held);
+    if (!c.ok) return { ok: false, problem: c.problem, dishId: a.dishId };
+    checked.push(c.line);
+  }
+  const next: RoundAdd[] = checked.map(({ dishId, qty, prep }) => (prep ? { dishId, qty, prep } : { dishId, qty }));
+  if (sameAdds(next, round.adds)) return { ok: false, problem: "unchanged" };
+  const lines = mergeInto(subtract(s.lines, round.adds, id), checked, id);
+  const rounds = s.rounds.map((r) => (r.id === id ? { ...r, adds: next, prev: r.adds } : r));
+  commit({ ...s, lines, rounds }, `Updated ${round.title}`);
+  return { ok: true };
+}
+
+/** Takes one round out of the order, leaving every other round and line as it is. */
+export function removeRound(id: string): boolean {
+  const s = state;
+  const round = getRound(id, s);
+  if (!round) return false;
+  commit({ ...s, lines: subtract(s.lines, round.adds, id), rounds: s.rounds.filter((r) => r.id !== id) }, `Removed ${round.title}`);
+  return true;
+}
+
+/** Undo for one round: an updated round goes back to how it was saved before; a new round comes out. */
+export function undoRound(id: string): "reverted" | "removed" | null {
+  const round = getRound(id);
+  if (!round) return null;
+  if (round.prev) {
+    const s = state;
+    const lines = mergeInto(subtract(s.lines, round.adds, id), round.prev.map((a) => ({ dishId: a.dishId, qty: a.qty, prep: a.prep ?? null, who: null })), id);
+    commit({ ...s, lines, rounds: s.rounds.map((r) => (r.id === id ? { ...r, adds: round.prev!, prev: undefined } : r)) }, `Undid the change to ${round.title}`);
+    return "reverted";
+  }
+  return removeRound(id) ? "removed" : null;
+}
 
 // ---------- bar ----------
 

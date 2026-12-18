@@ -2,7 +2,7 @@
 // The components the model may use. The model chooses dish ids and short words; every plate count,
 // share, price and split on screen is worked out here from the menu data.
 import { createLibrary, defineComponent, useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod/v4";
 import { DietMark, Heat, money } from "@/components/marks";
 import { DISH_BY_ID } from "../data/menu";
@@ -12,8 +12,9 @@ import {
   BillSplitProps, CourseProps, DESCRIPTIONS, DishPickProps, MealPlanProps, NoteProps, RefineProps,
   ShareMapProps, ShareRowProps,
 } from "./spec";
-import { clearOverrides, dropPick, hasOverrides, setOverride, setPick, usePicks, usePlanContext, usePlanLines } from "./stores";
-import { addRound, roundAdded, undo, useTable } from "./table";
+import { clearOverrides, dropPick, hasOverrides, matchPicks, restorePicks, setOverride, setPick, snapshotPicks, usePicks, usePlanContext, usePlanLines, type Picks } from "./stores";
+import { addLines, declineOffer, foodTotal, getRound, replaceRound, roundPlates, roundTotal, undoRound, useTable } from "./table";
+import { Check } from "@/components/icons";
 
 function renderList(value: unknown, renderNode: (v: unknown) => React.ReactNode) {
   if (!Array.isArray(value)) return null;
@@ -222,6 +223,16 @@ const Refine = defineComponent({
 
 const Section = z.union([Course.ref, ShareMap.ref, BillSplit.ref, Note.ref, Refine.ref]);
 
+const COURSE_WORD: Record<string, [string, string]> = { starters: ["starter plate", "starter plates"], mains: ["main course plate", "main course plates"] };
+const addProblem = (problem: string, dishId?: string) => {
+  const name = dishId ? DISH_BY_ID[dishId]?.name ?? "A dish" : "A dish";
+  if (problem === "unavailable" || problem === "unknown") return `${name} isn't on today's menu any more. Swap it or set it to 0, then try again.`;
+  if (problem === "price") return `The price of ${name} has changed. Check the new price, then try again.`;
+  if (problem === "held") return `${name} is on hold for an allergy at the table. Ask your server first.`;
+  if (problem === "prep") return `The kitchen can't make ${name} that way. Change it, then try again.`;
+  return "This round wasn't saved. Your plan is still here.";
+};
+
 const MealPlan = defineComponent({
   name: "MealPlan",
   description: DESCRIPTIONS.MealPlan,
@@ -231,51 +242,149 @@ const MealPlan = defineComponent({
     const streaming = useIsStreaming();
     const { lines, total, shared } = usePlanLines();
     const edited = hasOverrides(usePicks());
-    useTable(); // re-render when the round is added or undone
-    const [justAdded, setJustAdded] = useState(false);
-    const added = ctx ? roundAdded(ctx.roundId) : false;
+    const table = useTable(); // the saved round and the table total come from the order itself
+    const round = ctx ? getRound(ctx.roundId, table) : null;
+    const [editing, setEditing] = useState(false);
+    const [snap, setSnap] = useState<Picks | null>(null);
+    const [error, setError] = useState("");
+    const [said, setSaid] = useState("");
+    const saving = useRef(false);
+    const headRef = useRef<HTMLHeadingElement>(null);
     const plates = lines.reduce((s, l) => s + l.qty, 0);
     const busy = streaming || Boolean(ctx?.checking);
     const kept = ctx ? allergyGuests(ctx.party) : 0;
     const uncovered = shared?.uncovered ?? [];
+    const saved = Boolean(round) && !editing;
+    const title = String(props.title ?? "this round").slice(0, 60);
+
+    // Focus the saved summary once, when the round is saved or updated, so a screen reader hears it once.
+    useEffect(() => {
+      if (saved && said) headRef.current?.focus();
+    }, [saved, said]);
+
+    // Plates shared out to Jain or vegan diners go in as their own lines, with the kitchen's change.
+    const adds = () => (shared ? withPrep(lines, shared) : lines.map((l) => ({ ...l, prep: null })))
+      .map((l) => ({ dishId: l.dishId, qty: l.qty, prep: l.prep ?? null, who: null, price: DISH_BY_ID[l.dishId]?.price }));
+    /** One tap, one save: a second tap while this one runs does nothing, and the round id stops a second copy. */
+    const once = (f: () => void) => {
+      if (saving.current) return;
+      saving.current = true;
+      try { f(); } finally { setTimeout(() => { saving.current = false; }, 350); }
+    };
+    const add = () => once(() => {
+      if (!ctx) return;
+      const r = addLines(adds(), { id: ctx.roundId, title, course: ctx.course });
+      if (r.ok || r.problem === "duplicate") {
+        setError("");
+        setSaid(`${plates} ${COURSE_WORD[ctx.course][plates === 1 ? 0 : 1]} saved.`);
+      } else setError(addProblem(r.problem, r.dishId));
+    });
+    const update = () => once(() => {
+      if (!ctx) return;
+      const r = replaceRound(ctx.roundId, adds());
+      if (r.ok || r.problem === "unchanged") {
+        setEditing(false);
+        setSnap(null);
+        setError("");
+        setSaid(r.ok ? "Order updated." : "Nothing changed.");
+      } else setError(addProblem(r.problem, r.dishId));
+    });
+    const startEdit = () => {
+      if (!round) return;
+      setSnap(snapshotPicks());
+      matchPicks(round.adds);
+      setSaid("");
+      setError("");
+      setEditing(true);
+    };
+    const cancel = () => {
+      if (snap) restorePicks(snap);
+      setSnap(null);
+      setError("");
+      setEditing(false);
+    };
+    const undoIt = () => {
+      if (!ctx) return;
+      const r = undoRound(ctx.roundId);
+      setSaid(r === "reverted" ? "Change undone." : r === "removed" ? "" : said);
+    };
+
+    const savedTotal = round ? roundTotal(round) : 0;
+    const delta = total - savedTotal;
+    const course = ctx?.course ?? "starters";
+    const nextKind = course === "starters" ? "mains" : "desserts";
+    const nextOffered = Boolean(ctx?.onNextCourse) && !table.declined.includes(`next-${nextKind}`) &&
+      !(nextKind === "mains" && table.rounds.some((r) => r.course === "mains"));
+
     return (
       <article className="plan" aria-busy={busy}>
-        <header>
-          <h2>{String(props.title ?? "").slice(0, 60)}</h2>
+        <header hidden={saved}>
+          <h2>{title}</h2>
           {props.summary && <p>{String(props.summary).slice(0, 200)}</p>}
         </header>
-        {renderList(props.sections, renderNode)}
-        {!busy && uncovered.length > 0 && <div className="note budget">Nothing in this round suits {uncovered.map((k) => k.label).join(" and ")} yet. Swap a dish or ask your server.</div>}
-        {!busy && kept > 0 && (
+        {/* Kept mounted while saved: the plan's picks live in these sections, and Edit round brings them back. */}
+        <div hidden={saved}>{renderList(props.sections, renderNode)}</div>
+        {!saved && !busy && uncovered.length > 0 && <div className="note budget">Nothing in this round suits {uncovered.map((k) => k.label).join(" and ")} yet. Swap a dish or ask your server.</div>}
+        {!saved && !busy && kept > 0 && (
           <div className="note allergy">
             {kept === 1 ? "The guest" : `The ${kept} guests`} with an allergy aren't counted in this round. Our allergen notes aren't verified, so please ask the kitchen what they can eat.
           </div>
         )}
-        {ctx && (
+        <p className="sr-only" role="status">{said}</p>
+        {ctx && saved && round && (
+          <>
+            <section className="saved-round" aria-labelledby={`saved-${ctx.roundId}`}>
+              <h3 id={`saved-${ctx.roundId}`} ref={headRef} tabIndex={-1}>
+                <Check /> {roundPlates(round)} {COURSE_WORD[course][roundPlates(round) === 1 ? 0 : 1]} saved
+              </h3>
+              <ul className="saved-lines">
+                {round.adds.map((a, i) => (
+                  <li key={`${a.dishId}-${a.prep ?? ""}-${i}`}>
+                    <span>{a.qty} × {DISH_BY_ID[a.dishId]?.name}{a.prep ? <span className="muted"> · {a.prep === "jain" ? "Jain" : "Vegan"}</span> : null}</span>
+                    <span className="num">{money((DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty)}</span>
+                  </li>
+                ))}
+              </ul>
+              {table.rounds.length > 1 && <p className="bill-row"><span>This round</span><strong className="num">{money(savedTotal)}</strong></p>}
+              <p className="bill-row total"><span>Table total</span><strong className="num">{money(foodTotal(table))}</strong></p>
+              <p className="small">Show your server to place the order.</p>
+              <div className="saved-actions">
+                {ctx.onReviewOrder && <button type="button" className="primary" onClick={ctx.onReviewOrder}>Review order</button>}
+                <button type="button" className="secondary" onClick={startEdit}>Edit round</button>
+                <button type="button" className="link" onClick={undoIt}>Undo</button>
+              </div>
+            </section>
+            {nextOffered && (
+              <section className="next-course">
+                <h3>{nextKind === "mains" ? "Ready for mains?" : "Something sweet after?"}</h3>
+                <div className="saved-actions">
+                  <button type="button" className="secondary" onClick={() => ctx.onNextCourse!(nextKind)}>{nextKind === "mains" ? "Explore mains" : "See desserts"}</button>
+                  <button type="button" className="link" onClick={() => { declineOffer(`next-${nextKind}`); ctx.onLater?.(); }}>We&apos;ll decide later</button>
+                </div>
+              </section>
+            )}
+          </>
+        )}
+        {ctx && !saved && (
           <div className="plan-actions">
-            {added ? (
-              <p className="added" role="status">
-                Added to your order.{" "}
-                {justAdded && <button className="link" onClick={() => { undo(); setJustAdded(false); }}>Undo</button>}
-              </p>
+            {error && <p className="note" role="alert">{error}</p>}
+            {editing && round ? (
+              <>
+                <button type="button" className="primary wide" disabled={busy || plates === 0} onClick={update}>
+                  {plates === 0 ? "Set at least one plate" : delta === 0 ? "Update order" : `Update order · ${delta > 0 ? "+" : "−"}${money(Math.abs(delta))}`}
+                </button>
+                <button type="button" className="secondary wide" onClick={cancel}>Cancel</button>
+                <p className="muted tiny">Saved now: {roundPlates(round)} {roundPlates(round) === 1 ? "plate" : "plates"} · {money(savedTotal)}. Update replaces this round only.</p>
+              </>
             ) : (
-              <button
-                className="primary wide"
-                disabled={busy || plates === 0}
-                onClick={() => {
-                  // Plates shared out to Jain or vegan diners go in as their own lines, with the kitchen's change.
-                  const adds = shared ? withPrep(lines, shared) : lines.map((l) => ({ ...l, prep: null }));
-                  const ok = addRound(ctx.roundId, String(props.title ?? "this round"), ctx.course, adds.map((l) => ({ ...l, who: null })));
-                  if (ok) setJustAdded(true);
-                }}
-              >
-                {busy ? (ctx.checking ? "Checking the budget…" : "Planning…") : `Add ${plates} ${plates === 1 ? "plate" : "plates"} to the order · ${money(total)}`}
-              </button>
+              <>
+                <button type="button" className="primary wide" disabled={busy || plates === 0} onClick={add}>
+                  {busy ? (ctx.checking ? "Checking the budget…" : "Planning…") : error ? `Retry · ${money(total)}` : `Add ${plates} ${plates === 1 ? "plate" : "plates"} to the order · ${money(total)}`}
+                </button>
+                {edited && !busy && <button className="link small wide" onClick={clearOverrides}>Rebalance for the table</button>}
+                <p className="muted tiny">This saves to your table&apos;s draft. Nothing goes to the kitchen until your server places it.</p>
+              </>
             )}
-            {edited && !added && !busy && (
-              <button className="link small wide" onClick={clearOverrides}>Rebalance for the table</button>
-            )}
-            <p className="muted tiny">This adds to your draft order. Nothing goes to the kitchen until your server takes it.</p>
           </div>
         )}
       </article>

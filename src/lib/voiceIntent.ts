@@ -1,7 +1,7 @@
 // What a voice note may change, and nothing else. The model returns facts; this file decides what they mean.
 import { z } from "zod/v4";
-import { DISH_BY_ID, MENU, searchDishes } from "../data/menu";
-import { BREAD_NAMES, EMPTY_PARTY, type Party } from "./party";
+import { EMPTY_PARTY, type Party } from "./party";
+import { matchSpoken, type ItemMatch } from "./orderText";
 
 export const VOICE_CONTEXTS = ["table", "mains", "breads", "topup"] as const;
 export type VoiceContext = (typeof VOICE_CONTEXTS)[number];
@@ -130,23 +130,14 @@ export function intentToParty(v: VoiceIntent, base: Party): Party {
   return p;
 }
 
-export interface ItemMatch { phrase: string; qty: number; person: string | null; mode: "add" | "replace"; dishId: string | null; options: string[] }
+export type { ItemMatch } from "./orderText";
 
-/** Matches spoken dish phrases against the menu locally. More than one hit is returned as options to ask about. */
+/**
+ * Matches spoken dish phrases against the menu locally, whole names only. A dish that isn't on the menu comes
+ * back as missing with the nearest dish we serve; words that fit several dishes come back as options to ask about.
+ */
 export function matchItems(items: VoiceIntent["items"], recent: string[] = []): ItemMatch[] {
-  return items.map((it) => {
-    const t = it.phrase.toLowerCase().trim();
-    const bread = BREAD_NAMES.find(([re]) => re.test(t))?.[1];
-    let options: string[] = bread ? [bread] : [];
-    if (!options.length && /\bnaan\b/.test(t)) options = [[...recent].reverse().find((id) => id.endsWith("naan")) ?? "plain-naan"];
-    if (!options.length && /\broti\b/.test(t)) options = [[...recent].reverse().find((id) => id.endsWith("roti")) ?? "tandoori-roti"];
-    if (!options.length) {
-      const exact = MENU.filter((d) => d.available && (d.name.toLowerCase() === t || d.aliases.some((a) => a.toLowerCase() === t)));
-      options = (exact.length ? exact : searchDishes(t).filter((d) => d.available && !d.alcohol)).slice(0, 4).map((d) => d.id);
-    }
-    options = options.filter((id) => DISH_BY_ID[id]);
-    return { ...it, dishId: options.length === 1 ? options[0] : null, options };
-  });
+  return matchSpoken(items, recent);
 }
 
 /** Reads the provider's text into a checked intent, or null. Accepts a fenced block too. */

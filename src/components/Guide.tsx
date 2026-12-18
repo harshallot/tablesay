@@ -10,9 +10,10 @@ import { useLang } from "@/lib/useLang";
 import { composable, localCompose, validateProgram } from "@/lib/guide/compose";
 import { GuideContext, guideLibrary, metaLine } from "@/lib/guide/library";
 import { guideSchema } from "@/lib/guide/serverLibrary";
-import { buildIndex, EMPTY_GUIDE, normalize, type GuideState } from "@/lib/guide/state";
+import { buildIndex, EMPTY_GUIDE, normalize, readDishes, type GuideState } from "@/lib/guide/state";
 import { computeTurn, type Action, type Turn } from "@/lib/guide/turn";
-import { addLines, undo, useTable } from "@/lib/table";
+import { addLines, foodTotal, getRound, undoRound, useTable, type Prep } from "@/lib/table";
+import { Check } from "./icons";
 import { DietMark, money } from "./marks";
 import { AllergyQuestion } from "./StaffView";
 
@@ -24,9 +25,16 @@ const PIECE_EACH = /\b(ek[- ]ek|one each|a piece each|one piece each|piece each|
 const SWEET_IDS = new Set(MENU.filter((d) => d.course === "dessert" && typeof d.pieces === "number" && d.pieces > 0).map((d) => d.id));
 
 type View = { program: string | null; source: "generated" | "local" | "fallback" | null; loading: boolean };
+/** What one add saved, read back from the table's own round so the card shows what the order holds. */
+type Added = { id: string; text: string; canUndo: boolean };
 
-export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSweets }: {
+export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSweets, onViewOrder, covered = false, saved = null }: {
   initialText?: string;
+  /** A dish sheet opened from the guide sits on top: the guide stays mounted, keeps its view, and ignores keys. */
+  covered?: boolean;
+  /** The add made in that dish sheet, shown here once it closes. */
+  saved?: { id: string; dishId: string; qty: number; prep: Prep | null } | null;
+  onViewOrder?: () => void;
   onSweets?: (dishIds: string[]) => void;
   onClose: () => void;
   onOpenDish: (id: string, prep?: "jain" | "vegan") => void;
@@ -40,18 +48,27 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
   const [view, setView] = useState<View>({ program: null, source: null, loading: false });
   const [text, setText] = useState("");
   const [qty, setQty] = useState<number | null>(null);
-  const [added, setAdded] = useState<{ id: string; text: string; canUndo: boolean } | null>(null);
+  const [added, setAdded] = useState<Added | null>(null);
+  const saving = useRef(false);
   const [asking, setAsking] = useState(false);
   const latest = useRef(0);
   const backRef = useRef<HTMLButtonElement>(null);
   const turn = useMemo(() => computeTurn(state, draft), [state, draft]);
 
   useEffect(() => {
-    backRef.current?.focus();
+    if (covered) return;
+    if (!added) backRef.current?.focus();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  }, [onClose, covered]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A plate added in the dish sheet opened from here: the guide shows it saved instead of an empty card.
+  const seenSaved = useRef<string | null>(null);
+  useEffect(() => {
+    if (!saved || seenSaved.current === saved.id) return;
+    seenSaved.current = saved.id;
+    setAdded({ id: saved.id, text: t.addedToOrder, canUndo: true });
+  }, [saved, t]);
   useEffect(() => {
     remembered = state;
   }, [state]);
@@ -122,7 +139,9 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
         return;
       }
     }
-    if (next.goal === "plan") {
+    // A dish that isn't on today's menu ("one paneer tikka masala, two garlic naan"): the list view says so
+    // and offers the closest dish or Skip before anything is added, instead of quietly dropping or swapping it.
+    if (next.goal === "plan" || readDishes(said, INDEX).unknown.length > 0) {
       onPlan(said);
       return;
     }
@@ -140,10 +159,14 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
   const step = (patch: Partial<GuideState>) => void apply({ ...state, ...patch, seq: state.seq + 1, direct: [] });
 
   const commit = (a: Extract<Action, { kind: "add" }>, n: number | null) => {
+    if (saving.current) return; // a second tap while the first is saving
+    saving.current = true;
+    setTimeout(() => { saving.current = false; }, 400);
     const adds = a.adds.map((x, i) => ({ dishId: x.dishId, qty: i === 0 && n ? n : x.qty, prep: x.prep, price: x.price }));
     const id = n && n !== a.adds[0].qty ? `${a.id}.q${n}` : a.id;
     const r = addLines(adds, { id, title: adds.map((x) => `${x.qty} × ${DISH_BY_ID[x.dishId].name}`).join(", "), course: "guide", held: turn.held.map((h) => h.dishId) });
-    if (r.ok) return setAdded({ id, text: t.addedToOrder, canUndo: true });
+    // Success is read from the saved round, so a repeat of an add that already went in still shows it saved.
+    if (r.ok || (r.problem === "duplicate" && getRound(id))) return setAdded({ id, text: t.addedToOrder, canUndo: true });
     const name = r.dishId ? DISH_BY_ID[r.dishId]?.name ?? "" : "";
     setAdded({
       id,
@@ -162,10 +185,10 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
   const nothing = state.seq > 0 && !view.loading && !view.program && turn.action.kind === "menu";
 
   return (
-    <div className="sheet-backdrop">
-      <div className="sheet full guide-sheet" role="dialog" aria-modal="true" aria-label={t.helpTitle}>
+    <div className="sheet-backdrop" aria-hidden={covered || undefined} {...(covered ? { inert: true } : {})}>
+      <div className="sheet full guide-sheet" role="dialog" aria-modal={!covered} aria-label={t.helpTitle}>
         <div className="sheet-head">
-          <button ref={backRef} className="link" onClick={onClose}>← {t.menu}</button>
+          <button ref={backRef} className="link" onClick={onClose} tabIndex={covered ? -1 : undefined}>← {t.menu}</button>
         </div>
 
         {chips.length > 0 && (
@@ -226,7 +249,8 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
             qty={qty}
             added={added}
             onCommit={commit}
-            onUndo={() => { undo(); setAdded(null); }}
+            onUndo={() => { if (added) undoRound(added.id); setAdded(null); }}
+            onViewOrder={onViewOrder}
             onStep={step}
             onOpenDish={onOpenDish}
             onAsk={() => setAsking(true)}
@@ -282,8 +306,8 @@ function DirectLines({ turn, lang, qty, onQty }: { turn: Turn; lang: Lang; qty: 
 }
 
 function ActionArea(p: {
-  turn: Turn; state: GuideState; lang: Lang; qty: number | null; added: { id: string; text: string; canUndo: boolean } | null;
-  onCommit: (a: Extract<Action, { kind: "add" }>, n: number | null) => void; onUndo: () => void;
+  turn: Turn; state: GuideState; lang: Lang; qty: number | null; added: Added | null;
+  onCommit: (a: Extract<Action, { kind: "add" }>, n: number | null) => void; onUndo: () => void; onViewOrder?: () => void;
   onStep: (patch: Partial<GuideState>) => void; onOpenDish: (id: string, prep?: "jain" | "vegan") => void;
   onAsk: () => void; onMenu: () => void; onPlan: () => void;
 }) {
@@ -293,15 +317,7 @@ function ActionArea(p: {
   const name = (id: string) => DISH_BY_ID[id]?.name ?? id;
   const foot = (s: string) => <p className="tiny muted center">{s}</p>;
 
-  if (p.added) {
-    return (
-      <div className="actions">
-        <p className="added" role="status">{p.added.text}{p.added.canUndo && <> <button className="link small" onClick={p.onUndo}>{t.undo}</button></>}</p>
-        <button className="secondary wide" onClick={p.onMenu}>{t.menu}</button>
-        {foot(t.savedOnPhone)}
-      </div>
-    );
-  }
+  if (p.added) return <SavedCard added={p.added} lang={lang} onUndo={p.onUndo} onViewOrder={p.onViewOrder} onMenu={p.onMenu} />;
 
   if (a.kind === "add") {
     const n = p.qty ?? a.adds[0].qty;
@@ -384,5 +400,42 @@ function ActionArea(p: {
       <button className="secondary wide" onClick={p.onMenu}>{t.menu}</button>
       <button className="link wide" onClick={p.onPlan}>{t.planInstead}</button>
     </div>
+  );
+}
+
+/** After an add: what this round saved, the table's total and what to do next. Read from the table itself. */
+function SavedCard({ added, lang, onUndo, onViewOrder, onMenu }: { added: Added; lang: Lang; onUndo: () => void; onViewOrder?: () => void; onMenu: () => void }) {
+  const t = strings(lang);
+  const table = useTable();
+  const round = getRound(added.id, table);
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { head.current?.focus(); }, [added.id]);
+  if (!round || !added.canUndo) {
+    return (
+      <div className="actions">
+        <p className="note" role="status">{round ? t.addedToOrder : added.text}</p>
+        <button className="secondary wide" onClick={onMenu}>{t.menu}</button>
+      </div>
+    );
+  }
+  const amount = round.adds.reduce((s, a) => s + (DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty, 0);
+  return (
+    <section className="saved-round" aria-labelledby={`saved-${added.id}`}>
+      <h3 id={`saved-${added.id}`} ref={head} tabIndex={-1}><Check /> Saved to your table</h3>
+      <ul className="saved-lines">
+        {round.adds.map((a, i) => (
+          <li key={i}><span>{a.qty} × {DISH_BY_ID[a.dishId]?.name}{a.prep ? ` (${a.prep === "jain" ? "Jain" : "vegan"})` : ""}</span><span className="num">{money((DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty)}</span></li>
+        ))}
+      </ul>
+      {table.rounds.length > 1 && <p className="bill-row"><span>This round</span><strong className="num">{money(amount)}</strong></p>}
+      <p className="bill-row total"><span>Table total</span><strong className="num">{money(foodTotal(table))}</strong></p>
+      <p className="small">Show your server to place the order.</p>
+      <div className="saved-actions">
+        {onViewOrder && <button type="button" className="primary" onClick={onViewOrder}>Review order</button>}
+        <button type="button" className="secondary" onClick={onMenu}>{t.menu}</button>
+        <button type="button" className="link" onClick={onUndo}>{t.undo}</button>
+      </div>
+      <p className="sr-only" role="status">{`Saved. Table total ${money(foodTotal(table))}.`}</p>
+    </section>
   );
 }

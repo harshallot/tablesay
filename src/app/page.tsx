@@ -11,6 +11,7 @@ import type { RoundCourse } from "@/lib/candidates";
 import { useLang, useStrings } from "@/lib/useLang";
 import { hydrateTable, type Prep } from "@/lib/table";
 import type { VoiceIntent } from "@/lib/voiceIntent";
+import type { DishSaved } from "@/components/DishSheet";
 
 const DishSheet = dynamic(() => import("@/components/DishSheet"), { ssr: false });
 const OrderSheet = dynamic(() => import("@/components/OrderSheet"), { ssr: false });
@@ -31,6 +32,13 @@ type Overlay =
 export default function TablePage() {
   const [overlay, setOverlay] = useState<Overlay>({ kind: "none" });
   const close = useCallback(() => setOverlay({ kind: "none" }), []);
+  // What the guide was opened with, kept while a dish sheet sits over it.
+  const [guideText, setGuideText] = useState<string | undefined>(undefined);
+  const [dishSaved, setDishSaved] = useState<DishSaved | null>(null);
+  useEffect(() => {
+    if (overlay.kind === "guide" && overlay.text !== undefined) setGuideText(overlay.text);
+    if (overlay.kind !== "guide" && overlay.kind !== "dish") setDishSaved(null);
+  }, [overlay]);
   const openDish = useCallback((d: Dish, prep?: Prep | null) => setOverlay({ kind: "dish", id: d.id, prep }), []);
   const lang = useLang();
   const t = useStrings();
@@ -70,18 +78,40 @@ export default function TablePage() {
       <MenuList onOpen={openDish} onSweets={() => setOverlay({ kind: "sweets" })} />
       <OrderBar onOpen={() => setOverlay({ kind: "order" })} />
 
-      {overlay.kind === "dish" && <DishSheet dishId={overlay.id} prep={overlay.prep} onClose={overlay.back ? () => setOverlay({ kind: overlay.back! }) : close} />}
-      {overlay.kind === "guide" && (
+      {/* The guide stays mounted under a dish sheet opened from it, so its view and anything saved survive. */}
+      {(overlay.kind === "guide" || (overlay.kind === "dish" && overlay.back === "guide")) && (
         <Guide
-          initialText={overlay.text}
+          initialText={overlay.kind === "guide" ? overlay.text : guideText}
+          covered={overlay.kind === "dish"}
+          saved={dishSaved}
           onClose={close}
           onOpenDish={(id, prep) => setOverlay({ kind: "dish", id, prep, back: "guide" })}
           onPlan={(text) => setOverlay({ kind: "planner", text })}
           onSweets={(dishIds) => setOverlay({ kind: "sweets", dishIds })}
+          onViewOrder={() => setOverlay({ kind: "order" })}
+        />
+      )}
+      {overlay.kind === "dish" && (
+        <DishSheet
+          dishId={overlay.id}
+          prep={overlay.prep}
+          onClose={overlay.back ? () => setOverlay({ kind: "guide", text: guideText }) : close}
+          onSaved={overlay.back ? setDishSaved : undefined}
         />
       )}
       {overlay.kind === "order" && <OrderSheet onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
-      {overlay.kind === "planner" && <Planner initialText={overlay.text} course={overlay.course} voice={overlay.voice} voiceMs={overlay.voiceMs} onClose={close} onKuchBhi={() => setOverlay({ kind: "kuchbhi" })} />}
+      {overlay.kind === "planner" && (
+        <Planner
+          initialText={overlay.text}
+          course={overlay.course}
+          voice={overlay.voice}
+          voiceMs={overlay.voiceMs}
+          onClose={close}
+          onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
+          onReviewOrder={() => setOverlay({ kind: "order" })}
+          onDesserts={() => setOverlay({ kind: "sweets" })}
+        />
+      )}
       {overlay.kind === "sweets" && <SweetsSheet dishIds={overlay.dishIds} onClose={close} />}
       {overlay.kind === "kuchbhi" && <KuchBhi onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
     </main>

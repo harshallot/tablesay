@@ -41,10 +41,11 @@ export const EMPTY_GUIDE: GuideState = {
 export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 const NUMBERS: Record<string, number> = {
-  one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, both: 2,
+  one: 1, a: 1, an: 1, two: 2, do: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, both: 2,
+  ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6, saat: 7, aath: 8, nau: 9, das: 10,
   un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
 };
-const NUM = `(\\d{1,2}|${Object.keys(NUMBERS).filter((k) => k.length > 1 && k !== "an" && k !== "both").join("|")})`;
+const NUM = `(\\d{1,2}|${Object.keys(NUMBERS).filter((k) => k.length > 1 && k !== "an" && k !== "both" && k !== "do" && k !== "das" && k !== "char").join("|")})`;
 const num = (w: string | undefined) => (w === undefined ? NaN : /^\d+$/.test(w) ? Number(w) : NUMBERS[w] ?? NaN);
 
 const ES_WORDS = /\b(somos|queremos|quiero|por favor|que|se|come|mejor|sean|hasta|para|tipos|probar|alergia|podemos|pedir|cual|os|gracias|suaves?|picante|personas?|platos?|nos|una?|los|las|el|de|y|en|es|hay|tiene|lleva)\b/g;
@@ -86,12 +87,33 @@ const ALLERGY_WORDS: [RegExp, Allergen][] = [
 /** Words in dish names too general to point at one dish on their own. */
 const STOP = new Set(["chicken", "paneer", "veg", "masala", "butter", "dal", "jeera", "plain", "mutton", "fish", "egg", "garlic", "tandoori", "malai", "mix", "kadhai", "special", "fresh", "sweet", "cold", "hot", "royal", "jain", "french", "mysore", "classic", "lemon", "green", "fried", "bombay", "mumbai", "goan", "punjabi"]);
 
-export interface DishIndex { phrases: [string, string][] }
+export interface DishIndex {
+  phrases: [string, string][];
+  /** Words that end a dish name ("masala", "rice"). A name followed by one is part of a longer, different dish. */
+  tails: Set<string>;
+  /** Every leading run of words of a name or alias, so "paneer butter" is known to continue. */
+  prefixes: Set<string>;
+  /** Every word used in a dish name or alias. */
+  vocab: Set<string>;
+}
+
+/** Words that never start or continue a dish name in a request, even when a dish name uses them. */
+const NOT_DISH = new Set(["and", "aur", "or", "ya", "with", "the", "a", "an", "of", "for", "please", "veg", "vegetarian", "vegetarians", "jain", "vegan", "people", "us", "only", "eaters", "kids", "more", "plate", "plates", "portion", "portions", "each"]);
 
 /** Names and aliases, longest first, plus first words that name exactly one dish. */
 export function buildIndex(menu: Dish[]): DishIndex {
   const phrases: [string, string][] = [];
-  for (const d of menu) for (const p of [d.name, ...d.aliases]) phrases.push([fold(p), d.id]);
+  const tails = new Set<string>();
+  const prefixes = new Set<string>();
+  const vocab = new Set<string>();
+  for (const d of menu) for (const p of [d.name, ...d.aliases]) {
+    const f = fold(p).replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+    phrases.push([f, d.id]);
+    const ws = f.split(" ");
+    for (let n = 1; n <= ws.length; n++) prefixes.add(ws.slice(0, n).join(" "));
+    for (const w of ws) if (!NOT_DISH.has(w)) vocab.add(w);
+    if (ws.length > 1 && !NOT_DISH.has(ws[ws.length - 1])) tails.add(ws[ws.length - 1]);
+  }
   const heads = new Map<string, string[]>();
   for (const d of menu) {
     const w = fold(d.name).split(/\s+/)[0];
@@ -110,31 +132,76 @@ export function buildIndex(menu: Dish[]): DishIndex {
   const whole = new Set(phrases.map(([p]) => p));
   for (const [k, ids] of lead) if (ids.size === 1 && !whole.has(k)) phrases.push([k, [...ids][0]]);
   phrases.sort((a, b) => b[0].length - a[0].length);
-  return { phrases };
+  return { phrases, tails, prefixes, vocab };
+}
+
+export interface UnknownAsk { phrase: string; qty: number | null; at: number }
+
+const qtyBefore = (t: string, at: number) => {
+  const before = t.slice(0, at).trim().split(" ");
+  const q = num(before[before.length - 1]);
+  return Number.isFinite(q) ? q : null;
+};
+
+/**
+ * Dishes named in the text, in order, with a count when a number comes right before the name.
+ * Names are matched whole: "paneer tikka masala" is not "Paneer Tikka", because "masala" goes on to name another
+ * dish. Such a name, and a counted run of menu words that names nothing ("2 paneer pizza masala"), comes back in
+ * `unknown` with the words as said, so the screen can say it isn't on the menu instead of swapping in a dish.
+ */
+export function readDishes(text: string, index: DishIndex): { named: { dishId: string; qty: number | null; at: number }[]; unknown: UnknownAsk[] } {
+  let t = ` ${fold(text).replace(/[^\p{L}\p{N}₹ ]+/gu, " ").replace(/\s+/g, " ")} `;
+  const named: { dishId: string; qty: number | null; at: number }[] = [];
+  const unknown: UnknownAsk[] = [];
+  const blank = (from: number, len: number) => (t = t.slice(0, from) + " ".repeat(len) + t.slice(from + len));
+  for (const [phrase, id] of index.phrases) {
+    for (const plural of [false, true]) {
+      let from = 0;
+      for (;;) {
+        const at = t.indexOf(` ${phrase}${plural ? "s" : ""} `, from);
+        if (at < 0) break;
+        const end = at + 1 + phrase.length + (plural ? 1 : 0);
+        // Words straight after the name that would carry it on into another dish's name.
+        const rest = t.slice(end).trimStart().split(" ");
+        const tail: string[] = [];
+        for (const w of rest) {
+          if (!w || (!index.tails.has(w) && !index.tails.has(w.replace(/s$/, "")))) break;
+          if (index.prefixes.has(`${phrase} ${[...tail, w].join(" ")}`)) break;
+          tail.push(w);
+        }
+        if (tail.length) {
+          const said = `${phrase} ${tail.join(" ")}`;
+          let k = end;
+          for (const w of tail) k = t.indexOf(w, k) + w.length;
+          unknown.push({ phrase: said, qty: qtyBefore(t, at), at });
+          blank(at + 1, k - at - 1);
+          continue;
+        }
+        if (!named.some((o) => o.dishId === id)) named.push({ dishId: id, qty: qtyBefore(t, at), at });
+        blank(at + 1, end - at - 1);
+        from = at;
+      }
+    }
+  }
+  // A count followed by two or more menu words that named nothing: a dish we don't have.
+  const words = t.split(" ");
+  let pos = 0;
+  for (let i = 0; i < words.length; i++) {
+    const q = num(words[i]);
+    if (Number.isFinite(q) && q > 0) {
+      const run: string[] = [];
+      const known = (w: string | undefined) => Boolean(w) && (index.vocab.has(w!) || index.vocab.has(w!.replace(/s$/, "")));
+      for (let j = i + 1; known(words[j]); j++) run.push(words[j]);
+      if (run.length >= 2) unknown.push({ phrase: run.join(" "), qty: q, at: pos + words[i].length + 1 });
+    }
+    pos += words[i].length + 1;
+  }
+  return { named: named.sort((a, b) => a.at - b.at), unknown: unknown.sort((a, b) => a.at - b.at) };
 }
 
 /** Dishes named in the text, in order, with a count when a number comes right before the name. */
 export function namedDishes(text: string, index: DishIndex): { dishId: string; qty: number | null; at: number }[] {
-  let t = ` ${fold(text).replace(/[^\p{L}\p{N}₹ ]+/gu, " ").replace(/\s+/g, " ")} `;
-  const out: { dishId: string; qty: number | null; at: number }[] = [];
-  for (const [phrase, id] of index.phrases) {
-    for (;;) {
-      const at = t.indexOf(` ${phrase} `);
-      if (at < 0) break;
-      // also accept a simple plural: "vada pavs", "puris"
-      const before = t.slice(0, at).trim().split(" ");
-      const q = num(before[before.length - 1]);
-      if (!out.some((o) => o.dishId === id)) out.push({ dishId: id, qty: Number.isFinite(q) ? q : null, at });
-      t = t.slice(0, at + 1) + " ".repeat(phrase.length) + t.slice(at + 1 + phrase.length);
-    }
-    const plural = t.indexOf(` ${phrase}s `);
-    if (plural >= 0 && !out.some((o) => o.dishId === id)) {
-      const before = t.slice(0, plural).trim().split(" ");
-      const q = num(before[before.length - 1]);
-      out.push({ dishId: id, qty: Number.isFinite(q) ? q : null, at: plural });
-    }
-  }
-  return out.sort((a, b) => a.at - b.at);
+  return readDishes(text, index).named;
 }
 
 function people(t: string): number | null {

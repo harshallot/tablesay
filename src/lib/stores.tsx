@@ -7,6 +7,7 @@ import { allocate, computeQuantities, type Allocation, type PlateLine } from "./
 import type { Party } from "./party";
 import { startNewTable } from "./table";
 
+export type { Picks };
 export interface PlanPick { dishId: string; hint: number; override: number | null; each: boolean }
 type Picks = Record<string, PlanPick>;
 
@@ -69,6 +70,21 @@ export function startFresh() {
   startNewTable();
   planStore.set({});
 }
+/** What the plan shows right now, so an edit can be cancelled back to it. */
+export const snapshotPicks = () => planStore.get();
+export const restorePicks = (picks: Picks) => planStore.set(picks);
+/** Sets every pick to the count a saved round holds, so an edit starts from what was saved, not from the plan. */
+export function matchPicks(adds: { dishId: string; qty: number }[]) {
+  const byDish = new Map<string, number>();
+  for (const a of adds) byDish.set(a.dishId, (byDish.get(a.dishId) ?? 0) + a.qty);
+  const seen = new Set<string>();
+  const out: Picks = {};
+  for (const [k, p] of Object.entries(planStore.get())) {
+    out[k] = { ...p, override: seen.has(p.dishId) ? 0 : byDish.get(p.dishId) ?? 0 };
+    seen.add(p.dishId);
+  }
+  planStore.set(out);
+}
 export const hasOverrides = (picks: Picks) => Object.values(picks).some((p) => p.override !== null);
 
 export function usePicks(): Picks {
@@ -82,6 +98,12 @@ export interface PlanContextValue {
   course: "starters" | "mains";
   scale: number; // how hungry: light, regular or hungry
   checking: boolean; // a budgeted plan is still being checked
+  /** Opens the order review (the draft a server reads). */
+  onReviewOrder?: () => void;
+  /** Starts the next course in one tap, keeping the party, notes, budget and earlier rounds. */
+  onNextCourse?: (next: "mains" | "desserts") => void;
+  /** Back to the menu with the order kept. */
+  onLater?: () => void;
 }
 export const PlanContext = createContext<PlanContextValue | null>(null);
 export const usePlanContext = () => useContext(PlanContext);

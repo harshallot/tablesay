@@ -1,8 +1,8 @@
 "use client";
 // The text menu: search, filters, a compact jump bar and sections. Only open sections mount rows.
 import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { MENU, SECTIONS, jainOk, rowDetail, searchDishes, veganOk, type Dish } from "@/data/menu";
-import { addDish, getTable, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
+import { MENU, SECTIONS, jainOk, searchDishes, veganOk, type Dish } from "@/data/menu";
+import { addDish, getTable, setLineQty, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
 import { showToast } from "@/lib/toast";
 import { countableDesserts } from "@/lib/sweets";
 import { HEAT_LABEL, spiceOk, type MenuHeat } from "@/lib/spice";
@@ -10,7 +10,8 @@ import dynamic from "next/dynamic";
 const SpiceSheet = dynamic(() => import("./SpiceSheet"), { ssr: false });
 import { useStrings } from "@/lib/useLang";
 import { DietMark, Heat, money } from "./marks";
-import { Heart, Search } from "./icons";
+import { Heart, Minus, Plus, Search } from "./icons";
+import { photoFor } from "./Photo";
 
 type Filter = "veg" | "jain" | "vegan" | "saved";
 const FILTERS: Filter[] = ["veg", "jain", "vegan", "saved"];
@@ -39,30 +40,57 @@ function prepFor(d: Dish, f: Set<Filter>): Prep | null {
   return null;
 }
 
-const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish, prep?: Prep | null) => void; prep: Prep | null }) {
+/** A smaller Wikimedia thumbnail for the grid; the dish sheet keeps the full photo and its credit. */
+function thumb(id: string): string | null {
+  const p = photoFor(id);
+  return p ? p.url.replace(/\/\d+px-/, "/330px-") : null;
+}
+
+function CardPhoto({ dish }: { dish: Dish }) {
+  const src = thumb(dish.id);
+  const [broken, setBroken] = useState(false);
   return (
-    <li className="row">
-      <button className="row-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}. Yeh kya hai?`}>
-        <div className="row-title">
+    <span className="card-photo" aria-hidden="true">
+      {src && !broken ? (
+        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBroken(true)} />
+      ) : (
+        <span className="card-photo-blank">{dish.name.slice(0, 1)}</span>
+      )}
+    </span>
+  );
+}
+
+/** One dish in the two-column grid: photo, name, price, and a round add that becomes a stepper. */
+const DishCard = memo(function DishCard({ dish, inOrder, saved, onOpen, prep, plainKey, plainQty }: {
+  dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish, prep?: Prep | null) => void; prep: Prep | null; plainKey: string | null; plainQty: number;
+}) {
+  const plus = () => (prep ? onOpen(dish, prep) : add(dish));
+  return (
+    <li className={`dish-card${dish.available ? "" : " off"}`}>
+      <button className="card-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}${dish.available ? "" : ", not available today"}. Yeh kya hai?`}>
+        <CardPhoto dish={dish} />
+        <span className="card-title">
           <DietMark dish={dish} />
-          <span className="row-name">{dish.name}</span>
+          <span className="card-name">{dish.name}</span>
+        </span>
+        <span className="card-meta">
+          <span className="price">{money(dish.price)}</span>
           <Heat dish={dish} />
-        </div>
-        <div className="row-sub">
-          {dish.alcohol ? "Drinkers only · " : ""}
-          {rowDetail(dish)}
-        </div>
-        {prep && <div className="line-prep">{prep === "jain" ? "Jain on request" : "Vegan on request"}</div>}
+          {prep && <span className="line-prep">{prep === "jain" ? "Jain" : "Vegan"}</span>}
+        </span>
       </button>
-      <div className="row-side">
-        <span className="price">{money(dish.price)}</span>
-        <button className={`icon-btn heart ${saved ? "on" : ""}`} aria-pressed={saved} aria-label={saved ? `Unsave ${dish.name}` : `Save ${dish.name} as an idea`} onClick={() => toggleShortlist(dish.id)}>
-          <Heart on={saved} />
-        </button>
-        <button className={`add-btn ${inOrder ? "has" : ""}`} aria-label={`Add ${dish.name}${prep ? `, ${prep} preparation` : ""}${inOrder ? `, ${inOrder} in your order` : ""}`} onClick={() => (prep ? onOpen(dish, prep) : add(dish))}>
-          {inOrder ? inOrder : "+"}
-        </button>
-      </div>
+      <button className={`icon-btn heart card-heart ${saved ? "on" : ""}`} aria-pressed={saved} aria-label={saved ? `Unsave ${dish.name}` : `Save ${dish.name} as an idea`} onClick={() => toggleShortlist(dish.id)}>
+        <Heart on={saved} />
+      </button>
+      {dish.available && (inOrder > 0 ? (
+        <span className="card-stepper" role="group" aria-label={`${dish.name}: ${inOrder} in your order`}>
+          <button type="button" aria-label={plainKey ? `One less ${dish.name}` : `Change ${dish.name} in your order`} onClick={() => (plainKey ? setLineQty(plainKey, plainQty - 1) : onOpen(dish, prep))}><Minus /></button>
+          <span className="num" aria-live="polite">{inOrder}</span>
+          <button type="button" aria-label={`One more ${dish.name}`} onClick={plus}><Plus /></button>
+        </span>
+      ) : (
+        <button type="button" className="card-add" aria-label={`Add ${dish.name}${prep ? `, ${prep} preparation` : ""}`} onClick={plus}><Plus /></button>
+      ))}
     </li>
   );
 });
@@ -77,6 +105,12 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
   const [heat, setHeat] = useState<MenuHeat | null>(null);
   const [spiceOpen, setSpiceOpen] = useState(false);
 
+  // The plain line for a dish (no name, no preparation) is the one the grid's minus can lower.
+  const plain = useMemo(() => {
+    const m = new Map<string, { key: string; qty: number }>();
+    for (const l of table.lines) if (!l.who && !l.prep && !m.has(l.dishId)) m.set(l.dishId, { key: l.key, qty: l.qty });
+    return m;
+  }, [table.lines]);
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     for (const l of table.lines) m.set(l.dishId, (m.get(l.dishId) ?? 0) + l.qty);
@@ -122,7 +156,9 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
     () => (q.trim() ? searchDishes(q).filter((d) => passes(d, filters, getTable().shortlist, heat)) : null),
     [q, filters, table.shortlist, heat], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const row = (d: Dish) => <DishRow key={d.id} dish={d} inOrder={counts.get(d.id) ?? 0} saved={table.shortlist.includes(d.id)} onOpen={onOpen} prep={prepFor(d, filters)} />;
+  const row = (d: Dish) => (
+    <DishCard key={d.id} dish={d} inOrder={counts.get(d.id) ?? 0} saved={table.shortlist.includes(d.id)} onOpen={onOpen} prep={prepFor(d, filters)} plainKey={plain.get(d.id)?.key ?? null} plainQty={plain.get(d.id)?.qty ?? 0} />
+  );
   const filtering = filters.size > 0 || heat !== null;
 
   return (
@@ -151,7 +187,7 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
       {results ? (
         <div aria-live="polite">
           <p className="muted small">{results.length ? `${results.length} ${results.length === 1 ? "match" : "matches"}` : `Nothing matches “${q}”. Try another word, or ask your server.`}</p>
-          <ul className="rows">{results.map(row)}</ul>
+          <ul className="dish-grid">{results.map(row)}</ul>
         </div>
       ) : (
         <>
@@ -174,7 +210,7 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
                 {isOpen && s === "Desserts" && sweets && onSweets && (
                   <div className="note-actions"><button type="button" className="chip" onClick={onSweets}>One piece each</button></div>
                 )}
-                {isOpen && <ul className="rows" id={`rows-${s}`}>{list.map(row)}</ul>}
+                {isOpen && <ul className="dish-grid" id={`rows-${s}`}>{list.map(row)}</ul>}
               </section>
             );
           })}
@@ -182,6 +218,7 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
             <span><span className="diet-mark veg" aria-hidden="true"><span /></span> Veg</span>
             <span><span className="diet-mark nonveg" aria-hidden="true"><span /></span> Non-veg (egg counts here)</span>
             <span>Allergens: please ask the kitchen</span>
+            <span>Reference photos from Wikimedia Commons, credited on each dish.</span>
           </div>
         </>
       )}

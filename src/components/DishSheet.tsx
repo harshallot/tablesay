@@ -5,13 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { DISH_BY_ID } from "@/data/menu";
 import { ALLERGEN_WORDS } from "@/lib/i18n";
 import { useLang, useStrings } from "@/lib/useLang";
-import { addBar, addLines, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
+import { addBar, addLines, toggleShortlist, undo, undoRound, useTable, type Prep } from "@/lib/table";
 import { showToast } from "@/lib/toast";
 import { Heart } from "./icons";
 import { DietMark, money } from "./marks";
 import { Photo } from "./Photo";
 
-export default function DishSheet({ dishId, prep: initialPrep = null, onClose }: { dishId: string; prep?: Prep | null; onClose: () => void }) {
+export interface DishSaved { id: string; dishId: string; qty: number; prep: Prep | null }
+
+export default function DishSheet({ dishId, prep: initialPrep = null, onClose, onSaved }: { dishId: string; prep?: Prep | null; onClose: () => void; onSaved?: (s: DishSaved) => void }) {
   const d = DISH_BY_ID[dishId];
   const table = useTable();
   const t = useStrings();
@@ -20,6 +22,9 @@ export default function DishSheet({ dishId, prep: initialPrep = null, onClose }:
   const [editQty, setEditQty] = useState(false);
   const [prep, setPrep] = useState<Prep | null>(() => (d && initialPrep && (initialPrep === "jain" ? d.jain : d.vegan) === "on_request" ? initialPrep : null));
   const closeRef = useRef<HTMLButtonElement>(null);
+  // One opening of the sheet is one add: a second tap, or a tap after a slow close, can't add the plate twice.
+  const openId = useRef(`dish-${dishId}-${Date.now().toString(36)}`);
+  const saving = useRef(false);
   useEffect(() => {
     closeRef.current?.focus();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -45,10 +50,18 @@ export default function DishSheet({ dishId, prep: initialPrep = null, onClose }:
       showToast(`${qty} × ${d.name}`, () => { for (let i = 0; i < qty; i++) undo(); });
       return onClose();
     }
+    if (saving.current) return;
+    saving.current = true;
     // The same checked path as every other add: today's price, availability and the preparation rule.
-    const r = addLines([{ dishId: d.id, qty, prep, price: d.price }], { held });
-    if (!r.ok) return showToast(r.problem === "held" ? t.allergyHeld(word(held[0])) : t.unavailable(d.name));
-    showToast(t.added(qty, d.name, prep ? t.prepTag[prep] : ""), () => undo());
+    const id = openId.current;
+    const r = addLines([{ dishId: d.id, qty, prep, price: d.price }], { id, title: `${qty} × ${d.name}`, course: "dish", held });
+    if (!r.ok && r.problem !== "duplicate") {
+      saving.current = false;
+      return showToast(r.problem === "held" ? t.allergyHeld(word(held[0])) : t.unavailable(d.name));
+    }
+    // Opened from the guide, the guide shows what was saved; from the menu, a toast does.
+    if (onSaved) onSaved({ id, dishId: d.id, qty, prep });
+    else showToast(t.added(qty, d.name, prep ? t.prepTag[prep] : ""), () => undoRound(id));
     onClose();
   };
 
