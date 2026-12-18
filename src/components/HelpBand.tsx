@@ -17,6 +17,7 @@ import type { VoiceIntent } from "@/lib/voiceIntent";
 import { Mic, Pencil } from "./icons";
 import { money } from "./marks";
 
+const EXAMPLES = ["Kuch crispy hai?", "Tikka mein kitne pieces?", "Six of us, two Jain. Starters?"];
 const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 
 /** Ask the menu to open and scroll to a section. The menu owns its own state; this only asks. */
@@ -150,7 +151,7 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
         <>
           {v.enabled && (
             <button type="button" className={returning ? "btn-type talk-big compact" : "btn-talk talk-big"} onClick={() => void v.start()}>
-              <Mic /> <span>{t.talk}{!returning && <small>“Six of us, two Jain. What starters can we share?”</small>}</span>
+              <Mic /> <span>{t.talk}</span>
             </button>
           )}
           <form className="home-ask" onSubmit={(e) => { e.preventDefault(); const s = text.trim(); if (s) { setText(""); onType(s); } }}>
@@ -159,6 +160,15 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
             <button type="submit" className="btn-type btn-small" aria-label="Ask" disabled={!text.trim()}><Pencil /></button>
           </form>
           {v.enabled && !returning && <p className="help-fine">After you pause, we send the recording to Gemini for suggestions.</p>}
+          {!returning && (
+            // Three different ways to start. A tap runs the words through the same reader as typing:
+            // it never opens the mic and never adds a dish.
+            <ul className="home-examples" aria-label="Try asking">
+              {EXAMPLES.map((e) => (
+                <li key={e}><button type="button" className="link home-example" onClick={() => onType(e)}>“{e}”</button></li>
+              ))}
+            </ul>
+          )}
         </>
       )}
 

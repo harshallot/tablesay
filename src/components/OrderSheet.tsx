@@ -7,7 +7,7 @@ import { eachLabel } from "@/lib/allocate";
 import { headcount, looksLikeBreadAsk, parseBreads } from "@/lib/party";
 import {
   addDish, addName, assignBar, barTotal, clearOrder, clearReview, foodTotal, readUsual, removeBar, restoreUsual,
-  fixLine, lineCheck, linePrice, lineRequest, saveUsual, splitPlaced, stepLine, setLineWho, setParty, undo, useTable,
+  dropQuestion, fixLine, lineCheck, linePrice, lineRequest, saveUsual, splitPlaced, stepLine, setLineWho, setParty, undo, useTable,
   type DraftLine, type OpResult,
 } from "@/lib/table";
 import { openHold } from "@/lib/hold";
@@ -26,10 +26,10 @@ const GROUPS: [string, (c: string) => boolean][] = [
   ["Desserts", (c) => c === "dessert"],
 ];
 
-export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => void; onPlanMains: () => void }) {
+export default function OrderSheet({ onClose, onPlanMains, startOnServer = false }: { onClose: () => void; onPlanMains: () => void; startOnServer?: boolean }) {
   const t = useTable();
   const s = useStrings();
-  const [staff, setStaff] = useState(false);
+  const [staff, setStaff] = useState(startOnServer);
   const [breadText, setBreadText] = useState("");
   const [lastBreads, setLastBreads] = useState<string[]>([]);
   const [newName, setNewName] = useState("");
@@ -123,7 +123,17 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
             <button className="link small" onClick={clearReview}>OK</button>
           </div>
         )}
-        {t.lines.length > 0 && (
+        {t.questions.length > 0 && (
+          <div className="note order-questions">
+            <b>For your server, not on the bill</b>
+            <ul>
+              {t.questions.map((q) => (
+                <li key={q.id}><span>{q.text}</span> <button className="link small" onClick={() => dropQuestion(q.id)} aria-label={`Remove: ${q.text}`}>Remove</button></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(t.lines.length > 0 || t.questions.length > 0) && (
           <button className="primary wide show-server" onClick={() => setStaff(true)}>{s.showServer}</button>
         )}
         {!t.lines.length && !t.bar.length && <p className="muted">Nothing here yet. Tap + on any dish, or let us help you order.</p>}

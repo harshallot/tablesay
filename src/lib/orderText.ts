@@ -186,6 +186,15 @@ export function correctItems(prev: ItemMatch[], text: string, recent: string[] =
     if (swap >= 0) out[swap] = fitDiet({ ...n, qty: n.explicitQty ? n.qty : out[swap].qty, person: out[swap].person, diet: out[swap].diet, kept: false });
     else out.push(fitDiet({ ...n, diet: out.find((p) => p.diet?.jain === "party" || p.diet?.vegOnly)?.diet ?? n.diet }));
   }
+  // "One more" with nothing named: one more of the only dish on the list. With several dishes it's unclear, so nothing changes.
+  if (!next.length && !changing && MORE.test(t)) {
+    const live = out.filter((p) => p.dishId && !p.skipped);
+    if (live.length === 1) {
+      const k = out.indexOf(live[0]);
+      out[k] = { ...out[k], qty: Math.min(20, out[k].qty + 1) };
+    }
+    return out;
+  }
   if (!next.length && changing) {
     // "Change only the paneer": the line whose words they used opens up for a choice. The rest stay.
     const said = t.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !["change", "only", "keep", "the", "and", "swap", "replace", "instead", "please", "one", "dish"].includes(w));

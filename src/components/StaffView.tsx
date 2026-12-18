@@ -62,6 +62,13 @@ export function ServerView({ onClose }: { onClose: () => void }) {
         </div>
         <h2 id="staff-title">For your server</h2>
         <p className="muted small">{RESTAURANT.name} · Table {table.table}{table.party.total ? ` · ${table.party.total} guests` : ""}</p>
+        {table.questions.length > 0 && (
+          // Questions sit above the order and outside the priced list: they are never billed.
+          <div className="staff-questions">
+            <h3>The table asks</h3>
+            <ul>{table.questions.map((q) => <li key={q.id}>{q.text}</li>)}</ul>
+          </div>
+        )}
         {earlier.length > 0 ? (
           <>
             <h3 className="staff-section"><span>New request</span><span className="num">{money(sum(fresh))}</span></h3>

@@ -446,3 +446,28 @@ select { font: inherit; min-height: 40px; border-radius: var(--r-control); borde
 .hold-swaps{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
 .hold-swap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
 .hold-sheet .link{display:block;min-height:44px;text-align:left}
+.staff-questions{border:2px solid currentColor;border-radius:12px;padding:8px 12px;margin:12px 0}
+.staff-questions h3{margin:0 0 4px}
+.staff-questions ul,.order-questions ul{margin:4px 0 0;padding-left:18px}
+.line-check{grid-column:1/-1;margin:4px 0 0}
+/* Decision sheet: functional layout only, for the design pass to replace. */
+.ask-sheet{display:flex;flex-direction:column}
+.ask-body{flex:1;overflow-y:auto}
+.ask-said{margin:4px 0 8px}
+.ask-list,.ask-rows{list-style:none;padding:0;margin:8px 0;display:grid;gap:12px}
+.ask-item{border-top:1px solid rgba(0,0,0,.08);padding-top:10px;display:grid;gap:4px}
+.ask-item-head,.ask-rows li{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ask-name{min-height:44px;text-align:left;display:inline-flex;align-items:center;gap:6px}
+.ask-item .secondary.small{justify-self:start;min-height:44px}
+.ask-actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.ask-actions>button{min-height:44px}
+.ask-choices{display:grid;gap:12px;margin:12px 0}
+.ask-quote{font-style:italic}
+.ask-form{display:flex;gap:8px;margin-top:12px}
+.ask-form .text{flex:1}
+.ask-foot{display:flex;justify-content:space-between;gap:12px;margin-top:8px}
+.ask-foot .link{min-height:44px}
+.ask-refine .chip,.ask-compare .chip,.ask-goal .chip{min-height:44px;min-width:44px}
+.small.warn{color:var(--chilli,#b3261e)}
+.home-examples{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:2px}
+.home-example{min-height:44px;text-align:left;font-style:italic;opacity:.85}

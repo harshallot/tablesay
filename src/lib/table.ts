@@ -59,6 +59,8 @@ export interface TableState {
   proposal: Proposal | null;
   /** Ids of the operations already applied to this meal (the latest few hundred), so a retry is applied once. */
   ops: string[];
+  /** Things to ask the server that aren't dishes (water, an allergy check). Never priced, never on the bill. */
+  questions: { id: string; text: string }[];
 }
 
 let clock = () => Date.now();
@@ -93,6 +95,7 @@ const fresh = (table: string = RESTAURANT.defaultTable, rev = 0, session = rid()
   placed: {},
   proposal: null,
   ops: [],
+  questions: [],
 });
 
 export const SERVER_TABLE: TableState = { ...fresh(), session: "server" };
@@ -107,7 +110,7 @@ const subs = new Set<() => void>();
 type OpKind =
   | "add" | "step" | "setQty" | "who" | "replaceRound" | "removeRound" | "undoRound" | "fixLine"
   | "barAdd" | "barWho" | "barRemove" | "shortlist" | "react" | "undoReaction" | "deck"
-  | "party" | "names" | "review" | "clearReview" | "clearOrder" | "decline" | "continue" | "reset" | "proposal" | "placed" | "undo";
+  | "question" | "questionDone" | "party" | "names" | "review" | "clearReview" | "clearOrder" | "decline" | "continue" | "reset" | "proposal" | "placed" | "undo";
 interface Op { id: string; meal: string; kind: OpKind; p: Record<string, unknown> }
 
 export type AddProblem = "unknown" | "unavailable" | "alcohol" | "qty" | "prep" | "price" | "held" | "diet";
@@ -332,6 +335,7 @@ function readStored(table: string): TableState | null {
       placed: saved.placed && typeof saved.placed === "object" ? saved.placed : {},
       proposal: saved.proposal && saved.proposal.meal === saved.session ? saved.proposal : null,
       ops: Array.isArray(saved.ops) ? saved.ops.filter((x): x is string => typeof x === "string") : [],
+      questions: Array.isArray(saved.questions) ? saved.questions.filter((x) => x && typeof x.text === "string").slice(0, 10) : [],
     } as TableState;
   } catch {
     return null; /* a broken save starts a fresh table */
@@ -722,6 +726,13 @@ function reduce(s: TableState, op: Op): Reduced {
       return { ok: true, next: { ...s, party: p.party as Party }, label: null };
     case "names":
       return { ok: true, next: { ...s, names: p.names as string[] }, label: null };
+    case "question": {
+      const text = String(p.text ?? "").trim().slice(0, 160);
+      if (!text || s.questions.some((x) => x.text === text)) return { ok: true, next: s, label: null };
+      return { ok: true, next: { ...s, questions: [...s.questions, { id: String(p.qid), text }].slice(-10) }, label: null };
+    }
+    case "questionDone":
+      return { ok: true, next: { ...s, questions: s.questions.filter((x) => x.id !== p.qid) }, label: null };
     case "review":
       return { ok: true, next: { ...s, review: [...new Set([...s.review, ...(p.items as string[])])] }, label: null };
     case "clearReview":
@@ -886,6 +897,16 @@ export function nextDeckRound() {
 
 export function roundReactions(s: TableState = state) {
   return s.reactions.filter((r) => r.round === s.deckRound && r.session === s.session);
+}
+
+// ---------- questions for the server ----------
+
+/** Keeps a question for the server (water, an allergy check). It shows on the server view, never on the bill. */
+export function askServer(text: string): OpResult {
+  return run(opFor("question", { text, qid: rid(6) }), false);
+}
+export function dropQuestion(qid: string): OpResult {
+  return run(opFor("questionDone", { qid }), false);
 }
 
 // ---------- party and names ----------

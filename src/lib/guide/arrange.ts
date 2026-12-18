@@ -61,7 +61,7 @@ function userMessage(s: GuideState, t: Turn) {
   ].filter(Boolean).join("\n");
 }
 
-async function ask(system: string, user: string, signal: AbortSignal): Promise<{ text: string; provider: string } | null> {
+export async function ask(system: string, user: string, signal: AbortSignal): Promise<{ text: string; provider: string } | null> {
   if (process.env.THESYS_API_KEY) {
     const client = new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.OPENUI_BASE_URL || "https://api.thesys.dev/v1", maxRetries: 0 });
     const r = await client.chat.completions.create({
@@ -97,7 +97,7 @@ async function ask(system: string, user: string, signal: AbortSignal): Promise<{
 }
 
 /** Models sometimes wrap the program in a code fence. */
-const unfence = (s: string) => s.replace(/^\s*```[a-z]*\s*\n?/i, "").replace(/\n?```\s*$/, "").trim();
+export const unfence = (s: string) => s.replace(/^\s*```[a-z]*\s*\n?/i, "").replace(/\n?```\s*$/, "").trim();
 
 export type GuideReply = { program: string | null; source: "generated" | "fallback" | "local"; provider: string; ms: number; seq: number };
 

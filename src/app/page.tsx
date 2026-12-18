@@ -12,23 +12,29 @@ import { useLang, useStrings } from "@/lib/useLang";
 import { getTable, hydrateTable, onNotice, useTable, type Prep } from "@/lib/table";
 import { showToast } from "@/lib/toast";
 import { asksForItems } from "@/lib/orderText";
+import { readAsk, routeFor } from "@/lib/ask/decide";
+import { buildIndex, EMPTY_GUIDE, normalize } from "@/lib/guide/state";
+import { DISH_BY_ID, MENU } from "@/data/menu";
 import { planStore } from "@/lib/stores";
 import type { VoiceIntent } from "@/lib/voiceIntent";
 import type { DishSaved } from "@/components/DishSheet";
 
+const GUIDE_INDEX = buildIndex(MENU);
 const DishSheet = dynamic(() => import("@/components/DishSheet"), { ssr: false });
 const OrderSheet = dynamic(() => import("@/components/OrderSheet"), { ssr: false });
 const Guide = dynamic(() => import("@/components/Guide"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const Planner = dynamic(() => import("@/components/Planner"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
+const AskSheet = dynamic(() => import("@/components/AskSheet"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const SweetsSheet = dynamic(() => import("@/components/SweetsSheet"), { ssr: false });
 const DietHold = dynamic(() => import("@/components/DietHold").then((m) => m.DietHold), { ssr: false });
 const KuchBhi = dynamic(() => import("@/components/KuchBhi"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
 
 type Overlay =
   | { kind: "none" }
-  | { kind: "dish"; id: string; prep?: Prep | null; back?: "guide" }
+  | { kind: "dish"; id: string; prep?: Prep | null; back?: "guide" | "ask" }
   | { kind: "guide"; text?: string }
-  | { kind: "order" }
+  | { kind: "order"; server?: boolean }
+  | { kind: "ask"; text: string }
   | { kind: "planner"; text: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number }
   | { kind: "kuchbhi" }
   | { kind: "sweets"; dishIds?: string[] };
@@ -38,9 +44,11 @@ export default function TablePage() {
   const close = useCallback(() => setOverlay({ kind: "none" }), []);
   // What the guide was opened with, kept while a dish sheet sits over it.
   const [guideText, setGuideText] = useState<string | undefined>(undefined);
+  const [askText, setAskText] = useState("");
   const [dishSaved, setDishSaved] = useState<DishSaved | null>(null);
   useEffect(() => {
     if (overlay.kind === "guide" && overlay.text !== undefined) setGuideText(overlay.text);
+    if (overlay.kind === "ask") setAskText(overlay.text);
     if (overlay.kind !== "guide" && overlay.kind !== "dish") setDishSaved(null);
   }, [overlay]);
   const openDish = useCallback((d: Dish, prep?: Prep | null) => setOverlay({ kind: "dish", id: d.id, prep }), []);
@@ -53,7 +61,20 @@ export default function TablePage() {
   const routeText = useCallback((text = "") => {
     const tb = getTable();
     const pending = Boolean(tb.proposal && tb.proposal.meal === tb.session);
-    setOverlay(text && asksForItems(text, pending) ? { kind: "planner", text } : { kind: "guide", text });
+    if (!text) return setOverlay({ kind: "planner", text: "" });
+    // Dishes asked for by name, a change to the list waiting for Add, or a group asking for a plan: the planner.
+    if (asksForItems(text, pending)) return setOverlay({ kind: "planner", text });
+    const read = readAsk(text, tb.party);
+    // "One more": the last dish added, as a proposal they confirm. Never added by the words alone.
+    if (read.more && !read.dishes.length) {
+      const last = tb.rounds.at(-1);
+      if (last && last.adds.length === 1) return setOverlay({ kind: "planner", text: `one ${DISH_BY_ID[last.adds[0].dishId]?.name ?? ""}` });
+    }
+    if (routeFor(read) === "planner") return setOverlay({ kind: "planner", text });
+    // A visitor's first-taste question or "what is this dish": the guide's richer dish views.
+    const g = normalize(text, EMPTY_GUIDE, GUIDE_INDEX);
+    if (g.unsupported || g.goal === "tasting" || (g.goal === "identify" && read.dishes.length === 1 && !read.fact && !read.choosing)) return setOverlay({ kind: "guide", text });
+    setOverlay({ kind: "ask", text });
   }, []);
 
   useEffect(() => {
@@ -108,15 +129,30 @@ export default function TablePage() {
           onViewOrder={() => setOverlay({ kind: "order" })}
         />
       )}
+      {(overlay.kind === "ask" || (overlay.kind === "dish" && overlay.back === "ask")) && (
+        <AskSheet
+          key={meal}
+          text={overlay.kind === "ask" ? overlay.text : askText}
+          onClose={close}
+          onOpenDish={(id) => setOverlay({ kind: "dish", id, back: "ask" })}
+          onPlanner={(text, course) => setOverlay({ kind: "planner", text, course })}
+          onServer={() => setOverlay({ kind: "order", server: true })}
+          onOrder={() => setOverlay({ kind: "order" })}
+          onBrowse={() => {
+            close();
+            setTimeout(() => document.getElementById("menu")?.scrollIntoView({ block: "start" }), 50);
+          }}
+        />
+      )}
       {overlay.kind === "dish" && (
         <DishSheet
           dishId={overlay.id}
           prep={overlay.prep}
-          onClose={overlay.back ? () => setOverlay({ kind: "guide", text: guideText }) : close}
-          onSaved={overlay.back ? setDishSaved : undefined}
+          onClose={overlay.back === "guide" ? () => setOverlay({ kind: "guide", text: guideText }) : overlay.back === "ask" ? () => setOverlay({ kind: "ask", text: askText }) : close}
+          onSaved={overlay.back === "guide" ? setDishSaved : undefined}
         />
       )}
-      {overlay.kind === "order" && <OrderSheet onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
+      {overlay.kind === "order" && <OrderSheet startOnServer={overlay.server} onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
       {overlay.kind === "planner" && (
         <Planner
           key={meal}
