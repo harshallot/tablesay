@@ -5,6 +5,7 @@
 // The clip stays in memory for a retry for two minutes at most, and is never stored or logged.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VoiceContext, VoiceIntent } from "./voiceIntent";
+import { beginFlow, mark } from "./telemetry";
 import { createEndpointer, rmsFromBytes, type EndpointConfig } from "./voice/endpointer";
 
 /** The handoff's capture states, for the view and the motion work. */
@@ -121,6 +122,7 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
           return;
         }
         c.wav = w.wav;
+        mark("audio-finalised");
       } catch {
         if (mine !== attempt.current) return;
         clip.current = null;
@@ -147,11 +149,13 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
         if (!canRetry(p)) clip.current = null;
         setProblem(p);
         setPhase("failed");
+        mark("failed", p);
         return;
       }
       const j = (await res.json()) as { intent: VoiceIntent };
       if (mine !== attempt.current) return;
       clip.current = null;
+      mark("extraction", j.intent.status);
       if (j.intent.status !== "ok") {
         setPhase("empty");
         return;
@@ -208,6 +212,7 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
       return;
     }
     setPhase("starting");
+    beginFlow("voice");
     let s: MediaStream;
     try {
       s = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -219,6 +224,7 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
       setPhase("failed");
       return;
     }
+    mark("permission");
     // Permission can resolve after Cancel: close that stream at once.
     if (mine !== attempt.current) {
       s.getTracks().forEach((t) => t.stop());
@@ -253,6 +259,8 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
       if (mine !== attempt.current) return;
       const t0 = performance.now();
       setPhase("recording");
+      mark("capture-start");
+      let heard = false;
       if (analyser) {
         const buf = new Uint8Array(analyser.fftSize);
         const ep = createEndpointer({ quietMs: QUIET_MS, ...cfg.current });
@@ -267,6 +275,10 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
           if (f.noisy) setNoisy(true);
           const st = f.state === "pausing" ? "pausing" : f.state === "speaking" ? "speaking" : "waiting";
           if (st !== shownState) setListen((shownState = st) as Listen);
+          if (!heard && st === "speaking") {
+            heard = true;
+            mark("first-signal");
+          }
           if (Math.abs(f.pause01 - shownPause) >= 0.05 || (f.pause01 === 0) !== (shownPause === 0)) setPause01((shownPause = f.pause01));
           if (f.state === "ended") return doneRef.current();
           if (f.state === "no-speech") {
@@ -295,6 +307,7 @@ export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceCo
     r.onstop = () => {
       closeMic();
       rec.current = null;
+      mark("stop", why.current);
       if (mine !== attempt.current || why.current === "cancel") return;
       if (why.current === "nospeech") {
         setPhase("empty"); // nothing clear was said: nothing is uploaded

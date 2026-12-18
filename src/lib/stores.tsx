@@ -66,9 +66,10 @@ export function clearOverrides() {
   planStore.set(next);
 }
 /** A new group sits down: the saved table and any plan on screen both start empty. */
-export function startFresh() {
-  startNewTable();
-  planStore.set({});
+export function startFresh(): boolean {
+  const r = startNewTable();
+  if (r.ok) planStore.set({});
+  return r.ok;
 }
 /** What the plan shows right now, so an edit can be cancelled back to it. */
 export const snapshotPicks = () => planStore.get();

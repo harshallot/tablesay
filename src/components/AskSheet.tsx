@@ -13,6 +13,7 @@ import { addProblemText } from "@/lib/addProblem";
 import { openHold } from "@/lib/hold";
 import { addLines, askServer as keepQuestion, foodTotal, getTable, setParty, undoRound, useTable } from "@/lib/table";
 import { showToast } from "@/lib/toast";
+import { mark } from "@/lib/telemetry";
 import { money } from "./marks";
 
 const CLIENT_TIMEOUT_MS = 11000;
@@ -133,6 +134,7 @@ export default function AskSheet({ text, onClose, onOpenDish, onPlanner, onServe
       add: (adds, key) => {
         if (top.saved[key]) return;
         const id = `ask-${top.seq}-${key}-${meal.current}`;
+        mark("add-tap", "ask");
         const title = adds.map((a) => `${a.qty} × ${DISH_BY_ID[a.dishId].name}`).join(", ");
         const r = addLines(adds.map((a) => ({ dishId: a.dishId, qty: a.qty, price: DISH_BY_ID[a.dishId].price })), { id, title, course: "ask", meal: meal.current });
         if (r.ok || r.problem === "duplicate") {

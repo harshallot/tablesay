@@ -12,6 +12,7 @@ import { DISH_BY_ID, RESTAURANT, jainOk, jainVersion } from "../data/menu";
 import { migrateLines } from "../data/legacy";
 import { EMPTY_PARTY, tableRules, type Party } from "./party";
 import type { ItemMatch } from "./orderText";
+import { mark } from "./telemetry";
 
 export type Prep = "jain" | "vegan";
 /**
@@ -251,6 +252,7 @@ function run(op: Op, undoable: boolean): OpResult {
     undoTick++;
   }
   state = next;
+  if (op.kind === "add" || op.kind === "replaceRound") mark("committed", op.kind);
   if (!temporary && typeof window !== "undefined") unacked.push(op);
   if (op.kind === "reset") {
     for (let k = history.length - 1; k >= 0; k--) if (history[k].after.session !== next.session && history[k].before.session !== s.session) history.splice(k, 1);

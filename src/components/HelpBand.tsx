@@ -13,6 +13,7 @@ import { headcount } from "@/lib/party";
 import { foodCap } from "@/lib/sweets";
 import { draftStage, homeHint, returnContext, type HomeHint } from "@/lib/homeHint";
 import { showToast } from "@/lib/toast";
+import { beginFlow } from "@/lib/telemetry";
 import type { VoiceIntent } from "@/lib/voiceIntent";
 import { Mic, Pencil } from "./icons";
 import { money } from "./marks";
@@ -154,7 +155,7 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
               <Mic /> <span>{t.talk}</span>
             </button>
           )}
-          <form className="home-ask" onSubmit={(e) => { e.preventDefault(); const s = text.trim(); if (s) { setText(""); onType(s); } }}>
+          <form className="home-ask" onSubmit={(e) => { e.preventDefault(); const s = text.trim(); if (s) { setText(""); beginFlow("typed"); onType(s); } }}>
             <label className="sr-only" htmlFor="home-ask">Type what you&apos;d like</label>
             <input id="home-ask" ref={inputRef} className="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={v.enabled ? "Or type it here" : "Who's eating, and what do you like?"} maxLength={300} enterKeyHint="send" autoComplete="off" />
             <button type="submit" className="btn-type btn-small" aria-label="Ask" disabled={!text.trim()}><Pencil /></button>
@@ -165,7 +166,7 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
             // it never opens the mic and never adds a dish.
             <ul className="home-examples" aria-label="Try asking">
               {EXAMPLES.map((e) => (
-                <li key={e}><button type="button" className="link home-example" onClick={() => onType(e)}>“{e}”</button></li>
+                <li key={e}><button type="button" className="link home-example" onClick={() => { beginFlow("example"); onType(e); }}>“{e}”</button></li>
               ))}
             </ul>
           )}
@@ -240,11 +241,6 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
       <div className="help-foot">
         <span className="sr-only" aria-live="polite">{said}</span>
         <button type="button" className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>
-        {inUse && !stale && (
-          <button type="button" className="kuch new-table" onClick={() => { startFresh(); setHint("welcome"); showToast("New table. Everything from before is cleared.", () => undo()); }}>
-            Start a new table
-          </button>
-        )}
       </div>
       <button type="button" className="view-menu" onClick={viewMenu}>View full menu →</button>
     </section>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HelpBand } from "@/components/HelpBand";
 import { MenuList } from "@/components/MenuList";
 import { OrderBar } from "@/components/OrderBar";
+import { TableMenu } from "@/components/TableMenu";
 import { RESTAURANT, type Dish } from "@/data/menu";
 import type { RoundCourse } from "@/lib/candidates";
 import { useLang, useStrings } from "@/lib/useLang";
@@ -101,7 +102,7 @@ export default function TablePage() {
           <small>{RESTAURANT.tagline}</small>
         </div>
         <div className="masthead-side">
-          <span className="table-chip">{t.table(RESTAURANT.defaultTable)}</span>
+          <TableMenu label={t.table(RESTAURANT.defaultTable)} />
         </div>
       </header>
       <HelpBand

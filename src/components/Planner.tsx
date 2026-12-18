@@ -15,6 +15,7 @@ import { money } from "./marks";
 import { FALLBACK_MARK } from "@/lib/planWire";
 import { PlanContext, planStore, type PlanContextValue } from "@/lib/stores";
 import { useTapGuard } from "@/lib/tapGuard";
+import { mark } from "@/lib/telemetry";
 import { addLines, addRound, foodTotal, getRound, getTable, lineRequest, markPlaced, roundAdded, setParty, setProposal, splitPlaced, undoRound, unplacedCourses, useTable } from "@/lib/table";
 import { canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
 import { intentToParty, matchItems, type ItemMatch, type VoiceIntent } from "@/lib/voiceIntent";
@@ -452,6 +453,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
   const addItems = () => {
     if (itemsSaving.current || unsettled(items) || !ready_.length) return;
     itemsSaving.current = true;
+    mark("add-tap", "proposal");
     try {
       const r = addLines(ready_.map((i) => ({ dishId: i.dishId!, qty: i.qty, who: i.person, price: DISH_BY_ID[i.dishId!].price, prep: i.prep ?? null, note: i.note ?? null })), {
         id: itemsId,
@@ -467,6 +469,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
         armItems();
         setItemsError("");
         setItemsDone(`${ready_.length} ${ready_.length === 1 ? "dish" : "dishes"} saved.`);
+        mark("receipt", "proposal");
       } else {
         const name = r.dishId ? DISH_BY_ID[r.dishId]?.name : "A dish";
         setItemsError(r.problem === "stale" ? "A new table was started, so this list wasn't saved." : r.problem === "unavailable" || r.problem === "unknown" ? `${name} isn't on today's menu any more. Nothing was saved.` : r.problem === "price" ? `The price of ${name} changed. Nothing was saved.` : "These weren't saved. Your list is still here.");

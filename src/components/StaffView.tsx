@@ -7,6 +7,7 @@ import { ALLERGEN_WORDS, strings, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/useLang";
 import { foodTotal, getTable, lineCheck, linePrice, lineRequest, prepNote, splitPlaced, useTable, type DraftLine } from "@/lib/table";
 import { money } from "./marks";
+import { mark } from "@/lib/telemetry";
 
 function useEscape(onClose: () => void) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -53,6 +54,7 @@ export function ServerView({ onClose }: { onClose: () => void }) {
   const back = useEscape(onClose);
   const food = foodTotal(table);
   const { fresh, earlier } = splitPlaced(table);
+  useEffect(() => mark("server-view"), []);
   return (
     <div className="sheet-backdrop staff-backdrop">
       <div className="sheet full staff" role="dialog" aria-modal="true" aria-labelledby="staff-title" lang="en">
