@@ -245,7 +245,9 @@ export function decide(r: Read, ctx: DecideContext): Decision {
   }
 
   if (r.protein) {
-    return { ...base, kind: "goal", headline: r.protein.grams ? `About ${r.protein.grams} g of protein` : "How much protein do you want from this meal?", goal: { grams: r.protein.grams, coverage: proteinCoverage() } };
+    const coverage = proteinCoverage();
+    const headline = coverage === "none" ? "Protein amounts aren't on this menu yet" : r.protein.grams ? `About ${r.protein.grams} g of protein` : "How much protein do you want from this meal?";
+    return { ...base, kind: "goal", headline, goal: { grams: r.protein.grams, coverage } };
   }
 
   const pool = eligiblePool(r, party);

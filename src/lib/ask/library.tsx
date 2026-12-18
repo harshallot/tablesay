@@ -27,6 +27,8 @@ export interface AskActions {
   edit: () => void;
   browse: () => void;
   helpChoose: () => void;
+  /** Runs a short request through the same reader, as if typed ("paneer starters"). */
+  search: (text: string) => void;
   /** Keys of adds already saved in this view, so their buttons read as done. */
   saved: Record<string, string>;
 }
@@ -216,9 +218,9 @@ const GoalPicker = defineComponent({
     if (g.coverage === "none") {
       return (
         <section className="ask-goal">
-          <p>We don&apos;t have protein amounts for this menu yet, so we can&apos;t count grams for you.</p>
+          <p>We don&apos;t have protein amounts for this menu yet, so we can&apos;t count grams for you. You can still look by main ingredient.</p>
           <div className="ask-actions">
-            <button type="button" className="secondary" onClick={() => a.act.choose("meal")}>Browse paneer, dal and chicken dishes</button>
+            {["Paneer", "Dal", "Chicken"].map((w) => <button key={w} type="button" className="secondary" onClick={() => a.act.search(`${w.toLowerCase()} dishes`)}>{w}</button>)}
             <button type="button" className="link" onClick={a.act.browse}>See the full menu</button>
           </div>
         </section>

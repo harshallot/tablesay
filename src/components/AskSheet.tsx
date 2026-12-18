@@ -171,6 +171,7 @@ export default function AskSheet({ text, onClose, onOpenDish, onPlanner, onServe
       },
       browse: onBrowse,
       helpChoose: () => push({ ...readAsk("kuch bhi"), people: top.read.people }),
+      search: (words) => push({ ...readAsk(words, getTable().party), people: top.read.people }),
     };
   }, [top, push, onOpenDish, onPlanner, onServer, onBrowse]);
 
