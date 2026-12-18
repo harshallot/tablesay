@@ -302,3 +302,10 @@ test("a head count said as 'for four' or '4 of us' is read, and a dessert limit 
   assert.equal(d.compare!.cap, 500);
   assert.ok(d.compare!.options!.every((o) => o.fits === (o.add <= 500)), "fits is judged against this dessert's own limit, not the starters already ordered");
 });
+
+test("a question choosing between two dishes is never read as an order, typed at home or spoken", () => {
+  assert.equal(asksForItems("Something sweet under 500 for four, gulab jamun or rasmalai?"), false);
+  assert.equal(asksForItems("Gulab Jamun ya Rasmalai? Bas ek-ek piece."), false);
+  assert.equal(asksForItems("2 paneer tikka and 1 hara bhara kebab"), true);
+  assert.equal(asksForItems("paneer tikka or hara bhara kebab, please add one"), true, "order words still mean an order");
+});

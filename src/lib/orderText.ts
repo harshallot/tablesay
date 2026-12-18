@@ -468,6 +468,8 @@ export function asksForItems(text: string, hasProposal = false): boolean {
   const items = readOrderItems(text);
   if (hasProposal && (CHANGE.test(t) || /\b(keep|only|make it)\b/.test(t))) return true;
   if (!items.length) return false;
+  // "Gulab jamun or rasmalai for four?" is a choice between dishes, not an order for four of the first one.
+  if (items.length >= 2 && /\b(or|ya|vs|versus|which|kaunsa|better)\b/.test(t) && !ORDER_WORDS.test(t)) return false;
   return items.some((i) => i.explicitQty) || ORDER_WORDS.test(t);
 }
 
