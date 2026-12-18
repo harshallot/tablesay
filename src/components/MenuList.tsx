@@ -40,10 +40,9 @@ function prepFor(d: Dish, f: Set<Filter>): Prep | null {
   return null;
 }
 
-/** A smaller Wikimedia thumbnail for the grid; the dish sheet keeps the full photo and its credit. */
+/** The same Wikimedia file the dish sheet shows (other thumbnail sizes aren't served); loaded lazily. */
 function thumb(id: string): string | null {
-  const p = photoFor(id);
-  return p ? p.url.replace(/\/\d+px-/, "/330px-") : null;
+  return photoFor(id)?.url ?? null;
 }
 
 function CardPhoto({ dish }: { dish: Dish }) {
