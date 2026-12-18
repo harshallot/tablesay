@@ -51,3 +51,22 @@ test("render: each decision shows its own pieces with app-bound prices and count
   const budget = render("₹500 mein ho jayega?", EMPTY_PARTY, 0);
   console.log("BUDGET:", budget.text);
 });
+
+test("render: a planner note about Jain preparation is never shown, an allergy note still is", async () => {
+  const { tableLibrary } = await import("../src/lib/library");
+  const src = `root = Note("jain", "Jain preparations made on request. Please confirm with server.")`;
+  const html = renderToStaticMarkup(<Renderer response={src} library={tableLibrary} isStreaming={false} />);
+  assert.ok(!/Jain preparations/i.test(html), html);
+  const ok = renderToStaticMarkup(<Renderer response={`root = Note("allergy", "Ask about nuts")`} library={tableLibrary} isStreaming={false} />);
+  assert.match(ok, /kitchen must confirm/);
+});
+
+test("planner swaps keep the diets the original dish served", async () => {
+  const { keepsDiet } = await import("../src/lib/library");
+  const { DISH_BY_ID } = await import("../src/data/menu");
+  const jainTable = { jain: 2, veg: 2, vegan: 0 };
+  assert.equal(keepsDiet(DISH_BY_ID["jain-paneer-tikka"], DISH_BY_ID["paneer-tikka"], jainTable), false);
+  assert.equal(keepsDiet(DISH_BY_ID["jain-paneer-tikka"], DISH_BY_ID["corn-cheese-balls"], jainTable), true);
+  assert.equal(keepsDiet(DISH_BY_ID["paneer-tikka"], DISH_BY_ID["chicken-tikka"], { jain: 0, veg: 3, vegan: 0 }), false);
+  assert.equal(keepsDiet(DISH_BY_ID["jain-paneer-tikka"], DISH_BY_ID["paneer-tikka"], { jain: 0, veg: 0, vegan: 0 }), true);
+});

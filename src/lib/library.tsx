@@ -5,7 +5,7 @@ import { createLibrary, defineComponent, useIsStreaming, useTriggerAction } from
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod/v4";
 import { DietMark, Heat, money } from "@/components/marks";
-import { DISH_BY_ID } from "../data/menu";
+import { DISH_BY_ID, jainOk, type Dish } from "../data/menu";
 import { blocked, budgetLeft, eachLabel, withPrep } from "./allocate";
 import { allergyGuests, headcount, suitsLabel } from "./party";
 import {
@@ -25,6 +25,15 @@ function renderList(value: unknown, renderNode: (v: unknown) => React.ReactNode)
 
 const amount = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+/** A swap never takes a dish away from the diners it fed: a Jain pick swaps only for a Jain dish, a veg pick for a veg dish. */
+export function keepsDiet(from: Dish | undefined, to: Dish, party: { jain: number; veg: number; vegan: number }): boolean {
+  if (!from || from.id === to.id) return true;
+  if (party.jain > 0 && jainOk(from) && !jainOk(to)) return false;
+  if ((party.veg > 0 || party.jain > 0) && from.veg === "yes" && to.veg !== "yes") return false;
+  if (party.vegan > 0 && from.vegan === "yes" && to.vegan !== "yes") return false;
+  return true;
+}
+
 const DishPick = defineComponent({
   name: "DishPick",
   description: DESCRIPTIONS.DishPick,
@@ -36,7 +45,7 @@ const DishPick = defineComponent({
     const options = [props.dishId, ...(props.swaps ?? [])].filter(
       (id, i, all) =>
         typeof id === "string" && DISH_BY_ID[id] && all.indexOf(id) === i && !DISH_BY_ID[id].alcohol &&
-        (!ctx || (ctx.allowed.has(id) && !blocked(DISH_BY_ID[id], ctx.party))),
+        (!ctx || (ctx.allowed.has(id) && !blocked(DISH_BY_ID[id], ctx.party) && keepsDiet(DISH_BY_ID[props.dishId], DISH_BY_ID[id], ctx.party))),
     );
     const [index, setIndex] = useState(0);
     const override = usePicks()[key]?.override ?? null;
@@ -197,6 +206,8 @@ const Note = defineComponent({
   component: ({ props }) => {
     const raw = String(props.text ?? "").replace(/<[^>]*>/g, "").replace(/https?:\/\/\S+/g, "").slice(0, 220);
     if (!raw.trim()) return null;
+    // Listed Jain dishes need no preparation check, so a model's Jain-preparation note is never shown.
+    if (props.kind === "jain" || /\bjain\b.*\b(on request|confirm|preparation|change)/i.test(raw)) return null;
     // Allergy notes always end with the kitchen check, whatever the model wrote.
     const text = props.kind === "allergy" && !/kitchen|server|staff/i.test(raw) ? `${raw} The kitchen must confirm.` : raw;
     return <div className={`note ${props.kind}`}>{text}</div>;

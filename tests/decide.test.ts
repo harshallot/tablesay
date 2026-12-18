@@ -240,7 +240,9 @@ test("P6: a custom 27 g goal on plate A is five pieces (30 g), one ₹420 plate;
   const p = planPortion({ target: 27, ...A });
   assert.deepEqual([p.pieces, p.grams, p.plates, p.charge], [5, 30, 1, 420]);
   setParty(parseNote("Just me", EMPTY_PARTY));
-  assert.equal(JSON.stringify(getTable()).includes("27"), false, "the goal is never stored with the order");
+  // Ids and timestamps are random, so look for the number as a stored value, and for any goal field.
+  const saved = JSON.stringify(getTable());
+  assert.doesNotMatch(saved, /[:,\[]27[,\]}]|protein|target|goal/i, "the goal is never stored with the order");
 });
 
 test("P maths: zero or unknown quantities are refused", () => {
@@ -287,4 +289,16 @@ test("G2: a late, stale, incomplete or unknown-dish reply is ignored and the loc
   // None of this touched the order.
   assert.equal(foodTotal(getTable()), before);
   assert.equal(getTable().lines.length, 1);
+});
+
+test("a head count said as 'for four' or '4 of us' is read, and a dessert limit said in the question is used for that dessert", () => {
+  for (const [t, n] of [["Something sweet under 500 for four, gulab jamun or rasmalai?", 4], ["Gulab jamun or rasmalai for 4 under ₹500?", 4], ["hum teen log hain, kuch crispy?", 3], ["6 of us, starters?", 6]] as const) {
+    assert.equal(readAsk(t, EMPTY_PARTY).people, n, t);
+  }
+  for (const t of ["Paneer tikka for 420?", "for 2 minutes only", "tikka for 2 plates"]) assert.equal(readAsk(t, EMPTY_PARTY).people, null, t);
+  const d = decide(readAsk("Something sweet under 500 for four, gulab jamun or rasmalai?", EMPTY_PARTY), { party: EMPTY_PARTY, subtotal: 275 });
+  assert.equal(d.kind, "compare");
+  assert.equal(d.people, 4);
+  assert.equal(d.compare!.cap, 500);
+  assert.ok(d.compare!.options!.every((o) => o.fits === (o.add <= 500)), "fits is judged against this dessert's own limit, not the starters already ordered");
 });

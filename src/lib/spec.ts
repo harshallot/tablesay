@@ -53,7 +53,7 @@ export const DESCRIPTIONS = {
   ShareMap: "Shows how the plates are shared between the groups at the table. The screen computes it.",
   ShareRow: "One group in a ShareMap.",
   BillSplit: "The live round total and an equal split estimate. The screen computes all numbers.",
-  Note: "A short note. Use kind allergy for any allergy caution, jain for Jain preparation changes.",
+  Note: "A short note. Use kind allergy for any allergy caution. Never use kind jain.",
   Refine: "Tap-to-ask follow-ups that change the round.",
 } as const;
 
@@ -67,7 +67,7 @@ export const PROMPT_RULES = [
   "Never claim a dish is safe for an allergy, healthy, popular or quick. Never mention alcohol.",
   "If a budget is given, prefer cheaper candidates. Never say the plan is within budget.",
   "Use one Course for a starter round. Then a ShareMap when the table has more than one group, then BillSplit, then Notes, then Refine last.",
-  "When anyone is Jain, add a Note of kind jain saying Jain changes are made on request and to confirm with the server.",
+  "Jain dishes are listed on the menu as their own dishes. Never write a note about Jain preparation or confirming Jain with the server.",
   "For a follow-up request, rebuild the round with the change applied, keeping what still fits.",
   "Keep text short, warm and plain. A little Hinglish is fine. why is 8 words at most. No personal names.",
 ];

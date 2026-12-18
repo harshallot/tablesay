@@ -45,7 +45,7 @@ function AddButton({ dishId, qty, k, label }: { dishId: string; qty: number; k: 
   const done = a.act.saved[k];
   return (
     <button type="button" className={done ? "secondary small done" : "secondary small"} aria-pressed={Boolean(done)} disabled={Boolean(done)} onClick={() => a.act.add([{ dishId, qty }], k)}>
-      {done ? "Added" : label ?? `Add ${qty > 1 ? `${qty} × ` : ""}${money(d.price * qty)}`}
+      {done ? "Added" : label ?? (qty > 1 ? `Add ${qty} plates · ${money(d.price * qty)}` : `Add ${money(d.price)}`)}
     </button>
   );
 }

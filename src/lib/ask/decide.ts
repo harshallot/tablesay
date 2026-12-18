@@ -36,6 +36,8 @@ export interface Read {
   veg: boolean;
   jain: boolean;
   budget: number | null;
+  /** A limit said in this request itself, not one carried over from the table. */
+  ownBudget: number | null;
   perPerson: boolean;
   /** "Ek-ek piece", "one each": pieces each person wants. */
   each: number | null;
@@ -49,6 +51,17 @@ export interface Read {
   ordering: boolean;
   /** Who is eating, with diet groups ("two Jain", "three veg"): a table describing itself. */
   group: Party;
+}
+
+const NUMS: Record<string, number> = { one: 1, ek: 1, two: 2, do: 2, three: 3, teen: 3, four: 4, char: 4, chaar: 4, five: 5, paanch: 5, panch: 5, six: 6, chhe: 6, cheh: 6, seven: 7, saat: 7, eight: 8, aath: 8, nine: 9, ten: 10, das: 10, twelve: 12 };
+const NUM = `(\\d{1,2}|${Object.keys(NUMS).join("|")})`;
+/** "for four", "4 of us", "chaar log": a head count said without the word "people". Never a price, plate or piece count. */
+function headcountIn(t: string): number | null {
+  const m = t.match(new RegExp(`\\b(?:for|hum)\\s+${NUM}\\b(?!\\s*(?:₹|rs\\b|rupees?|k\\b|pieces?|pcs|plates?|bowls?|glass(?:es)?|minutes?|mins?))|\\b${NUM}\\s+(?:of us|log|jan[ae]?|logon)\\b`));
+  const w = m?.[1] ?? m?.[2];
+  if (!w) return null;
+  const n = /^\d+$/.test(w) ? Number(w) : NUMS[w];
+  return n && n >= 1 && n <= 20 ? n : null;
 }
 
 const QWORDS = new Set(["kitne", "kitna", "kitni", "how", "many", "much", "pieces", "piece", "pcs", "mein", "me", "in", "a", "an", "the", "is", "are", "there", "hai", "hain", "kya", "what", "does", "do", "plate", "per", "one", "ek", "ka", "ki", "ke", "price", "cost", "costs", "rate", "daam", "serves", "serve", "log", "people", "for", "kitno", "ko", "aata", "aati", "milta", "milte", "milega", "of", "come", "comes", "with", "you", "your", "have", "got", "any", "kuch", "koi", "something", "anything", "please", "show", "me", "dikhao", "batao", "tell", "about", "bhi", "and", "aur", "or", "ya", "we", "us", "i", "hum", "humko", "mujhe", "chahiye", "want", "like", "would", "can", "get", "veg", "jain", "spicy", "mild", "nahi", "nahin", "zyada", "thoda", "not", "too", "very", "chaar", "char", "teen", "do", "two", "three", "four", "five", "six", "hum", "first", "pehle", "abhi", "now", "today", "aaj"]);
@@ -104,7 +117,7 @@ export function readAsk(text: string, base: Party | null = null): Read {
   const money = group.budget;
   return {
     said: text.trim(),
-    people: group.total ?? (/\b(two|do) of us\b/.test(t) ? 2 : null),
+    people: group.total ?? headcountIn(t),
     dishes: service ? [] : named,
     unknown,
     fact,
@@ -117,6 +130,7 @@ export function readAsk(text: string, base: Party | null = null): Read {
     veg: /\b(veg|vegetarian|shakahari)\b/.test(t) && !/\bnon[- ]?veg\b/.test(t),
     jain: /\bjain\b/.test(t),
     budget: protein && gramsM && money === Number(gramsM[1]) ? null : money,
+    ownBudget: protein ? null : parseNote(text).budget,
     perPerson: /\b(each|per (person|head)|har ek|ek ek)\b/.test(t) && money !== null,
     each: /\b(ek[- ]ek|one each|a piece each|one piece each|ek piece)\b/.test(t) ? 1 : /\b(do[- ]do|two each)\b/.test(t) ? 2 : null,
     protein,
@@ -277,7 +291,9 @@ export function decide(r: Read, ctx: DecideContext): Decision {
     let cap: number | null = null;
     if (allDessert) {
       // "Ek-ek piece" for everyone: plates, spare pieces and what fits the table's budget, worked out here.
-      const d = sweetsDecision({ count: count * each, party, subtotal: ctx.subtotal, dishIds: ids });
+      // A limit said in this question ("under 500") is for these desserts; otherwise the table's own budget applies.
+      const own = r.ownBudget ? { ...party, budget: r.ownBudget, budgetScope: "round" as const } : party;
+      const d = sweetsDecision({ count: count * each, party: own, subtotal: ctx.subtotal, dishIds: ids });
       options = d.options;
       cap = d.cap;
     }

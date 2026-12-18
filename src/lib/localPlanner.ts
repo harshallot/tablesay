@@ -1,6 +1,6 @@
 // A planner that needs no AI at all. It writes the same OpenUI Lang a model would, from rules,
 // so the app works with no key and the demo never stalls on a network call.
-import { DISH_BY_ID, jainOk, type Dish } from "../data/menu";
+import { DISH_BY_ID, type Dish } from "../data/menu";
 import { chooseDishes, eligible, type RoundCourse } from "./candidates";
 import { headcount, kinds, planKinds, allergyGuests, suitsLabel, type Party } from "./party";
 
@@ -91,7 +91,6 @@ export function localPlan(party: Party, followUps: string[] = [], opts: { course
   sections.push("bill");
 
   const notes: [string, string][] = [];
-  if (p.jain && ids.some((id) => DISH_BY_ID[id].jain === "on_request" && jainOk(DISH_BY_ID[id]))) notes.push(["jain", "Jain versions are made on request. Please confirm the change with your server."]);
   if (allergyGuests(p)) notes.push(["allergy", `We left out dishes listing ${p.allergies.map((a) => a.allergen.replace("_", " ")).join(", ")}, but our allergen notes aren't verified. The kitchen must confirm food for ${allergyGuests(p) === 1 ? "that guest" : "those guests"}.`]);
   if (overBudget) notes.push(["budget", "This is the leanest round that still gives everyone something, and it runs over your budget."]);
   if (course === "starters" && kinds(p).length && pool.length < 3) notes.push(["tip", "Only a few starters fit everyone. The full menu is still open below."]);
