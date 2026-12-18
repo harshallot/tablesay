@@ -22,7 +22,7 @@ function craving(d: Dish): [string, string] {
 function suits(d: Dish, p: Party): string {
   const who = suitsLabel(d, p);
   const prep = [
-    p.jain > 0 && d.jain === "on_request" ? "Jain on request" : "",
+    p.jain > 0 && d.jain === "yes" ? "On the Jain menu" : "",
     p.vegan > 0 && d.vegan === "on_request" ? "vegan on request" : "",
   ].filter(Boolean);
   return prep.length ? `${who} · ${prep.join(", ")}` : who;

@@ -39,6 +39,29 @@ export const EMPTY_PARTY: Party = {
 export const headcount = (p: Party) => Math.max(p.total ?? 0, p.veg + (p.allVeg ? 0 : p.rest ?? 0));
 /** People who aren't vegetarian. */
 export const restCount = (p: Party) => (p.allVeg ? 0 : Math.max(0, headcount(p) - p.veg));
+/**
+ * Rules that hold for every plate this table adds, from what the table said about everyone: "both Jain" on a
+ * table of two, or "sab veg". A table where only some are Jain or veg has no table-wide rule: those diners'
+ * needs are shown, never imposed on the others. Unknown preferences are not prohibitions.
+ */
+export function tableRules(p: Party | null): { jain: boolean; veg: boolean } {
+  const head = p && p.total ? headcount(p) : 0;
+  return {
+    jain: Boolean(p && p.jain > 0 && ((head > 0 && p.jain >= head) || (p.allVeg && p.jain >= p.veg))),
+    veg: Boolean(p && (p.allVeg || (head > 0 && p.veg >= head))),
+  };
+}
+
+/**
+ * The diner says the table-wide rule doesn't cover everyone ("One of us isn't Jain", "Someone eats non-veg").
+ * Only the count it names changes; everything else about the table stays.
+ */
+export function relaxRule(p: Party, rule: "jain" | "veg"): Party {
+  if (rule === "jain") return { ...p, jain: Math.max(0, p.jain - 1) };
+  const head = headcount(p);
+  return { ...p, allVeg: false, veg: Math.max(0, Math.min(p.veg, head - 1)), others: p.others ?? "both", eatsChicken: true, total: p.total ?? head };
+}
+
 /** Guests whose allergy we can't plan around automatically (all allergen data here is unverified). */
 export const allergyGuests = (p: Party) => Math.min(headcount(p), p.allergies.reduce((s, a) => Math.max(s, a.count), 0));
 
@@ -317,7 +340,7 @@ export function describeParty(p: Party): string {
 export const BREAD_NAMES: [RegExp, string][] = [
   [/garlic naan/, "garlic-naan"], [/butter naan/, "butter-naan"], [/cheese naan/, "cheese-naan"], [/plain naan/, "plain-naan"],
   [/butter roti/, "butter-roti"], [/tandoori roti/, "tandoori-roti"], [/laccha|lachha|paratha/, "laccha-paratha"],
-  [/chapati|chapatti|phulka/, "chapati"], [/neer dosa/, "neer-dosa"], [/\bpav\b|\bpao\b/, "extra-pav"],
+  [/chapati|chapatti|phulka/, "chapati"], [/neer dosa/, "neer-dosa"], [/(?<!vada |misal |bhaji )\b(?:pav|pao)\b(?!\s*bhaji)/, "extra-pav"],
 ];
 
 export interface BreadAsk { who: string | null; dishId: string; qty: number }

@@ -11,8 +11,32 @@ export const DISH_BY_ID: Record<string, Dish> = Object.fromEntries(MENU.map((d) 
 export const isVeg = (d: Dish) => d.veg === "yes";
 export const isNonVeg = (d: Dish) => d.veg === "no";
 
-/** Jain: "yes" as prepared, or "on_request" with the listed change. "no" and "unknown" never qualify. */
-export const jainOk = (d: Dish) => d.veg === "yes" && (d.jain === "yes" || d.jain === "on_request");
+/**
+ * Jain: only dishes on the restaurant's Jain menu ("yes"). A listed Jain dish is an ordinary item with its own id,
+ * name, price and stock, so a diner never has to ask for a preparation. "on_request", "no" and "unknown" never
+ * qualify: "on_request" rows are candidates the restaurant may list later, and no version is invented by a prefix.
+ */
+export const jainOk = (d: Dish) => d.veg === "yes" && d.jain === "yes";
+/** The dishes on the Jain menu, in menu order. */
+export const JAIN_MENU: Dish[] = MENU.filter(jainOk);
+
+/** Every dish in a family (the regular dish and its listed Jain version), or just the dish itself. */
+export function familyOf(d: Dish): Dish[] {
+  return d.familyId ? MENU.filter((x) => x.familyId === d.familyId) : [d];
+}
+/**
+ * The listed Jain version of a dish: itself when it is already on the Jain menu, else its family's Jain dish
+ * (sold out or not, so a sold-out version is never swapped for the regular one), else null.
+ */
+export function jainVersion(d: Dish): Dish | null {
+  if (jainOk(d)) return d;
+  return familyOf(d).find((x) => x.id !== d.id && jainOk(x)) ?? null;
+}
+/** The regular dish a listed Jain version belongs with, or null when the dish has no regular counterpart. */
+export function regularVersion(d: Dish): Dish | null {
+  if (!d.familyId) return null;
+  return familyOf(d).find((x) => x.id !== d.id && !jainOk(x)) ?? null;
+}
 export const veganOk = (d: Dish) => d.veg === "yes" && (d.vegan === "yes" || d.vegan === "on_request");
 
 export const SPICE_LABEL: Record<Dish["spice"], string> = { none: "Not spicy", mild: "Mild", medium: "Medium", hot: "Spicy", "n/a": "" };

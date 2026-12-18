@@ -85,6 +85,16 @@ export function validate(rows) {
     } else if (r.photo_status === "demo_reference") err(r, "demo_reference without photo_url");
   }
   for (const r of rows) for (const p of list(r.pairs_with_ids)) if (!ids.has(p)) err(r, `pairs_with unknown id "${p}"`);
+  // A family links a regular dish and its separately listed Jain version. Each keeps its own id, price and stock.
+  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+  for (const r of rows) {
+    if (!r.family_id) continue;
+    if (!byId[r.family_id]) err(r, `family_id unknown id "${r.family_id}"`);
+    else if (byId[r.family_id].family_id !== r.family_id) err(r, "family root must name itself as its family");
+  }
+  const families = {};
+  for (const r of rows) if (r.family_id) (families[r.family_id] ??= []).push(r);
+  for (const [f, members] of Object.entries(families)) if (members.filter((m) => m.jain === "yes" && m.id !== f).length > 1) err(byId[f], "more than one listed Jain version in a family");
   return errors;
 }
 
@@ -97,6 +107,8 @@ function toDish(r) {
     portion: r.portion_label, pieces: intOrNull(r.pieces_per_order), servesMin: Number(r.serves_min), servesMax: Number(r.serves_max),
     sharing: r.sharing_default, alcohol: r.contains_alcohol === "yes", available: r.available === "yes",
     allergens: list(r.allergen_hints), hasPhoto: !!r.photo_url,
+    ...(r.family_id ? { familyId: r.family_id } : {}),
+    ...(r.family_id ? { familyId: r.family_id } : {}),
   };
 }
 const toPhoto = (r) => ({ url: r.photo_url, source: r.photo_source_url, title: r.photo_title, author: r.photo_author, license: r.photo_license, licenseUrl: r.photo_license_url });

@@ -8,7 +8,7 @@ import { DISH_BY_ID } from "@/data/menu";
 import { eligible, type RoundCourse } from "@/lib/candidates";
 import { tableLibrary } from "@/lib/library";
 import { localPlan } from "@/lib/localPlanner";
-import { countProblems, headcount, parseNote, readyToPlan, restCount, summary, type Party } from "@/lib/party";
+import { countProblems, headcount, parseNote, relaxRule, readyToPlan, restCount, summary, type Party } from "@/lib/party";
 import { applyParty, correctItems, itemsTotal as sumItems, keepAsServed, mergeDiet, pickOption, placedClaim, readDiet, readOrderItems, sameItems, settledItems, skipItem, unsettled, useAlternative, useFitting } from "@/lib/orderText";
 import { Check, Pencil } from "./icons";
 import { money } from "./marks";
@@ -435,11 +435,8 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
   const keepLine = (n: number) => {
     const i = items[n];
     const kept = keepAsServed(items, n);
-    if (i.conflict?.kind === "jain" && i.diet?.jain === "party") return update({ ...party, jain: Math.max(0, party.jain - 1) }, kept);
-    if (i.conflict?.kind === "veg") {
-      const head = headcount(party);
-      return update({ ...party, allVeg: false, veg: Math.max(0, Math.min(party.veg, head - 1)), others: "both", eatsChicken: true, total: party.total ?? head }, kept);
-    }
+    if (i.conflict?.kind === "jain" && i.diet?.jain === "party") return update(relaxRule(party, "jain"), kept);
+    if (i.conflict?.kind === "veg") return update(relaxRule(party, "veg"), kept);
     setItems(kept);
   };
   const addItems = () => {

@@ -59,7 +59,8 @@ test("Jain: two Jain, four veg in total means four people, two of them Jain", ()
   assert.equal(p.overlapAsk, false);
   const ks = kinds(p);
   assert.deepEqual(ks.map((k) => [k.key, k.count]), [["jain", 2], ["veg", 2]]);
-  assert.match(localPlan({ ...p, total: 4 }), /Note\("jain"/);
+  // Jain diners are planned from the Jain menu: no "made on request" note, no preparation to confirm.
+  assert.doesNotMatch(localPlan({ ...p, total: 4 }), /on request/);
 });
 
 test("overlapping counts are asked about, never guessed", () => {

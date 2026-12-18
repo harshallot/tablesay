@@ -2,7 +2,9 @@
 // The text menu: search, filters, a compact jump bar and sections. Only open sections mount rows.
 import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { MENU, SECTIONS, jainOk, searchDishes, veganOk, type Dish } from "@/data/menu";
-import { addDish, getTable, setLineQty, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
+import { addOne, getTable, stepLine, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
+import { openHold } from "@/lib/hold";
+import { addProblemText } from "@/lib/addProblem";
 import { showToast } from "@/lib/toast";
 import { countableDesserts } from "@/lib/sweets";
 import { HEAT_LABEL, spiceOk, type MenuHeat } from "@/lib/spice";
@@ -27,15 +29,19 @@ function passes(d: Dish, f: Set<Filter>, saved: string[], heat: MenuHeat | null 
   return true;
 }
 
+/** A row's +: one plate, through the same checked add as every other path. A table rule opens the hold sheet. */
 export function add(d: Dish, prep: Prep | null = null) {
-  if (!addDish(d.id, 1, null, prep)) return;
-  const how = prep === "jain" ? " · Jain preparation" : prep === "vegan" ? " · vegan preparation" : "";
+  const r = addOne(d.id, 1, null, prep);
+  if (!r.ok) {
+    if (r.problem === "diet" && r.rule) return openHold({ dishId: d.id, qty: 1, rule: r.rule });
+    return showToast(addProblemText(r));
+  }
+  const how = prep === "vegan" ? " · vegan preparation" : "";
   showToast(d.alcohol ? `${d.name} added to the bar tally` : `${d.name} added${how}`, () => undo());
 }
 
-/** With the Jain or Vegan filter on, an "on request" dish is added as that preparation. */
+/** With the Vegan filter on, an "on request" dish is added as that preparation. Jain dishes are their own items. */
 function prepFor(d: Dish, f: Set<Filter>): Prep | null {
-  if (f.has("jain") && d.jain === "on_request") return "jain";
   if (f.has("vegan") && d.vegan === "on_request") return "vegan";
   return null;
 }
@@ -83,7 +89,7 @@ const DishCard = memo(function DishCard({ dish, inOrder, saved, onOpen, prep, pl
       </button>
       {dish.available && (inOrder > 0 ? (
         <span className="card-stepper" role="group" aria-label={`${dish.name}: ${inOrder} in your order`}>
-          <button type="button" aria-label={plainKey ? `One less ${dish.name}` : `Change ${dish.name} in your order`} onClick={() => (plainKey ? setLineQty(plainKey, plainQty - 1) : onOpen(dish, prep))}><Minus /></button>
+          <button type="button" aria-label={plainKey ? `One less ${dish.name}` : `Change ${dish.name} in your order`} onClick={() => (plainKey ? stepLine(plainKey, -1) : onOpen(dish, prep))}><Minus /></button>
           <span className="num" aria-live="polite">{inOrder}</span>
           <button type="button" aria-label={`One more ${dish.name}`} onClick={plus}><Plus /></button>
         </span>

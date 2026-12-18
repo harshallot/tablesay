@@ -4,19 +4,19 @@ import { DISH_BY_ID, MENU, SECTIONS } from "../src/data/menu";
 import { PHOTOS } from "../src/data/photos.generated";
 import { LEGACY_ID, migrateLines } from "../src/data/legacy";
 
-test("catalogue: 118 unique ids in 21 sections", () => {
-  assert.equal(MENU.length, 118);
-  assert.equal(new Set(MENU.map((d) => d.id)).size, 118);
+test("catalogue: 118 source dishes plus 5 test-only Jain versions, unique ids in 21 sections", () => {
+  assert.equal(MENU.length, 123);
+  assert.equal(new Set(MENU.map((d) => d.id)).size, 123);
   assert.equal(SECTIONS.length, 21);
   assert.ok(MENU.every((d) => SECTIONS.includes(d.category as (typeof SECTIONS)[number])));
 });
 
 test("catalogue: diet counts read literally", () => {
   const c = (f: (d: (typeof MENU)[number]) => boolean) => MENU.filter(f).length;
-  assert.equal(c((d) => d.veg === "yes"), 85);
+  assert.equal(c((d) => d.veg === "yes"), 90);
   assert.equal(c((d) => d.veg === "no"), 28);
   assert.equal(c((d) => d.veg === "unknown"), 5);
-  assert.equal(c((d) => d.jain === "yes"), 28);
+  assert.equal(c((d) => d.jain === "yes"), 33); // 28 listed + 5 test-only Jain versions
   assert.equal(c((d) => d.jain === "on_request"), 24);
 });
 

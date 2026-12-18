@@ -35,6 +35,8 @@ export interface Dish {
   available: boolean;
   allergens: string[]; // unverified hints, only ever used to block
   hasPhoto: boolean;
+  /** Links a regular dish and its separately listed Jain version. Never merged: each has its own id, price and stock. */
+  familyId?: string;
 }
 
 export interface PhotoRef {

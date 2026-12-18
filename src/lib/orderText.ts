@@ -1,10 +1,10 @@
 // Dishes someone asked for by name, typed or spoken, read against today's menu. Names are matched whole,
 // a dish that isn't on the menu is kept as asked with the nearest dish we do have, and a correction changes
 // only the lines it names. Prices and counts always come from the menu, never from the words.
-import { DISH_BY_ID, MENU } from "../data/menu";
+import { DISH_BY_ID, MENU, jainOk, jainVersion } from "../data/menu";
 import type { Dish } from "../data/types";
 import { buildIndex, fold, readDishes, type DishIndex } from "./guide/state";
-import { BREAD_NAMES, headcount, parseBreads, type Party } from "./party";
+import { BREAD_NAMES, parseBreads, tableRules, type Party } from "./party";
 
 export interface ItemMatch {
   /** The words as said, shown back so the diner sees what we heard. */
@@ -28,7 +28,7 @@ export interface ItemMatch {
   at?: number;
   /** What this line was asked to respect. Kept on the line through swaps, so a new dish is checked again. */
   diet?: Diet;
-  /** A Jain request on a dish the kitchen can make Jain. Only ever "requested": staff confirm it. */
+  /** Always null for Jain now: a Jain request moves the line to the listed Jain dish, which has its own id. */
   prep?: "jain" | null;
   /** Exclusions said for this dish, like "No onion or garlic". */
   note?: string | null;
@@ -215,19 +215,19 @@ const listWords = (ws: string[]) => (ws.length <= 1 ? ws.join("") : `${ws.slice(
 export const exclusionNote = (ws: string[]) => (ws.length ? `No ${listWords(ws)}` : null);
 const nameHas = (d: Dish, w: string) => fold([d.name, ...d.aliases].join(" ")).split(/[^\p{L}]+/u).some((x) => exclWord(x) === w);
 
-/** A dish that fits instead: same course, vegetarian, Jain where asked, nothing excluded, closest in kind and price. */
+/** A dish that fits instead: same course, vegetarian, on the Jain menu where asked, nothing excluded, closest in kind and price. */
 function fittingDish(d: Dish, jain: boolean, excl: string[]): { id: string; prep: "jain" | null } | null {
   const words = fold(d.name).split(/\s+/);
-  let best: { id: string; prep: "jain" | null; score: number } | null = null;
+  let best: { id: string; score: number } | null = null;
   for (const x of MENU) {
     if (!x.available || x.alcohol || x.id === d.id || x.course !== d.course || x.veg !== "yes") continue;
-    if (jain && x.jain !== "yes" && x.jain !== "on_request") continue;
+    if (jain && !jainOk(x)) continue;
     if (excl.some((w) => nameHas(x, w))) continue;
     const shared = fold(x.name).split(/\s+/).filter((w) => words.includes(w) && w.length > 2).length;
     const score = (x.role === d.role ? 3 : 0) + (x.ingredient === d.ingredient ? 2 : 0) + shared - Math.abs(x.price - d.price) / 100;
-    if (!best || score > best.score) best = { id: x.id, prep: jain && x.jain === "on_request" ? "jain" : null, score };
+    if (!best || score > best.score) best = { id: x.id, score };
   }
-  return best ? { id: best.id, prep: best.prep } : null;
+  return best ? { id: best.id, prep: null } : null;
 }
 
 /** Checks a line against what it was asked to respect. Run again whenever its dish changes. */
@@ -239,15 +239,21 @@ export function fitDiet(i: ItemMatch): ItemMatch {
   const hits = diet.excl.filter((w) => nameHas(d, w));
   if (i.kept) return { ...i, prep: null, note: hits.length ? null : i.note ?? note, conflict: null };
   if (diet.jain) {
-    if (d.veg === "yes" && d.jain === "on_request" && !hits.length) return { ...i, prep: "jain", note, conflict: null };
-    if (d.veg === "yes" && d.jain === "yes" && !hits.length) return { ...i, prep: null, note, conflict: null };
-    const alt = fittingDish(d, true, diet.excl);
-    const why = d.veg !== "yes" ? `${d.name} isn't vegetarian, so it can't be made Jain.`
-      : hits.length ? `${d.name} has ${listWords(hits)} and can't be made Jain.`
-      : d.jain === "unknown" ? `The kitchen hasn't said whether ${d.name} can be made Jain.`
-      : `${d.name} can't be made Jain here.`;
+    // A dish already on the Jain menu is ordered as it is. A regular dish with a listed Jain version becomes
+    // that dish, with its own name and price. Nothing else is made Jain by a request.
+    if (jainOk(d) && !hits.length) return { ...i, prep: null, note, conflict: null };
+    const jv = jainVersion(d);
+    const jvHits = jv ? diet.excl.filter((w) => nameHas(jv, w)) : [];
+    if (jv && jv.available && !jvHits.length) return { ...i, dishId: jv.id, options: [jv.id], phrase: jv.name, prep: null, note, conflict: null };
+    const alt = fittingDish(jv ?? d, true, diet.excl);
+    const why = jv && !jv.available ? `${jv.name} is sold out right now.`
+      : d.veg !== "yes" ? `${d.name} isn't vegetarian, so it isn't on the Jain menu.`
+      : hits.length ? `${d.name} has ${listWords(hits)}.`
+      : d.jain === "unknown" ? `The kitchen hasn't said whether ${d.name} suits a Jain diner.`
+      : `${d.name} isn't on the Jain menu.`;
     const keepLabel = diet.jain === "party" ? "Not for a Jain diner" : d.jain === "unknown" && d.veg === "yes" ? "Ask staff to check" : `Regular ${d.name}`;
-    return { ...i, prep: null, note, conflict: { kind: "jain", text: why, alt: alt?.id ?? null, altPrep: alt?.prep ?? null, keepLabel } };
+    // A sold-out Jain version is never swapped for the regular dish: the regular one is a choice they make.
+    return { ...i, prep: null, note, conflict: { kind: "jain", text: why, alt: alt?.id ?? null, altPrep: null, keepLabel } };
   }
   if (diet.vegOnly && d.veg !== "yes") {
     const alt = fittingDish(d, false, diet.excl);
@@ -268,9 +274,11 @@ const norm = (text: string) => ` ${fold(text).replace(/[^\p{L}\p{N}₹ ]+/gu, " 
  * with the dish it follows, or with every dish when said before any. A table that is all Jain or all veg has
  * every dish checked.
  */
-export function readDiet(items: ItemMatch[], text: string, party: Party | null): ItemMatch[] {
-  if (!items.length) return items;
+export function readDiet(items0: ItemMatch[], text: string, party: Party | null): ItemMatch[] {
+  if (!items0.length) return items0;
   const t = norm(text);
+  // "Two Paneer Butter Masala, one regular and one Jain": two lines of one count each, the Jain one its own dish.
+  const { items, jainSplit, regularSplit } = splitMixed(items0, t);
   const words: { w: string; at: number }[] = [];
   for (let k = 0, at = 0; ; ) {
     const sp = t.indexOf(" ", at + 1);
@@ -307,6 +315,8 @@ export function readDiet(items: ItemMatch[], text: string, party: Party | null):
     else if (after(at) >= 0) asked.add(after(at));
   });
   items.forEach((i, n) => { if (/\bjain\b/.test(fold(i.phrase))) asked.add(n); });
+  regularSplit.forEach((n) => asked.delete(n));
+  jainSplit.forEach((n) => asked.add(n));
   // Exclusions: each "no …" run, tied to a dish.
   const excl = new Map<number, Set<string>>();
   const all = new Set<string>();
@@ -342,13 +352,43 @@ export function readDiet(items: ItemMatch[], text: string, party: Party | null):
   });
 }
 
+const REGULAR_WORD = "(?:regular|normal|plain|simple|sada|non[- ]?jain|usual)";
+const COUNT_WORD = "(\\d{1,2}|one|two|three|four|ek|do|teen|char|chaar)";
+const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, ek: 1, do: 2, teen: 3, char: 4, chaar: 4 };
+const countOf = (w: string) => (/^\d+$/.test(w) ? Number(w) : COUNT[w] ?? NaN);
+
+/**
+ * Splits a dish asked for as some regular and some Jain ("two PBM, one regular and one Jain") into two lines,
+ * only when the counts add up to what was asked. The words about each part stay with that part.
+ */
+function splitMixed(items: ItemMatch[], t: string): { items: ItemMatch[]; jainSplit: number[]; regularSplit: number[] } {
+  const out: ItemMatch[] = [];
+  const jainSplit: number[] = [];
+  const regularSplit: number[] = [];
+  const reg = new RegExp(`\\b${COUNT_WORD}\\s+${REGULAR_WORD}\\b`);
+  const jn = new RegExp(`\\b${COUNT_WORD}\\s+jain\\b`);
+  items.forEach((i, n) => {
+    const next = items.slice(n + 1).map((x) => x.at).find((a) => typeof a === "number" && a > (i.at ?? -1));
+    const span = t.slice(i.at ?? 0, next ?? t.length);
+    const r = span.match(reg);
+    const j = span.match(jn);
+    const nr = r ? countOf(r[1]) : NaN;
+    const nj = j ? countOf(j[1]) : NaN;
+    if (i.dishId && i.qty >= 2 && nr > 0 && nj > 0 && nr + nj === i.qty) {
+      regularSplit.push(out.length);
+      out.push({ ...i, qty: nr, explicitQty: true });
+      jainSplit.push(out.length);
+      out.push({ ...i, qty: nj, explicitQty: true });
+    } else out.push(i);
+  });
+  return { items: out, jainSplit, regularSplit };
+}
+
 const partyFlags = (party: Party | null) => {
-  const head = party && party.total ? headcount(party) : 0;
-  return {
-    jainAll: Boolean(party && party.jain > 0 && ((head > 0 && party.jain >= head) || (party.allVeg && party.jain >= party.veg))),
-    vegOnly: Boolean(party && (party.allVeg || (head > 0 && party.veg >= head))),
-  };
+  const r = tableRules(party);
+  return { jainAll: r.jain, vegOnly: r.veg };
 };
+
 
 /**
  * The table's party changed (a correction, "Someone eats non-veg"): every line is checked again. A Jain request
@@ -420,4 +460,24 @@ export function asksForItems(text: string, hasProposal = false): boolean {
   if (hasProposal && (CHANGE.test(t) || /\b(keep|only|make it)\b/.test(t))) return true;
   if (!items.length) return false;
   return items.some((i) => i.explicitQty) || ORDER_WORDS.test(t);
+}
+
+/**
+ * Dishes that fit a table rule in place of one that doesn't: the listed Jain version first when there is one,
+ * then the closest dishes of the same course. Only what the menu offers right now.
+ */
+export function eligibleSwaps(dishId: string, rule: "jain" | "veg", n = 2): string[] {
+  const d = DISH_BY_ID[dishId];
+  if (!d) return [];
+  const out: string[] = [];
+  const jv = rule === "jain" ? jainVersion(d) : null;
+  if (jv && jv.id !== d.id && jv.available) out.push(jv.id);
+  const pool = MENU.filter((x) => x.available && !x.alcohol && x.id !== d.id && !out.includes(x.id) && x.course === d.course && x.veg === "yes" && (rule !== "jain" || jainOk(x)));
+  const words = fold(d.name).split(/\s+/);
+  const score = (x: Dish) => (x.role === d.role ? 3 : 0) + (x.ingredient === d.ingredient ? 2 : 0) + fold(x.name).split(/\s+/).filter((w) => w.length > 2 && words.includes(w)).length - Math.abs(x.price - d.price) / 100;
+  for (const x of pool.sort((a, b) => score(b) - score(a))) {
+    if (out.length >= n) break;
+    out.push(x.id);
+  }
+  return out;
 }

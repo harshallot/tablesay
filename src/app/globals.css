@@ -441,3 +441,8 @@ select { font: inherit; min-height: 40px; border-radius: var(--r-control); borde
 .order-earlier>summary::-webkit-details-marker,.staff-earlier>summary::-webkit-details-marker{display:none}
 .order-earlier>summary>span:first-child::before,.staff-earlier>summary>span:first-child::before{content:"▸";display:inline-block;width:1em;transition:transform .15s}
 .order-earlier[open]>summary>span:first-child::before,.staff-earlier[open]>summary>span:first-child::before{transform:rotate(90deg)}
+/* Hold sheet: a dish the table's rule doesn't allow. Functional styling only; design to replace. */
+.hold-sheet h2{margin:8px 0 4px}
+.hold-swaps{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.hold-swap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+.hold-sheet .link{display:block;min-height:44px;text-align:left}

@@ -2,7 +2,9 @@
 // "Yeh kya hai?": one dish. Price beside the name, one quiet line of facts, the description, and a
 // preparation request that stays on the plate it was made for. Loaded only when a row is opened.
 import { useEffect, useRef, useState } from "react";
-import { DISH_BY_ID } from "@/data/menu";
+import { DISH_BY_ID, jainOk, jainVersion, regularVersion } from "@/data/menu";
+import { openHold } from "@/lib/hold";
+import { addProblemText } from "@/lib/addProblem";
 import { ALLERGEN_WORDS } from "@/lib/i18n";
 import { useLang, useStrings } from "@/lib/useLang";
 import { addBar, addLines, toggleShortlist, undo, undoRound, useTable, type Prep } from "@/lib/table";
@@ -13,17 +15,19 @@ import { Photo } from "./Photo";
 
 export interface DishSaved { id: string; dishId: string; qty: number; prep: Prep | null }
 
-export default function DishSheet({ dishId, prep: initialPrep = null, onClose, onSaved }: { dishId: string; prep?: Prep | null; onClose: () => void; onSaved?: (s: DishSaved) => void }) {
+export default function DishSheet({ dishId: openedId, prep: initialPrep = null, onClose, onSaved }: { dishId: string; prep?: Prep | null; onClose: () => void; onSaved?: (s: DishSaved) => void }) {
+  // The sheet can move to the other dish in a family (regular and its listed Jain version) without closing.
+  const [dishId, setDishId] = useState(openedId);
   const d = DISH_BY_ID[dishId];
   const table = useTable();
   const t = useStrings();
   const lang = useLang();
   const [qty, setQty] = useState(1);
   const [editQty, setEditQty] = useState(false);
-  const [prep, setPrep] = useState<Prep | null>(() => (d && initialPrep && (initialPrep === "jain" ? d.jain : d.vegan) === "on_request" ? initialPrep : null));
+  const [prep, setPrep] = useState<Prep | null>(() => (d && initialPrep === "vegan" && d.vegan === "on_request" ? "vegan" : null));
   const closeRef = useRef<HTMLButtonElement>(null);
   // One opening of the sheet is one add: a second tap, or a tap after a slow close, can't add the plate twice.
-  const openId = useRef(`dish-${dishId}-${Date.now().toString(36)}`);
+  const openId = useRef(`dish-${openedId}-${Date.now().toString(36)}`);
   const saving = useRef(false);
   useEffect(() => {
     closeRef.current?.focus();
@@ -37,8 +41,10 @@ export default function DishSheet({ dishId, prep: initialPrep = null, onClose, o
     d.pieces ? `${t.pieces(d.pieces)} ${t.forPeople(d.servesMin, d.servesMax)}` : `${d.portion}${d.alcohol ? "" : ` ${t.forPeople(d.servesMin, d.servesMax)}`}`,
     t.heat[d.spice],
   ].filter(Boolean).join(" · ");
-  const change = prep === "jain" ? d.jainChange : prep === "vegan" ? d.veganChange : null;
-  const offers: Prep[] = (["jain", "vegan"] as const).filter((p) => (p === "jain" ? d.jain : d.vegan) === "on_request");
+  const change = prep === "vegan" ? d.veganChange : null;
+  const offers: Prep[] = d.vegan === "on_request" ? ["vegan"] : [];
+  // The other dish in this dish's family: the Jain version of a regular dish, or the regular one of a Jain dish.
+  const sibling = jainOk(d) ? regularVersion(d) : jainVersion(d);
   const word = (a: string) => ALLERGEN_WORDS[lang][a] ?? a;
   const listed = d.allergens.map(word);
   const listedText = listed.length ? listed[0][0].toUpperCase() + listed.join(", ").slice(1) : "";
@@ -57,7 +63,11 @@ export default function DishSheet({ dishId, prep: initialPrep = null, onClose, o
     const r = addLines([{ dishId: d.id, qty, prep, price: d.price }], { id, title: `${qty} × ${d.name}`, course: "dish", held });
     if (!r.ok && r.problem !== "duplicate") {
       saving.current = false;
-      return showToast(r.problem === "held" ? t.allergyHeld(word(held[0])) : t.unavailable(d.name));
+      if (r.problem === "diet" && r.rule) {
+        onClose();
+        return openHold({ dishId: d.id, qty, rule: r.rule });
+      }
+      return showToast(r.problem === "held" ? t.allergyHeld(word(held[0])) : addProblemText(r));
     }
     // Opened from the guide, the guide shows what was saved; from the menu, a toast does.
     if (onSaved) onSaved({ id, dishId: d.id, qty, prep });
@@ -86,17 +96,25 @@ export default function DishSheet({ dishId, prep: initialPrep = null, onClose, o
         <p className="focus-meta">{facts}</p>
         <p className="focus-taste">{d.desc}</p>
 
+        {sibling && sibling.id !== d.id && (
+          <p className="small">
+            <button type="button" className="link small" onClick={() => { setDishId(sibling.id); setPrep(null); setQty(1); openId.current = `dish-${sibling.id}-${Date.now().toString(36)}`; }}>
+              {jainOk(sibling) ? `Also on the Jain menu: ${sibling.name} · ${money(sibling.price)}` : `Regular version: ${sibling.name} · ${money(sibling.price)}`}
+            </button>
+            {!sibling.available && <span className="muted"> (sold out)</span>}
+          </p>
+        )}
         {offers.length > 0 && !prep && d.available && (
           <div className="prep-links">
             {offers.map((p) => (
-              <button key={p} className="link small" onClick={() => setPrep(p)}>{p === "jain" ? t.requestJain : t.requestVegan}</button>
+              <button key={p} className="link small" onClick={() => setPrep(p)}>{t.requestVegan}</button>
             ))}
           </div>
         )}
         {prep && (
           <div className="prep-box">
             <div className="prep-head">
-              <b>{prep === "jain" ? t.jainRequested : t.veganRequested}</b>
+              <b>{t.veganRequested}</b>
               <button className="link small" onClick={() => setPrep(null)}>{t.change}</button>
             </div>
             {change && <p>{change}</p>}

@@ -11,6 +11,14 @@ export const PHOTOS: Record<string, PhotoRef> = {
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
  },
+ "jain-paneer-tikka": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Paneer_tikka.jpg/960px-Paneer_tikka.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Paneer_tikka.jpg",
+  "title": "Paneer tikka.jpg",
+  "author": "Meghana Mohanty",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
  "chicken-lollipop": {
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Chicken_Lollipop1.jpg/960px-Chicken_Lollipop1.jpg",
   "source": "https://commons.wikimedia.org/wiki/File:Chicken_Lollipop1.jpg",
@@ -203,6 +211,14 @@ export const PHOTOS: Record<string, PhotoRef> = {
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
  },
+ "jain-sev-puri": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Sev_Puri_%28Indian_Snack_Food%29.jpg/960px-Sev_Puri_%28Indian_Snack_Food%29.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Sev_Puri_%28Indian_Snack_Food%29.jpg",
+  "title": "Sev Puri (Indian Snack Food).jpg",
+  "author": "BhargavVora",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
  "dahi-puri": {
   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Dahi_Puri.JPG/960px-Dahi_Puri.JPG",
   "source": "https://commons.wikimedia.org/wiki/File:Dahi_Puri.JPG",
@@ -307,6 +323,14 @@ export const PHOTOS: Record<string, PhotoRef> = {
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
  },
+ "jain-paneer-butter-masala": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Paneer_Butter_Masala.jpg/960px-Paneer_Butter_Masala.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Paneer_Butter_Masala.jpg",
+  "title": "Paneer Butter Masala.jpg",
+  "author": "Krishnakerala",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
  "paneer-lababdar": {
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Paneer_Lababdaar.jpg/960px-Paneer_Lababdaar.jpg",
   "source": "https://commons.wikimedia.org/wiki/File:Paneer_Lababdaar.jpg",
@@ -324,6 +348,14 @@ export const PHOTOS: Record<string, PhotoRef> = {
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
  },
  "kadai-paneer": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Kadai_paneer.jpg/960px-Kadai_paneer.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Kadai_paneer.jpg",
+  "title": "Kadai paneer.jpg",
+  "author": "Mahendra7148",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ "jain-kadai-paneer": {
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Kadai_paneer.jpg/960px-Kadai_paneer.jpg",
   "source": "https://commons.wikimedia.org/wiki/File:Kadai_paneer.jpg",
   "title": "Kadai paneer.jpg",
@@ -508,6 +540,14 @@ export const PHOTOS: Record<string, PhotoRef> = {
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
  },
  "veg-biryani": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Vegetable_Biryani.JPG/960px-Vegetable_Biryani.JPG",
+  "source": "https://commons.wikimedia.org/wiki/File:Vegetable_Biryani.JPG",
+  "title": "Vegetable Biryani.JPG",
+  "author": "Miansari66",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "jain-veg-biryani": {
   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Vegetable_Biryani.JPG/960px-Vegetable_Biryani.JPG",
   "source": "https://commons.wikimedia.org/wiki/File:Vegetable_Biryani.JPG",
   "title": "Vegetable Biryani.JPG",

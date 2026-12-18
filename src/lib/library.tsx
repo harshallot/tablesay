@@ -70,7 +70,6 @@ const DishPick = defineComponent({
             {ctx ? ` · ${suitsLabel(dish, ctx.party)}` : ""}
           </div>
           {props.why && <div className="pick-why">{props.why}</div>}
-          {ctx && ctx.party.jain > 0 && dish.jain === "on_request" && <div className="pick-prep">Jain on request{dish.jainChange ? `: ${dish.jainChange}` : ""}</div>}
           {ctx && ctx.party.vegan > 0 && dish.vegan === "on_request" && <div className="pick-prep">Vegan on request{dish.veganChange ? `: ${dish.veganChange}` : ""}</div>}
           {next && (
             <button className="link small" onClick={() => setIndex(index + 1)}>

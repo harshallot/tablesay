@@ -34,44 +34,44 @@ const staffText = (l: { dishId: string; prep?: "jain" | "vegan" | null; note?: s
 
 // ---------- A. Jain and preparation requests ----------
 
-test("A: '1 Paneer Butter Masala, Jain' saves a Jain plate, labelled as pending, through reload and the server view", () => {
+test("A: '1 Paneer Butter Masala, Jain' is the listed Jain dish, with no preparation to confirm, through reload and the server view", () => {
   const items = read("1 Paneer Butter Masala, Jain");
-  assert.equal(items[0].prep, "jain");
+  assert.equal(items[0].dishId, "jain-paneer-butter-masala");
+  assert.equal(items[0].prep, null);
   assert.equal(itemsTotal(items), 395);
   assert.ok(save(items, "a1").ok);
   __hydrateForTest();
   const [line] = getTable().lines;
-  assert.equal(line.prep, "jain");
-  assert.match(lineRequest(line)!, /Jain preparation requested.*pending staff confirmation/);
-  assert.equal(splitPlaced(getTable()).fresh[0].prep, "jain");
-  assert.doesNotMatch(staffText(line), /\.\./);
+  assert.equal(line.dishId, "jain-paneer-butter-masala");
+  assert.equal(lineRequest(line), null);
+  assert.equal(splitPlaced(getTable()).fresh[0].dishId, "jain-paneer-butter-masala");
 });
 
-test("A: an explicit exclusion stays on the line: 'no onion or garlic'", () => {
-  const items = read("One Paneer Butter Masala, Jain preparation please, no onion or garlic.");
-  assert.equal(items[0].prep, "jain");
+test("A: an explicit exclusion stays on the Jain line as the guest's own request", () => {
+  const items = read("One Paneer Butter Masala, Jain please, no onion or garlic.");
+  assert.equal(items[0].dishId, "jain-paneer-butter-masala");
   assert.equal(items[0].note, "No onion or garlic");
   assert.ok(save(items, "a2").ok);
   assert.match(lineRequest(getTable().lines[0])!, /No onion or garlic/);
   assert.doesNotMatch(staffText(getTable().lines[0]), /\.\./);
 });
 
-test("A: a typed Jain plate and one from the dish page are the same line; a regular plate stays separate", () => {
+test("A: a typed Jain plate and one from the menu are the same line; a regular plate stays separate", () => {
   assert.ok(save(read("1 Paneer Butter Masala, Jain"), "typed").ok);
-  assert.ok(addLines([{ dishId: "paneer-butter-masala", qty: 1, prep: "jain", price: 395 }], { id: "manual" }).ok); // the dish page path
+  assert.ok(addLines([{ dishId: "jain-paneer-butter-masala", qty: 1, price: 395 }], { id: "manual" }).ok); // the menu path
   assert.ok(addLines([{ dishId: "paneer-butter-masala", qty: 1, price: 395 }]).ok);
   const lines = getTable().lines;
   assert.equal(lines.length, 2);
-  assert.equal(lines.find((l) => l.prep === "jain")!.qty, 2);
-  assert.equal(lines.find((l) => !l.prep)!.qty, 1);
+  assert.equal(lines.find((l) => l.dishId === "jain-paneer-butter-masala")!.qty, 2);
+  assert.equal(lines.find((l) => l.dishId === "paneer-butter-masala")!.qty, 1);
   assert.equal(foodTotal(), 1185);
 });
 
-test("A conflict 1: both Jain, no onion or garlic: Jain curry kept, garlic naan held with a verified alternative", () => {
+test("A conflict 1: both Jain, no onion or garlic: Jain curry kept, garlic naan held with a Jain-menu alternative", () => {
   const items = read("Two of us, both Jain. No onion or garlic. One Paneer Butter Masala and two Garlic Naan please.");
-  const pbm = items.find((i) => i.dishId === "paneer-butter-masala")!;
+  const pbm = items.find((i) => i.dishId === "jain-paneer-butter-masala")!;
   const naan = items.find((i) => i.dishId === "garlic-naan")!;
-  assert.equal(pbm.prep, "jain");
+  assert.ok(pbm && !pbm.conflict);
   assert.ok(naan.conflict, "garlic naan is held");
   assert.equal(DISH_BY_ID[naan.conflict!.alt!].jain, "yes");
   assert.ok(unsettled(items), "nothing partial can be saved while the naan is held");
@@ -248,10 +248,9 @@ test("G six diners: 2 Cheese Corn Balls + 1 Jain Sev Puri + 1 Chicken Tikka = â‚
   const said = "2 Cheese Corn Balls, 1 Jain Sev Puri and 1 Chicken Tikka";
   const items = read(said, parseNote("6 people, 3 veg, 1 Jain", EMPTY_PARTY));
   assert.ok(!unsettled(items));
-  assert.equal(items.find((i) => i.dishId === "sev-puri")!.prep, "jain");
+  assert.ok(items.some((i) => i.dishId === "jain-sev-puri"));
   assert.equal(itemsTotal(items), 1190);
   assert.ok(save(items, "r1").ok);
-  assert.match(lineRequest(getTable().lines.find((l) => l.dishId === "sev-puri")!)!, /Jain/);
   // Edit: one more corn plate shows +â‚¹325. Cancel changes nothing.
   const adds = getTable().rounds[0].adds.map((a) => ({ ...a }));
   const edited = adds.map((a) => (a.dishId === "corn-cheese-balls" ? { ...a, qty: 3 } : a));
@@ -265,8 +264,8 @@ test("G six diners: 2 Cheese Corn Balls + 1 Jain Sev Puri + 1 Chicken Tikka = â‚
 });
 
 test("G next course: Jain PBM + Jain Veg Biryani + Chicken Sukka = â‚¹1,190 mains, â‚¹2,380 overall; undo mains + reload", () => {
-  addLines([{ dishId: "corn-cheese-balls", qty: 2 }, { dishId: "sev-puri", qty: 1, prep: "jain" }, { dishId: "chicken-tikka", qty: 1 }], { id: "st" });
-  assert.ok(addLines([{ dishId: "paneer-butter-masala", qty: 1, prep: "jain" }, { dishId: "veg-biryani", qty: 1, prep: "jain" }, { dishId: "chicken-sukka", qty: 1 }], { id: "mains", course: "mains" }).ok);
+  addLines([{ dishId: "corn-cheese-balls", qty: 2 }, { dishId: "jain-sev-puri", qty: 1 }, { dishId: "chicken-tikka", qty: 1 }], { id: "st" });
+  assert.ok(addLines([{ dishId: "jain-paneer-butter-masala", qty: 1 }, { dishId: "jain-veg-biryani", qty: 1 }, { dishId: "chicken-sukka", qty: 1 }], { id: "mains", course: "mains" }).ok);
   assert.equal(sum(getTable().rounds[1].adds), 1190);
   assert.equal(foodTotal(), 2380);
   undoRound("mains");

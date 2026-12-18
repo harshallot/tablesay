@@ -1,17 +1,28 @@
 // The table's draft order, shortlist, swipe reactions and rounds. One store, saved on this phone only.
 // Nothing here is a kitchen ticket: the server confirms the real order at the table.
+//
+// Every change is one operation with its own id, applied by one reducer (`reduce`) against the latest saved
+// table. A retry with the same id is applied once. Two tabs on one table converge: a tab whose write was
+// overwritten by another tab re-applies its own operations on top of the newer table (quantities are deltas,
+// so two "+" taps make two). An edit that no longer fits the latest table (a line removed elsewhere, an
+// absolute count someone else changed) is refused with a conflict, never forced. Starting a new table rotates
+// the meal id, and an operation made for an earlier meal is never saved.
 import { useSyncExternalStore } from "react";
-import { DISH_BY_ID, RESTAURANT } from "../data/menu";
+import { DISH_BY_ID, RESTAURANT, jainOk, jainVersion } from "../data/menu";
 import { migrateLines } from "../data/legacy";
-import { EMPTY_PARTY, type Party } from "./party";
+import { EMPTY_PARTY, tableRules, type Party } from "./party";
 import type { ItemMatch } from "./orderText";
 
 export type Prep = "jain" | "vegan";
-/** `note` is what the diner asked the kitchen for in their own words ("No onion or garlic"). Staff confirm it. */
-export interface DraftLine { key: string; dishId: string; qty: number; who: string | null; round: string | null; prep?: Prep | null; note?: string | null }
+/**
+ * `note` is what the diner asked the kitchen for in their own words ("No onion or garlic"). `price` is the
+ * per-plate price when the plate was added, so an earlier order keeps its price if the menu changes.
+ * `ver` goes up with every change to the line, so an absolute edit made against an older line is refused.
+ */
+export interface DraftLine { key: string; dishId: string; qty: number; who: string | null; round: string | null; prep?: Prep | null; note?: string | null; price?: number; ver?: number }
 export interface BarLine { key: string; dishId: string; who: string | null }
 export interface Reaction { session: string; participant: string; dishId: string; round: number; value: "like" | "pass"; at: number }
-export type RoundAdd = { dishId: string; qty: number; prep?: Prep | null; note?: string | null };
+export type RoundAdd = { dishId: string; qty: number; prep?: Prep | null; note?: string | null; price?: number };
 /** One saved round. `prev` is the round as it stood before its last update, so that update can be undone on its own. */
 export interface Round { id: string; title: string; course: string; at: number; adds: RoundAdd[]; prev?: RoundAdd[] }
 
@@ -22,10 +33,13 @@ export interface Round { id: string; title: string; course: string; at: number; 
 export interface Proposal { id: string; meal: string; from: string; items: ItemMatch[]; placedCourse?: "starters" | "mains" | "all" | null }
 
 export interface TableState {
-  v: 1;
-  /** Goes up by one with every saved change, in any tab. A tab holding an older number re-reads before it writes. */
+  v: 2;
+  /** Goes up by one with every saved change, in any tab. */
   rev: number;
+  /** A new value with every write, so a tab can tell another tab's write from its own even at the same rev. */
+  stamp: string;
   table: string;
+  /** The meal id. "Start a new table" replaces it; anything made for an older meal is never saved. */
   session: string;
   lines: DraftLine[];
   bar: BarLine[];
@@ -43,6 +57,8 @@ export interface TableState {
   /** Plates the table told us they already ordered with their server, by line identity. Never set by time. */
   placed: Record<string, number>;
   proposal: Proposal | null;
+  /** Ids of the operations already applied to this meal (the latest few hundred), so a retry is applied once. */
+  ops: string[];
 }
 
 let clock = () => Date.now();
@@ -53,11 +69,16 @@ export function __setClock(f: (() => number) | null) {
   clock = f ?? (() => Date.now());
 }
 
-const fresh = (table: string = RESTAURANT.defaultTable, rev = 0): TableState => ({
-  v: 1,
+const rid = (n = 8) => Math.random().toString(36).slice(2, 2 + n).padEnd(n, "0");
+/** A fresh operation id. One per deliberate action: a retry of that action reuses it. */
+export const newActionId = () => `${Date.now().toString(36)}-${rid(6)}`;
+
+const fresh = (table: string = RESTAURANT.defaultTable, rev = 0, session = rid()): TableState => ({
+  v: 2,
   rev,
+  stamp: "",
   table,
-  session: Math.random().toString(36).slice(2, 10),
+  session,
   lines: [],
   bar: [],
   shortlist: [],
@@ -71,72 +92,227 @@ const fresh = (table: string = RESTAURANT.defaultTable, rev = 0): TableState => 
   declined: [],
   placed: {},
   proposal: null,
+  ops: [],
 });
 
 export const SERVER_TABLE: TableState = { ...fresh(), session: "server" };
 let state: TableState = SERVER_TABLE;
 let hydrated = false;
+/** True when this browser won't let us save (private mode, storage switched off): the draft lives in this tab only. */
+let temporary = false;
 const subs = new Set<() => void>();
+
+// ---------- operations ----------
+
+type OpKind =
+  | "add" | "step" | "setQty" | "who" | "replaceRound" | "removeRound" | "undoRound" | "fixLine"
+  | "barAdd" | "barWho" | "barRemove" | "shortlist" | "react" | "undoReaction" | "deck"
+  | "party" | "names" | "review" | "clearReview" | "clearOrder" | "decline" | "continue" | "reset" | "proposal" | "placed" | "undo";
+interface Op { id: string; meal: string; kind: OpKind; p: Record<string, unknown> }
+
+export type AddProblem = "unknown" | "unavailable" | "alcohol" | "qty" | "prep" | "price" | "held" | "diet";
+export type OpProblem = AddProblem | "duplicate" | "empty" | "stale" | "storage" | "conflict" | "missing" | "unchanged";
+export type OpResult =
+  | { ok: true; rev: number; label: string | null; duplicate?: boolean }
+  | { ok: false; problem: OpProblem; dishId?: string; rule?: "jain" | "veg" };
+
+type Reduced = { ok: true; next: TableState; label: string | null } | { ok: false; problem: OpProblem; dishId?: string; rule?: "jain" | "veg" };
+
 /** Each step keeps the table before and after it, so Undo can take back that one step from the latest order. */
 const history: { label: string; before: TableState; after: TableState }[] = [];
 let undoTick = 0;
+/** Operations this tab saved that the stored table hasn't shown back yet. Re-applied if another tab's write replaced ours. */
+let unacked: Op[] = [];
+
+export type Notice = { kind: "conflict" | "stale" | "storage"; text: string };
+const noticeSubs = new Set<(n: Notice) => void>();
+/** Something the diner should hear about that no button reported: an edit from another tab won, or a save failed. */
+export function onNotice(f: (n: Notice) => void): () => void {
+  noticeSubs.add(f);
+  return () => {
+    noticeSubs.delete(f);
+  };
+}
+const notice = (n: Notice) => noticeSubs.forEach((f) => f(n));
+const notify = () => subs.forEach((f) => f());
 
 const keyFor = (table: string) => `${RESTAURANT.storagePrefix}:table:${table}`;
 const USUAL_KEY = `${RESTAURANT.storagePrefix}:usual`;
 const LEGACY_USUAL_KEY = "kesar-lantern-usual";
 
-/** Saved at once, never on a timer: another tab reads the latest order before it writes. */
-function persist() {
-  if (typeof window === "undefined") return;
+let failWrites = 0;
+/** Test hook: the next `n` saves fail as if storage were full. */
+export function __failWrites(n: number) {
+  failWrites = n;
+}
+
+/** Saves a table. False when the browser refused it: the change then didn't happen. */
+function write(next: TableState): boolean {
+  if (typeof window === "undefined" || temporary) return true;
   try {
-    localStorage.setItem(keyFor(state.table), JSON.stringify(state));
+    if (failWrites > 0) {
+      failWrites--;
+      throw new Error("QuotaExceededError");
+    }
+    localStorage.setItem(keyFor(next.table), JSON.stringify(next));
+    return true;
   } catch {
-    /* private mode or full storage: the draft still works for this visit */
+    return false;
   }
+}
+
+/** The table after an operation, with its bookkeeping: next rev, a new stamp, the op id remembered. */
+function sealed(next: TableState, base: TableState, op: Op): TableState {
+  const touches = op.kind !== "proposal";
+  return {
+    ...next,
+    rev: base.rev + 1,
+    stamp: rid(10),
+    ops: [...next.ops.filter((x) => x !== op.id), op.id].slice(-300),
+    lastActionAt: touches ? now() : next.lastActionAt,
+  };
 }
 
 /**
- * The latest saved order for this table. Every change starts here, so two tabs on one table never write over
- * each other: a tab that is behind takes the newer order (or the new meal) first, then applies its own step.
+ * The latest saved table. Every change starts here: a tab that is behind takes the newer table (or the new
+ * meal) first. Operations of ours that a newer write left out are applied again on top of it.
  */
 function current(): TableState {
-  if (!hydrated || typeof window === "undefined") return state;
+  if (!hydrated || typeof window === "undefined" || temporary) return state;
   const saved = readStored(state.table);
-  if (saved && (saved.rev !== state.rev || saved.session !== state.session)) state = saved;
+  if (saved && saved.stamp !== state.stamp) adopt(saved);
+  replayLost();
   return state;
 }
 
-function commit(next: TableState, undoLabel?: string) {
-  const before = state;
-  state = { ...next, rev: before.rev + 1, lastActionAt: now() };
-  if (undoLabel) {
-    history.push({ label: undoLabel, before, after: state });
+function adopt(saved: TableState) {
+  if (saved.session !== state.session) {
+    // A new meal (here or in another tab): nothing from the old meal can be undone into it.
+    for (let k = history.length - 1; k >= 0; k--) if (history[k].after.session !== saved.session) history.splice(k, 1);
+    undoTick++;
+  }
+  state = saved;
+}
+
+function replayLost() {
+  if (!unacked.length) return;
+  let s = state;
+  const keep: Op[] = [];
+  let changed = false;
+  for (const op of unacked) {
+    if (s.ops.includes(op.id)) continue; // saved: nothing to do
+    const sameMeal = op.kind === "reset" ? s.session === op.p.from : s.session === op.meal;
+    if (!sameMeal) {
+      // Made for a meal that has since been replaced: never saved into the new one.
+      notice({ kind: "stale", text: "A new table was started, so an earlier change wasn't saved." });
+      continue;
+    }
+    const r = reduce(s, op);
+    if (!r.ok) {
+      notice({ kind: "conflict", text: "Someone changed this in another tab, so your edit wasn't applied. Showing the latest order." });
+      continue;
+    }
+    s = sealed(r.next, s, op);
+    changed = true;
+    keep.push(op);
+  }
+  unacked = keep;
+  if (changed && s !== state) {
+    if (write(s)) state = s;
+    else notice({ kind: "storage", text: "Your last change isn't saved yet." });
+  }
+}
+
+function run(op: Op, undoable: boolean): OpResult {
+  const s = current();
+  if (s.ops.includes(op.id)) return { ok: true, rev: s.rev, label: null, duplicate: true };
+  if (op.kind !== "reset" && op.meal !== s.session) return { ok: false, problem: "stale" };
+  const r = reduce(s, op);
+  if (!r.ok) return r;
+  if (r.next === s) return { ok: true, rev: s.rev, label: null };
+  const next = sealed(r.next, s, op);
+  if (!write(next)) return { ok: false, problem: "storage" };
+  if (undoable && r.label) {
+    history.push({ label: r.label, before: s, after: next });
     if (history.length > 30) history.shift();
     undoTick++;
   }
-  persist();
-  subs.forEach((f) => f());
+  state = next;
+  if (!temporary && typeof window !== "undefined") unacked.push(op);
+  if (op.kind === "reset") {
+    for (let k = history.length - 1; k >= 0; k--) if (history[k].after.session !== next.session && history[k].before.session !== s.session) history.splice(k, 1);
+  }
+  notify();
+  return { ok: true, rev: next.rev, label: r.label };
 }
 
+/** Builds an operation for the meal this tab is showing (not a meal another tab has started since). */
+const opFor = (kind: OpKind, p: Record<string, unknown>, o: { id?: string; meal?: string } = {}): Op => ({
+  id: o.id ?? newActionId(),
+  meal: o.meal ?? state.session,
+  kind,
+  p,
+});
+
 const known = (id: string) => Boolean(DISH_BY_ID[id]);
-const newKey = () => Math.random().toString(36).slice(2, 9);
+const newKey = () => rid(7);
+
+// ---------- reading and migrating a saved table ----------
+
+/**
+ * Version 1 tables kept a Jain request as a preparation on a regular dish. Listed Jain dishes are now their own
+ * items. A line with one plate under a Jain request moves to the listed Jain version, keeping its count, note,
+ * diner, round and the price it was added at. Anything less certain (two plates under one request, a dish with
+ * no listed Jain version) stays as it was and is flagged for the diner to settle; it is never split by guess
+ * and never turned into a regular plate. Plates already ordered with the server keep their snapshot.
+ */
+function migrateV1(saved: Omit<Partial<TableState>, "v">, lines: DraftLine[]): { lines: DraftLine[]; rounds: Round[] } {
+  const placed = (saved.placed ?? {}) as Record<string, number>;
+  const priced = (l: DraftLine): DraftLine => ({ ...l, price: typeof l.price === "number" ? l.price : DISH_BY_ID[l.dishId]?.price ?? 0, ver: l.ver ?? 1 });
+  const moved = new Map<string, string>(); // dish|note of a moved one-plate Jain request -> listed Jain dish id
+  const out = lines.map((l) => {
+    const line = priced(l);
+    if (line.prep !== "jain") return line;
+    const d = DISH_BY_ID[line.dishId];
+    if (!d) return line;
+    if (jainOk(d)) return { ...line, prep: null };
+    if ((placed[lineId(l)] ?? 0) > 0) return line; // history stays as it was
+    const jv = jainVersion(d);
+    if (!jv || line.qty !== 1) return line; // ambiguous: flagged, settled by the diner
+    moved.set(`${l.dishId}|${l.note ?? ""}`, jv.id);
+    return { ...line, dishId: jv.id, prep: null };
+  });
+  const rounds = (Array.isArray(saved.rounds) ? saved.rounds : []).map((r) => ({
+    ...r,
+    adds: r.adds.map((a) => {
+      const to = a.prep === "jain" && a.qty === 1 ? moved.get(`${a.dishId}|${a.note ?? ""}`) : undefined;
+      return to ? { ...a, dishId: to, prep: null } : a;
+    }),
+  }));
+  return { lines: out, rounds };
+}
 
 /** The saved table, cleaned against today's menu, or null when there is none or it can't be read. */
 function readStored(table: string): TableState | null {
   try {
     const raw = localStorage.getItem(keyFor(table));
     if (!raw) return null;
-    const saved = JSON.parse(raw) as Partial<TableState>;
-    if (!saved || saved.v !== 1) return null;
+    const saved = JSON.parse(raw) as Omit<Partial<TableState>, "v"> & { v?: number };
+    if (!saved || (saved.v !== 1 && saved.v !== 2)) return null;
     const food = migrateLines((saved.lines ?? []).filter((l) => l && typeof l.qty === "number" && l.qty > 0), known);
     const bar = migrateLines(saved.bar ?? [], (id) => known(id) && DISH_BY_ID[id].alcohol);
     const base = fresh(table);
+    const v1 = saved.v === 1;
+    const m = v1 ? migrateV1(saved, food.lines) : { lines: food.lines.map((l) => ({ ...l, price: l.price ?? DISH_BY_ID[l.dishId].price, ver: l.ver ?? 1 })), rounds: saved.rounds ?? [] };
     return {
       ...base,
       ...saved,
+      v: 2,
+      stamp: typeof saved.stamp === "string" ? saved.stamp : v1 ? "v1" : "",
       rev: typeof saved.rev === "number" ? saved.rev : 0,
       party: { ...EMPTY_PARTY, ...(saved.party ?? {}) },
-      lines: food.lines,
+      lines: m.lines,
+      rounds: m.rounds,
       bar: bar.lines,
       shortlist: (saved.shortlist ?? []).filter(known),
       reactions: (saved.reactions ?? []).filter((r) => known(r.dishId)),
@@ -145,9 +321,21 @@ function readStored(table: string): TableState | null {
       declined: Array.isArray(saved.declined) ? saved.declined.filter((x): x is string => typeof x === "string") : [],
       placed: saved.placed && typeof saved.placed === "object" ? saved.placed : {},
       proposal: saved.proposal && saved.proposal.meal === saved.session ? saved.proposal : null,
+      ops: Array.isArray(saved.ops) ? saved.ops.filter((x): x is string => typeof x === "string") : [],
     } as TableState;
   } catch {
     return null; /* a broken save starts a fresh table */
+  }
+}
+
+function storageWorks(): boolean {
+  try {
+    const k = `${RESTAURANT.storagePrefix}:probe`;
+    localStorage.setItem(k, "1");
+    localStorage.removeItem(k);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -155,16 +343,33 @@ function readStored(table: string): TableState | null {
 export function hydrateTable(table: string = RESTAURANT.defaultTable) {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
-  state = readStored(table) ?? fresh(table);
+  temporary = !storageWorks();
+  if (temporary) {
+    state = fresh(table);
+    notify();
+    return;
+  }
+  const saved = readStored(table);
+  state = saved ?? fresh(table);
+  // A migrated table is written back once, in its new form, so reading it again changes nothing.
+  if (saved && saved.stamp === "v1") {
+    const next = { ...saved, stamp: rid(10) };
+    if (write(next)) state = next;
+  }
   if (typeof window.addEventListener === "function") {
-    window.addEventListener("storage", (e) => {
-      if (e.key !== keyFor(state.table)) return;
+    const sync = () => {
       const before = state;
       current();
-      if (state !== before) subs.forEach((f) => f());
+      if (state !== before) notify();
+    };
+    window.addEventListener("storage", (e) => {
+      if (e.key === keyFor(state.table)) sync();
     });
+    // A tab coming back re-reads, even if it missed a notification while it slept.
+    window.addEventListener("focus", sync);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && sync());
   }
-  subs.forEach((f) => f());
+  notify();
 }
 
 const subscribe = (f: () => void) => {
@@ -172,12 +377,22 @@ const subscribe = (f: () => void) => {
   return () => subs.delete(f);
 };
 export const getTable = () => state;
+/** Re-reads the saved table now (another tab may have changed it) and returns it. */
+export const refreshTable = () => {
+  const before = state;
+  current();
+  if (state !== before) notify();
+  return state;
+};
+export const isTemporary = () => temporary;
 export function useTable(): TableState {
   return useSyncExternalStore(subscribe, getTable, () => SERVER_TABLE);
 }
 export function useUndo(): { label: string | null; tick: number } {
   const tick = useSyncExternalStore(subscribe, () => undoTick, () => 0);
-  return { label: history.length ? history[history.length - 1].label : null, tick };
+  const s = state;
+  const last = [...history].reverse().find((h) => h.after.session === s.session);
+  return { label: last?.label ?? null, tick };
 }
 
 /** Which plates a line holds, for matching the same food across tabs: dish, who, preparation and note. */
@@ -189,6 +404,7 @@ const qtyById = (lines: DraftLine[]) => {
   return m;
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const priceOf = (l: { dishId: string; price?: number }) => (typeof l.price === "number" ? l.price : DISH_BY_ID[l.dishId]?.price ?? 0);
 
 /**
  * Takes one step back out of the latest order. Only what that step changed is reversed: plates another tab
@@ -206,14 +422,17 @@ function revert(cur: TableState, before: TableState, after: TableState): TableSt
         if (lineId(l) !== id) continue;
         const take = Math.min(l.qty, -d);
         l.qty -= take;
+        l.ver = (l.ver ?? 1) + 1;
         d += take;
       }
     } else if (d > 0) {
       const l = lines.find((x) => lineId(x) === id);
-      if (l) l.qty += d;
-      else {
+      if (l) {
+        l.qty += d;
+        l.ver = (l.ver ?? 1) + 1;
+      } else {
         const was = before.lines.find((x) => lineId(x) === id)!;
-        lines.push({ ...was, key: lines.some((x) => x.key === was.key) ? newKey() : was.key, qty: d });
+        lines.push({ ...was, key: lines.some((x) => x.key === was.key) ? newKey() : was.key, qty: d, ver: (was.ver ?? 1) + 1 });
       }
     }
   }
@@ -234,67 +453,70 @@ function revert(cur: TableState, before: TableState, after: TableState): TableSt
 }
 
 export function undo(): string | null {
-  const last = history.pop();
-  if (!last) return null;
-  const cur = current();
+  const s = current();
+  let k = history.length - 1;
+  while (k >= 0 && history[k].after.session !== s.session && history[k].before.session === history[k].after.session) k--;
+  if (k < 0) return null;
+  const last = history.splice(k, 1)[0];
   undoTick++;
-  let next: TableState | null = null;
-  if (last.before.session !== last.after.session) {
-    // "New table" undone: the earlier meal comes back only if nobody has started on the new one since.
-    if (cur.session === last.after.session && !tableInUse(cur)) next = { ...last.before };
-  } else if (cur.session === last.after.session) next = revert(cur, last.before, last.after);
-  if (!next) {
-    subs.forEach((f) => f());
+  const r = run(opFor("undo", { before: last.before, after: last.after }, { meal: s.session }), false);
+  if (!r.ok || r.duplicate) {
+    notify();
     return null;
   }
-  state = { ...next, rev: cur.rev + 1, lastActionAt: now() };
-  persist();
-  subs.forEach((f) => f());
   return last.label;
 }
 
 // ---------- food ----------
 
-/** Plus on a row: one more plate of this dish in the draft. Never adds alcohol: drinks with alcohol go to the bar tally. */
-/** The kitchen's own words for a Jain or vegan preparation of this dish, or null when there is none to ask for. */
+/** The kitchen's own words for a vegan preparation of this dish, or null. Listed Jain dishes need none. */
 export function prepNote(dishId: string, prep: Prep | null | undefined): string | null {
   const d = DISH_BY_ID[dishId];
   if (!d || !prep) return null;
-  const change = prep === "jain" ? d.jainChange : d.veganChange;
+  if (prep === "jain") return jainOk(d) ? null : "Jain asked for on a dish that isn't on the Jain menu";
   // The kitchen's words end with a full stop; the screens add their own, so it is dropped here (no "..").
-  return change ? `${prep === "jain" ? "Jain" : "Vegan"}: ${change.trim().replace(/[.\s]+$/, "")}` : `${prep === "jain" ? "Jain" : "Vegan"} preparation`;
+  return d.veganChange ? `Vegan: ${d.veganChange.trim().replace(/[.\s]+$/, "")}` : "Vegan preparation";
 }
 
 /** Everything asked of the kitchen for one line, in one sentence with no trailing full stop. Null when nothing was. */
 export function lineRequest(l: { dishId: string; prep?: Prep | null; note?: string | null }): string | null {
-  const parts = [l.prep ? `${l.prep === "jain" ? "Jain" : "Vegan"} preparation requested` : "", l.note ? l.note.trim().replace(/[.\s]+$/, "") : ""].filter(Boolean);
+  const parts = [l.prep === "vegan" ? "Vegan preparation requested" : "", l.note ? l.note.trim().replace(/[.\s]+$/, "") : ""].filter(Boolean);
   return parts.length ? `${parts.join(" · ")}, pending staff confirmation` : null;
 }
 const samePrep = (a: Prep | null | undefined, b: Prep | null | undefined) => (a ?? null) === (b ?? null);
 
 // ---------- one add path ----------
-// Every add (a row's +, the dish sheet, a planned round, a guided proposal) goes through checkAdd, so the
-// same dish, preparation and price rules hold everywhere. A Jain or vegan request on a dish that is only
-// changed "on request" stays its own line and is never merged into a regular plate.
+// Every add (a row's +, the dish sheet, a planned round, a guided proposal, a generated card) goes through
+// checkAdd, inside the operation, against the latest table: the same dish, price, stock and table-rule checks
+// hold everywhere. A listed Jain dish is its own item, never a preparation on the regular one.
 
-export type AddProblem = "unknown" | "unavailable" | "alcohol" | "qty" | "prep" | "price" | "held";
 export interface AddRequest { dishId: string; qty: number; prep?: Prep | null; who?: string | null; price?: number; note?: string | null }
-export interface CheckedAdd { dishId: string; qty: number; prep: Prep | null; who: string | null; note: string | null }
+export interface CheckedAdd { dishId: string; qty: number; prep: Prep | null; who: string | null; note: string | null; price: number }
 
-/** The preparation that goes on the line: a Jain or vegan request only where the kitchen lists that change. */
-export function resolvePrep(d: { jain: string; vegan: string }, prep: Prep | null | undefined): Prep | null | "invalid" {
+/** The preparation that goes on the line: vegan only where the kitchen lists that change. Jain is never a preparation. */
+export function resolvePrep(d: { jain: string; vegan: string; veg?: string }, prep: Prep | null | undefined): Prep | null | "invalid" {
   if (!prep) return null;
-  const v = prep === "jain" ? d.jain : d.vegan;
-  if (v === "on_request") return prep;
-  if (v === "yes") return null; // already Jain or vegan as served: a regular plate is the same food
+  if (prep === "jain") return d.jain === "yes" && (d.veg ?? "yes") === "yes" ? null : "invalid";
+  if (d.vegan === "on_request") return "vegan";
+  if (d.vegan === "yes") return null; // already vegan as served: a regular plate is the same food
   return "invalid";
 }
 
+/** Which table-wide rule a dish breaks, if any: an all-Jain table and a dish off the Jain menu, an all-veg table and meat. */
+export function dietBlock(dishId: string, party: Party | null): "jain" | "veg" | null {
+  const d = DISH_BY_ID[dishId];
+  if (!d || d.alcohol) return null;
+  const rules = tableRules(party);
+  if (rules.jain && !jainOk(d)) return "jain";
+  if (rules.veg && d.veg !== "yes") return "veg";
+  return null;
+}
+
 /**
- * Checks one add against today's menu. `price` is the price the guest was shown: if the menu has moved
- * since, the add stops so they see the new price first. `held` lists dish ids on hold for an allergy.
+ * Checks one add against today's menu and the table's rules. `price` is the price the guest was shown: if the
+ * menu has moved since, the add stops so they see the new price first. `held` lists dish ids on hold for an allergy.
  */
-export function checkAdd(a: AddRequest, held: readonly string[] = []): { ok: true; line: CheckedAdd } | { ok: false; problem: AddProblem } {
+export function checkAdd(a: AddRequest, held: readonly string[] = [], party: Party | null = null): { ok: true; line: CheckedAdd } | { ok: false; problem: AddProblem; rule?: "jain" | "veg" } {
   const d = DISH_BY_ID[a.dishId];
   if (!d) return { ok: false, problem: "unknown" };
   if (!d.available) return { ok: false, problem: "unavailable" };
@@ -304,96 +526,25 @@ export function checkAdd(a: AddRequest, held: readonly string[] = []): { ok: tru
   if (held.includes(d.id)) return { ok: false, problem: "held" };
   const prep = resolvePrep(d, a.prep);
   if (prep === "invalid") return { ok: false, problem: "prep" };
+  const rule = dietBlock(d.id, party);
+  if (rule) return { ok: false, problem: "diet", rule };
   const note = typeof a.note === "string" && a.note.trim() ? a.note.trim().slice(0, 80) : null;
-  return { ok: true, line: { dishId: d.id, qty: a.qty, prep, who: a.who ?? null, note } };
+  return { ok: true, line: { dishId: d.id, qty: a.qty, prep, who: a.who ?? null, note, price: d.price } };
 }
 
-const asRoundAdd = ({ dishId, qty, prep, note }: CheckedAdd): RoundAdd => ({ dishId, qty, ...(prep ? { prep } : {}), ...(note ? { note } : {}) });
+const asRoundAdd = ({ dishId, qty, prep, note, price }: CheckedAdd): RoundAdd => ({ dishId, qty, ...(prep ? { prep } : {}), ...(note ? { note } : {}), price });
 
 function mergeInto(lines: DraftLine[], adds: CheckedAdd[], round: string | null): DraftLine[] {
   let out = [...lines];
   for (const a of adds) {
-    // A Jain plate, or one with a request, is its own line: never merged into a regular plate of the same dish.
-    const match = out.find((l) => lineId(l) === lineId(a));
+    // A plate with a request, or at a different price, is its own line. A Jain dish has its own id already.
+    const match = out.find((l) => lineId(l) === lineId(a) && priceOf(l) === a.price);
     out = match
-      ? out.map((l) => (l === match ? { ...l, qty: l.qty + a.qty } : l))
-      : [...out, { key: newKey(), dishId: a.dishId, qty: a.qty, who: a.who, round, ...(a.prep ? { prep: a.prep } : {}), ...(a.note ? { note: a.note } : {}) }];
+      ? out.map((l) => (l === match ? { ...l, qty: l.qty + a.qty, ver: (l.ver ?? 1) + 1 } : l))
+      : [...out, { key: newKey(), dishId: a.dishId, qty: a.qty, who: a.who, round, price: a.price, ver: 1, ...(a.prep ? { prep: a.prep } : {}), ...(a.note ? { note: a.note } : {}) }];
   }
   return out;
 }
-
-/**
- * Adds several lines as one step with one undo, or nothing at all if any line fails. With an id it is
- * recorded as a round, so a second tap on the same proposal can never add it twice.
- */
-export function addLines(
-  adds: AddRequest[],
-  opts: { id?: string; title?: string; course?: string; held?: readonly string[]; meal?: string } = {},
-): { ok: true } | { ok: false; problem: AddProblem | "duplicate" | "empty" | "stale"; dishId?: string } {
-  const s = current();
-  // A proposal made for an earlier meal (a new table was started, here or in another tab) is never saved.
-  if (opts.meal && opts.meal !== s.session) return { ok: false, problem: "stale" };
-  // The same confirmed action twice (a double tap, a retry, a second tab) goes in once.
-  if (opts.id && s.rounds.some((r) => r.id === opts.id)) return { ok: false, problem: "duplicate" };
-  if (!adds.length) return { ok: false, problem: "empty" };
-  const checked: CheckedAdd[] = [];
-  for (const a of adds) {
-    const c = checkAdd(a, opts.held);
-    if (!c.ok) return { ok: false, problem: c.problem, dishId: a.dishId };
-    checked.push(c.line);
-  }
-  const lines = mergeInto(s.lines, checked, opts.id ?? null);
-  const label = opts.title ?? checked.map((c) => `${DISH_BY_ID[c.dishId].name}${c.prep ? ` (${c.prep === "jain" ? "Jain" : "vegan"})` : ""}`).join(", ");
-  const rounds = opts.id
-    ? [...s.rounds, { id: opts.id, title: label, course: opts.course ?? "guide", at: now(), adds: checked.map(asRoundAdd) }]
-    : s.rounds;
-  // Saving the proposal's dishes ends the proposal: it can't be added a second time from another screen.
-  const proposal = opts.id && s.proposal?.id === opts.id ? null : s.proposal;
-  commit({ ...s, lines, rounds, proposal }, `Added ${label}`);
-  return { ok: true };
-}
-
-export function addDish(dishId: string, qty = 1, who: string | null = null, prep: Prep | null = null): boolean {
-  const d = DISH_BY_ID[dishId];
-  if (d?.alcohol) return d.available ? addBar(dishId, who) : false;
-  return addLines([{ dishId, qty, who, prep }]).ok;
-}
-
-/** A stepper tap: one more or one fewer on the latest order, so a tap in one tab never undoes another tab's change. */
-export function stepLine(key: string, by: number) {
-  const s = current();
-  const line = s.lines.find((l) => l.key === key);
-  if (line) setLineQty(key, line.qty + by);
-}
-
-export function setLineQty(key: string, qty: number) {
-  const s = current();
-  const line = s.lines.find((l) => l.key === key);
-  if (!line) return;
-  const name = DISH_BY_ID[line.dishId]?.name ?? "item";
-  const lines = qty <= 0 ? s.lines.filter((l) => l.key !== key) : s.lines.map((l) => (l.key === key ? { ...l, qty } : l));
-  commit({ ...s, lines }, qty <= 0 ? `Removed ${name}` : `Changed ${name}`);
-}
-
-export function setLineWho(key: string, who: string | null) {
-  const s = current();
-  commit({ ...s, lines: s.lines.map((l) => (l.key === key ? { ...l, who } : l)) });
-}
-
-/**
- * Adds a reviewed round in one step. The same round can't be added twice, and earlier rounds stay.
- * Returns false when it was already added.
- */
-export function addRound(id: string, title: string, course: string, adds: { dishId: string; qty: number; who?: string | null; prep?: Prep | null }[]): boolean {
-  // Plans may name a dish that has since gone off the menu or a drink with alcohol: leave those out, keep the rest.
-  const clean = adds.filter((a) => checkAdd({ ...a, qty: a.qty }).ok);
-  return addLines(clean, { id, title, course }).ok;
-}
-
-export const roundAdded = (id: string) => state.rounds.some((r) => r.id === id);
-export const getRound = (id: string, s: TableState = state) => s.rounds.find((r) => r.id === id) ?? null;
-export const roundTotal = (r: { adds: RoundAdd[] }) => r.adds.reduce((t, a) => t + (DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty, 0);
-export const roundPlates = (r: { adds: RoundAdd[] }) => r.adds.reduce((t, a) => t + a.qty, 0);
 
 /** Takes a round's plates back out of the draft, from that round's own lines first. */
 function subtract(lines: DraftLine[], adds: RoundAdd[], roundId: string): DraftLine[] {
@@ -406,11 +557,11 @@ function subtract(lines: DraftLine[], adds: RoundAdd[], roundId: string): DraftL
       if (l.dishId !== a.dishId || !samePrep(l.prep, a.prep) || (l.note ?? null) !== (a.note ?? null)) continue;
       const take = Math.min(l.qty, left);
       l.qty -= take;
+      l.ver = (l.ver ?? 1) + 1;
       left -= take;
     }
   }
-  out = out.filter((l) => l.qty > 0);
-  return out;
+  return out.filter((l) => l.qty > 0);
 }
 
 const sameAdds = (a: RoundAdd[], b: RoundAdd[]) => {
@@ -418,104 +569,307 @@ const sameAdds = (a: RoundAdd[], b: RoundAdd[]) => {
   return k(a) === k(b);
 };
 
+const dishLabel = (c: { dishId: string; prep?: Prep | null }) => `${DISH_BY_ID[c.dishId]?.name ?? "item"}${c.prep === "vegan" ? " (vegan)" : ""}`;
+
+function checkAll(adds: AddRequest[], held: readonly string[], party: Party): { ok: true; checked: CheckedAdd[] } | { ok: false; problem: OpProblem; dishId: string; rule?: "jain" | "veg" } {
+  const checked: CheckedAdd[] = [];
+  for (const a of adds) {
+    const c = checkAdd(a, held, party);
+    if (!c.ok) return { ok: false, problem: c.problem, dishId: a.dishId, ...(c.rule ? { rule: c.rule } : {}) };
+    checked.push(c.line);
+  }
+  return { ok: true, checked };
+}
+
+/** The one reducer. Pure: the latest table and one operation in, the next table (or why not) out. */
+function reduce(s: TableState, op: Op): Reduced {
+  const p = op.p as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  switch (op.kind) {
+    case "add": {
+      const roundId: string | null = p.round ?? null;
+      if (roundId && s.rounds.some((r) => r.id === roundId)) return { ok: false, problem: "duplicate" };
+      const adds = p.adds as AddRequest[];
+      if (!adds.length) return { ok: false, problem: "empty" };
+      const c = checkAll(adds, p.held ?? [], s.party);
+      if (!c.ok) return c;
+      const lines = mergeInto(s.lines, c.checked, roundId);
+      const label: string = p.title ?? c.checked.map(dishLabel).join(", ");
+      const rounds = roundId ? [...s.rounds, { id: roundId, title: label, course: p.course ?? "guide", at: now(), adds: c.checked.map(asRoundAdd) }] : s.rounds;
+      // Saving the proposal's dishes ends the proposal: it can't be added a second time from another screen.
+      const proposal = roundId && s.proposal?.id === roundId ? null : s.proposal;
+      return { ok: true, next: { ...s, lines, rounds, proposal }, label: `Added ${label}` };
+    }
+    case "step": {
+      // A stepper tap is a change of one, applied to the latest line, so two taps in two tabs make two.
+      const line = s.lines.find((l) => l.key === p.key) ?? s.lines.find((l) => lineId(l) === p.ident);
+      if (!line) return { ok: false, problem: "conflict" };
+      const by = p.by as number;
+      if (by > 0) {
+        const c = checkAdd({ dishId: line.dishId, qty: by, prep: line.prep ?? null, note: line.note ?? null }, [], s.party);
+        if (!c.ok) return { ok: false, problem: c.problem, dishId: line.dishId, ...(c.rule ? { rule: c.rule } : {}) };
+      }
+      const qty = line.qty + by;
+      const name = DISH_BY_ID[line.dishId]?.name ?? "item";
+      const lines = qty <= 0 ? s.lines.filter((l) => l !== line) : s.lines.map((l) => (l === line ? { ...l, qty: Math.min(40, qty), ver: (l.ver ?? 1) + 1 } : l));
+      return { ok: true, next: { ...s, lines }, label: qty <= 0 ? `Removed ${name}` : `Changed ${name}` };
+    }
+    case "setQty": {
+      // An absolute count, made against the line as this tab saw it. If the line changed since, the diner decides again.
+      const line = s.lines.find((l) => l.key === p.key);
+      if (!line || (p.ver !== undefined && p.ver !== null && (line.ver ?? 1) !== p.ver)) return line ? { ok: false, problem: "conflict", dishId: line.dishId } : { ok: false, problem: "conflict" };
+      const qty = p.qty as number;
+      if (qty === line.qty) return { ok: true, next: s, label: null };
+      if (qty > line.qty) {
+        const c = checkAdd({ dishId: line.dishId, qty: qty - line.qty, prep: line.prep ?? null, note: line.note ?? null }, [], s.party);
+        if (!c.ok) return { ok: false, problem: c.problem, dishId: line.dishId, ...(c.rule ? { rule: c.rule } : {}) };
+      }
+      const name = DISH_BY_ID[line.dishId]?.name ?? "item";
+      const lines = qty <= 0 ? s.lines.filter((l) => l !== line) : s.lines.map((l) => (l === line ? { ...l, qty: Math.min(40, qty), ver: (l.ver ?? 1) + 1 } : l));
+      return { ok: true, next: { ...s, lines }, label: qty <= 0 ? `Removed ${name}` : `Changed ${name}` };
+    }
+    case "who":
+      return { ok: true, next: { ...s, lines: s.lines.map((l) => (l.key === p.key ? { ...l, who: p.who ?? null, ver: (l.ver ?? 1) + 1 } : l)) }, label: null };
+    case "fixLine": {
+      const line = s.lines.find((l) => l.key === p.key);
+      if (!line) return { ok: false, problem: "conflict" };
+      const d = DISH_BY_ID[line.dishId];
+      if (p.action === "remove") return { ok: true, next: { ...s, lines: s.lines.filter((l) => l !== line) }, label: `Removed ${d?.name ?? "item"}` };
+      if (p.action === "reprice") {
+        if (!d || !d.available) return { ok: false, problem: "unavailable", dishId: line.dishId };
+        return { ok: true, next: { ...s, lines: s.lines.map((l) => (l === line ? { ...l, price: d.price, ver: (l.ver ?? 1) + 1 } : l)) }, label: `Updated the price of ${d.name}` };
+      }
+      if (p.action === "jain-all" || p.action === "regular-all") {
+        const jv = d ? jainVersion(d) : null;
+        const to = p.action === "jain-all" ? jv : d;
+        if (!to || !to.available) return { ok: false, problem: "unavailable", dishId: line.dishId };
+        return { ok: true, next: { ...s, lines: s.lines.map((l) => (l === line ? { ...l, dishId: to.id, prep: null, price: to.price, ver: (l.ver ?? 1) + 1 } : l)) }, label: `Changed ${d?.name ?? "item"}` };
+      }
+      return { ok: false, problem: "unchanged" };
+    }
+    case "replaceRound": {
+      const round = s.rounds.find((r) => r.id === p.round);
+      if (!round) return { ok: false, problem: "missing" };
+      const adds = p.adds as AddRequest[];
+      if (!adds.length) return { ok: false, problem: "empty" };
+      const c = checkAll(adds, p.held ?? [], s.party);
+      if (!c.ok) return c;
+      const nextAdds = c.checked.map(asRoundAdd);
+      if (sameAdds(nextAdds, round.adds)) return { ok: false, problem: "unchanged" };
+      const lines = mergeInto(subtract(s.lines, round.adds, round.id), c.checked, round.id);
+      const rounds = s.rounds.map((r) => (r.id === round.id ? { ...r, adds: nextAdds, prev: r.adds } : r));
+      return { ok: true, next: { ...s, lines, rounds }, label: `Updated ${round.title}` };
+    }
+    case "removeRound": {
+      const round = s.rounds.find((r) => r.id === p.round);
+      if (!round) return { ok: false, problem: "missing" };
+      return { ok: true, next: { ...s, lines: subtract(s.lines, round.adds, round.id), rounds: s.rounds.filter((r) => r.id !== round.id) }, label: `Removed ${round.title}` };
+    }
+    case "undoRound": {
+      const round = s.rounds.find((r) => r.id === p.round);
+      if (!round) return { ok: false, problem: "missing" };
+      if (round.prev) {
+        const back = round.prev.map((a) => ({ dishId: a.dishId, qty: a.qty, prep: a.prep ?? null, who: null, note: a.note ?? null, price: priceOf(a) }));
+        const lines = mergeInto(subtract(s.lines, round.adds, round.id), back, round.id);
+        return { ok: true, next: { ...s, lines, rounds: s.rounds.map((r) => (r.id === round.id ? { ...r, adds: round.prev!, prev: undefined } : r)) }, label: `Undid the change to ${round.title}` };
+      }
+      return { ok: true, next: { ...s, lines: subtract(s.lines, round.adds, round.id), rounds: s.rounds.filter((r) => r.id !== round.id) }, label: `Removed ${round.title}` };
+    }
+    case "barAdd": {
+      const d = DISH_BY_ID[p.dishId];
+      if (!d || !d.alcohol || !d.available) return { ok: false, problem: "unavailable", dishId: p.dishId };
+      return { ok: true, next: { ...s, bar: [...s.bar, { key: p.key ?? newKey(), dishId: d.id, who: p.who ?? null }] }, label: `Added ${d.name} to the bar tally` };
+    }
+    case "barWho":
+      return { ok: true, next: { ...s, bar: s.bar.map((b) => (b.key === p.key ? { ...b, who: p.who ?? null } : b)) }, label: null };
+    case "barRemove":
+      if (!s.bar.some((b) => b.key === p.key)) return { ok: false, problem: "conflict" };
+      return { ok: true, next: { ...s, bar: s.bar.filter((b) => b.key !== p.key) }, label: "Removed a drink" };
+    case "shortlist": {
+      const on = Boolean(p.on);
+      const has = s.shortlist.includes(p.dishId);
+      if (on === has) return { ok: true, next: s, label: null };
+      const name = DISH_BY_ID[p.dishId]?.name;
+      return { ok: true, next: { ...s, shortlist: on ? [...s.shortlist, p.dishId] : s.shortlist.filter((x) => x !== p.dishId) }, label: on ? `Saved ${name}` : `Unsaved ${name}` };
+    }
+    case "react": {
+      const r: Reaction = { session: s.session, participant: p.participant ?? "me", dishId: p.dishId, round: s.deckRound, value: p.value, at: p.at ?? now() };
+      const shortlist = r.value === "like" && !s.shortlist.includes(r.dishId) ? [...s.shortlist, r.dishId] : s.shortlist;
+      return { ok: true, next: { ...s, reactions: [...s.reactions, r], shortlist }, label: r.value === "like" ? "Liked" : "Passed" };
+    }
+    case "undoReaction": {
+      const last = s.reactions.filter((r) => r.round === s.deckRound).at(-1);
+      if (!last) return { ok: false, problem: "missing" };
+      const before = s.reactions.filter((r) => r !== last);
+      const stillLiked = before.some((r) => r.dishId === last.dishId && r.value === "like");
+      const shortlist = last.value === "like" && !stillLiked ? s.shortlist.filter((x) => x !== last.dishId) : s.shortlist;
+      return { ok: true, next: { ...s, reactions: before, shortlist }, label: null };
+    }
+    case "deck":
+      return { ok: true, next: { ...s, deckRound: s.deckRound + 1 }, label: null };
+    case "party":
+      return { ok: true, next: { ...s, party: p.party as Party }, label: null };
+    case "names":
+      return { ok: true, next: { ...s, names: p.names as string[] }, label: null };
+    case "review":
+      return { ok: true, next: { ...s, review: [...new Set([...s.review, ...(p.items as string[])])] }, label: null };
+    case "clearReview":
+      return { ok: true, next: { ...s, review: [] }, label: null };
+    case "clearOrder":
+      return { ok: true, next: { ...s, lines: [], bar: [], rounds: [], placed: {} }, label: "Cleared the order" };
+    case "decline":
+      return s.declined.includes(p.kind) ? { ok: true, next: s, label: null } : { ok: true, next: { ...s, declined: [...s.declined, p.kind] }, label: null };
+    case "continue":
+      return { ok: true, next: { ...s }, label: null };
+    case "reset":
+      // Every per-meal field goes: dishes, rounds, who's eating, notes, limits, the proposal, ordered marks.
+      return { ok: true, next: { ...fresh(s.table, s.rev, p.session as string) }, label: "Started a new table" };
+    case "proposal":
+      return same(s.proposal, p.proposal) ? { ok: true, next: s, label: null } : { ok: true, next: { ...s, proposal: (p.proposal as Proposal | null) ?? null }, label: null };
+    case "placed": {
+      const placed = { ...s.placed };
+      // Plates the request itself just added are new for the server, never "already ordered".
+      const freshPlates = new Map<string, number>();
+      for (const a of s.rounds.find((r) => r.id === p.except)?.adds ?? []) {
+        const k = `${a.dishId}|${a.prep ?? ""}|${a.note ?? ""}`;
+        freshPlates.set(k, (freshPlates.get(k) ?? 0) + a.qty);
+      }
+      for (const l of s.lines) {
+        const c = COURSE_OF[DISH_BY_ID[l.dishId]?.course ?? ""];
+        if (p.course !== "all" && c !== p.course) continue;
+        const k = `${l.dishId}|${l.prep ?? ""}|${l.note ?? ""}`;
+        const skip = Math.min(l.qty, freshPlates.get(k) ?? 0);
+        freshPlates.set(k, (freshPlates.get(k) ?? 0) - skip);
+        const earlier = l.qty - skip;
+        if (earlier > (placed[lineId(l)] ?? 0)) placed[lineId(l)] = earlier;
+      }
+      return same(placed, s.placed) ? { ok: true, next: s, label: null } : { ok: true, next: { ...s, placed }, label: null };
+    }
+    case "undo":
+      return { ok: true, next: revert(s, p.before as TableState, p.after as TableState), label: null };
+  }
+}
+
+/**
+ * Adds several lines as one step with one undo, or nothing at all if any line fails. `id` is the action id:
+ * the same confirmed action twice (a double tap, a retry, a second tab) goes in once. With an id it is also
+ * recorded as a round. `meal` is the meal the proposal was made for: an earlier meal's proposal is never saved.
+ */
+export function addLines(
+  adds: AddRequest[],
+  opts: { id?: string; title?: string; course?: string; held?: readonly string[]; meal?: string; round?: boolean } = {},
+): OpResult {
+  const round = opts.id && opts.round !== false ? opts.id : null;
+  const r = run(opFor("add", { adds, round, title: opts.title, course: opts.course, held: opts.held ?? [] }, { id: opts.id, meal: opts.meal }), true);
+  // A replayed round id reports as a duplicate, as before.
+  if (r.ok && r.duplicate) return { ok: false, problem: "duplicate" };
+  return r;
+}
+
+/** Plus on a row: one more plate of this dish. A drink with alcohol goes to the bar tally instead. */
+export function addDish(dishId: string, qty = 1, who: string | null = null, prep: Prep | null = null): boolean {
+  return addOne(dishId, qty, who, prep).ok;
+}
+/** Same as addDish, with the reason when it didn't go in (a table rule, sold out). Each tap is its own action. */
+export function addOne(dishId: string, qty = 1, who: string | null = null, prep: Prep | null = null, opts: { id?: string; meal?: string } = {}): OpResult {
+  const d = DISH_BY_ID[dishId];
+  if (d?.alcohol) return d.available ? addBar(dishId, who) : { ok: false, problem: "unavailable", dishId };
+  return run(opFor("add", { adds: [{ dishId, qty, who, prep }], round: null }, opts), true);
+}
+
+/** A stepper tap: one more or one fewer on the latest order, so a tap in one tab never undoes another tab's change. */
+export function stepLine(key: string, by: number, opts: { id?: string; meal?: string } = {}): OpResult {
+  const line = state.lines.find((l) => l.key === key);
+  return run(opFor("step", { key, ident: line ? lineId(line) : null, by }, opts), true);
+}
+
+/** An absolute count, checked against the line as this tab last showed it. */
+export function setLineQty(key: string, qty: number, opts: { id?: string; meal?: string; ver?: number } = {}): OpResult {
+  const seen = opts.ver ?? state.lines.find((l) => l.key === key)?.ver ?? null;
+  return run(opFor("setQty", { key, qty, ver: seen }, opts), true);
+}
+
+export function setLineWho(key: string, who: string | null) {
+  return run(opFor("who", { key, who }), false);
+}
+
+/** Settles a line that needs the diner: a changed price, a sold-out dish, an older Jain request. */
+export function fixLine(key: string, action: "reprice" | "remove" | "jain-all" | "regular-all"): OpResult {
+  return run(opFor("fixLine", { key, action }), true);
+}
+
+/**
+ * Adds a reviewed round in one step. The same round can't be added twice, and earlier rounds stay.
+ * Returns false when it was already added.
+ */
+export function addRound(id: string, title: string, course: string, adds: { dishId: string; qty: number; who?: string | null; prep?: Prep | null }[]): boolean {
+  // Plans may name a dish that has since gone off the menu or a drink with alcohol: leave those out, keep the rest.
+  const clean = adds.filter((a) => checkAdd({ ...a, qty: a.qty }, [], state.party).ok);
+  return addLines(clean, { id, title, course }).ok;
+}
+
+export const roundAdded = (id: string) => state.rounds.some((r) => r.id === id);
+export const getRound = (id: string, s: TableState = state) => s.rounds.find((r) => r.id === id) ?? null;
+export const roundTotal = (r: { adds: RoundAdd[] }) => r.adds.reduce((t, a) => t + priceOf(a) * a.qty, 0);
+export const roundPlates = (r: { adds: RoundAdd[] }) => r.adds.reduce((t, a) => t + a.qty, 0);
+
 export type RoundProblem = AddProblem | "missing" | "unchanged" | "empty";
 
 /**
  * Replaces one saved round with its corrected plates, in one step with one undo. Every plate is checked again
  * against today's menu first; if any fails, the order stays exactly as it was. Other rounds and lines are untouched.
  */
-export function replaceRound(id: string, adds: AddRequest[], opts: { held?: readonly string[] } = {}): { ok: true } | { ok: false; problem: RoundProblem; dishId?: string } {
-  const s = current();
-  const round = getRound(id, s);
-  if (!round) return { ok: false, problem: "missing" };
-  if (!adds.length) return { ok: false, problem: "empty" };
-  const checked: CheckedAdd[] = [];
-  for (const a of adds) {
-    const c = checkAdd(a, opts.held);
-    if (!c.ok) return { ok: false, problem: c.problem, dishId: a.dishId };
-    checked.push(c.line);
-  }
-  const next: RoundAdd[] = checked.map(asRoundAdd);
-  if (sameAdds(next, round.adds)) return { ok: false, problem: "unchanged" };
-  const lines = mergeInto(subtract(s.lines, round.adds, id), checked, id);
-  const rounds = s.rounds.map((r) => (r.id === id ? { ...r, adds: next, prev: r.adds } : r));
-  commit({ ...s, lines, rounds }, `Updated ${round.title}`);
-  return { ok: true };
+export function replaceRound(id: string, adds: AddRequest[], opts: { held?: readonly string[]; actionId?: string } = {}): OpResult {
+  return run(opFor("replaceRound", { round: id, adds, held: opts.held ?? [] }, { id: opts.actionId }), true);
 }
 
 /** Takes one round out of the order, leaving every other round and line as it is. */
 export function removeRound(id: string): boolean {
-  const s = current();
-  const round = getRound(id, s);
-  if (!round) return false;
-  commit({ ...s, lines: subtract(s.lines, round.adds, id), rounds: s.rounds.filter((r) => r.id !== id) }, `Removed ${round.title}`);
-  return true;
+  return run(opFor("removeRound", { round: id }), true).ok;
 }
 
 /** Undo for one round: an updated round goes back to how it was saved before; a new round comes out. */
 export function undoRound(id: string): "reverted" | "removed" | null {
   const round = getRound(id, current());
   if (!round) return null;
-  if (round.prev) {
-    const s = current();
-    const lines = mergeInto(subtract(s.lines, round.adds, id), round.prev.map((a) => ({ dishId: a.dishId, qty: a.qty, prep: a.prep ?? null, who: null, note: a.note ?? null })), id);
-    commit({ ...s, lines, rounds: s.rounds.map((r) => (r.id === id ? { ...r, adds: round.prev!, prev: undefined } : r)) }, `Undid the change to ${round.title}`);
-    return "reverted";
-  }
-  return removeRound(id) ? "removed" : null;
+  const had = Boolean(round.prev);
+  return run(opFor("undoRound", { round: id }), true).ok ? (had ? "reverted" : "removed") : null;
 }
 
 // ---------- bar ----------
 
 /** A drink with alcohol goes only to the drinkers-only tally, one line per glass or bottle. */
-export function addBar(dishId: string, who: string | null = null): boolean {
-  const d = DISH_BY_ID[dishId];
-  if (!d || !d.alcohol || !d.available) return false;
-  const s = current();
-  commit({ ...s, bar: [...s.bar, { key: newKey(), dishId, who }] }, `Added ${d.name} to the bar tally`);
-  return true;
+export function addBar(dishId: string, who: string | null = null): OpResult {
+  return run(opFor("barAdd", { dishId, who, key: newKey() }), true);
 }
 export function assignBar(key: string, who: string | null) {
-  const s = current();
-  commit({ ...s, bar: s.bar.map((b) => (b.key === key ? { ...b, who } : b)) });
+  run(opFor("barWho", { key, who }), false);
 }
 export function removeBar(key: string) {
-  const s = current();
-  commit({ ...s, bar: s.bar.filter((b) => b.key !== key) }, "Removed a drink");
+  run(opFor("barRemove", { key }), true);
 }
 
 // ---------- shortlist and swipes ----------
 
 export function toggleShortlist(dishId: string) {
-  const s = current();
-  const on = s.shortlist.includes(dishId);
-  commit({ ...s, shortlist: on ? s.shortlist.filter((x) => x !== dishId) : [...s.shortlist, dishId] }, on ? `Unsaved ${DISH_BY_ID[dishId]?.name}` : `Saved ${DISH_BY_ID[dishId]?.name}`);
+  run(opFor("shortlist", { dishId, on: !state.shortlist.includes(dishId) }), true);
 }
 
 /** A swipe. Right shortlists, left passes for this round only. Never touches the order. No network. */
 export function react(dishId: string, value: "like" | "pass", participant = "me") {
-  const s = current();
-  const r: Reaction = { session: s.session, participant, dishId, round: s.deckRound, value, at: Date.now() };
-  const shortlist = value === "like" && !s.shortlist.includes(dishId) ? [...s.shortlist, dishId] : s.shortlist;
-  commit({ ...s, reactions: [...s.reactions, r], shortlist }, value === "like" ? "Liked" : "Passed");
+  run(opFor("react", { dishId, value, participant, at: Date.now() }), true);
 }
 
 /** Undo the last swipe: the same card comes back and a like leaves the shortlist again. */
 export function undoReaction(): Reaction | null {
   const s = current();
-  const last = s.reactions.filter((r) => r.round === s.deckRound).at(-1);
+  const last = s.reactions.filter((r) => r.round === s.deckRound).at(-1) ?? null;
   if (!last) return null;
-  const before = s.reactions.filter((r) => r !== last);
-  const stillLiked = before.some((r) => r.dishId === last.dishId && r.value === "like");
-  const shortlist = last.value === "like" && !stillLiked ? s.shortlist.filter((x) => x !== last.dishId) : s.shortlist;
-  commit({ ...s, reactions: before, shortlist });
-  return last;
+  return run(opFor("undoReaction", {}), false).ok ? last : null;
 }
 
 /** Passes only last for one deck round. */
 export function nextDeckRound() {
-  const s = current();
-  commit({ ...s, deckRound: s.deckRound + 1 });
+  run(opFor("deck", {}), false);
 }
 
 export function roundReactions(s: TableState = state) {
@@ -525,10 +879,10 @@ export function roundReactions(s: TableState = state) {
 // ---------- party and names ----------
 
 export function setParty(party: Party) {
-  commit({ ...current(), party });
+  return run(opFor("party", { party }), false);
 }
 export function setNames(names: string[]) {
-  commit({ ...current(), names: [...new Set(names.map((n) => n.trim()).filter(Boolean))].slice(0, 20) });
+  run(opFor("names", { names: [...new Set(names.map((n) => n.trim()).filter(Boolean))].slice(0, 20) }), false);
 }
 export function addName(name: string) {
   const n = name.trim();
@@ -537,11 +891,11 @@ export function addName(name: string) {
   if (!state.names.some((x) => x.toLowerCase() === cap.toLowerCase())) setNames([...state.names, cap]);
 }
 export function clearReview() {
-  commit({ ...current(), review: [] });
+  run(opFor("clearReview", {}), false);
 }
 
 export function clearOrder() {
-  commit({ ...current(), lines: [], bar: [], rounds: [] }, "Cleared the order");
+  run(opFor("clearOrder", {}), true);
 }
 
 /** Anything the last group left on this phone: dishes, drinks, saved ideas, swipes, names or who's eating. */
@@ -554,18 +908,21 @@ export function tableInUse(s: TableState = state) {
 
 /** The table said no to a suggestion. It isn't offered again this session unless they ask for it. */
 export function declineOffer(kind: string) {
-  const s = current();
-  if (!s.declined.includes(kind)) commit({ ...s, declined: [...s.declined, kind] });
+  run(opFor("decline", { kind }), false);
 }
 /** "Same meal": the table is still here, so the old session carries on from now. */
 export function continueTable() {
-  commit({ ...current() });
+  run(opFor("continue", {}), false);
 }
 
-/** For the next group at this table: empties everything saved for it. "Our usual" stays, and Undo brings it back. */
-export function startNewTable() {
+/**
+ * For the next group at this table: a new meal id, and everything saved for the old meal goes. Another tab
+ * still showing the old meal can't save into the new one. "Our usual" stays, and Undo brings the old meal
+ * back only while nobody has started on the new one.
+ */
+export function startNewTable(): OpResult {
   const s = current();
-  commit({ ...fresh(s.table), rev: s.rev }, "Started a new table");
+  return run({ id: newActionId(), meal: s.session, kind: "reset", p: { from: s.session, session: rid() } }, true);
 }
 
 // ---------- the proposal ----------
@@ -574,9 +931,7 @@ export function startNewTable() {
 export function setProposal(p: Omit<Proposal, "meal"> | null, meal?: string) {
   const s = current();
   if (meal && meal !== s.session) return false;
-  if (same(s.proposal, p ? { ...p, meal: s.session } : null)) return true;
-  commit({ ...s, proposal: p ? { ...p, meal: s.session } : null });
-  return true;
+  return run(opFor("proposal", { proposal: p ? { ...p, meal: s.session } : null }, { meal: s.session }), false).ok;
 }
 
 // ---------- already ordered with the server ----------
@@ -599,24 +954,7 @@ export function unplacedCourses(s: TableState = current()): ("starters" | "mains
  * never opening the server view. It is its own step, so undoing a later add leaves it as it is.
  */
 export function markPlaced(course: "starters" | "mains" | "all", exceptRound?: string) {
-  const s = current();
-  const placed = { ...s.placed };
-  // Plates the request itself just added are new for the server, never "already ordered".
-  const fresh = new Map<string, number>();
-  for (const a of s.rounds.find((r) => r.id === exceptRound)?.adds ?? []) {
-    const k = `${a.dishId}|${a.prep ?? ""}|${a.note ?? ""}`;
-    fresh.set(k, (fresh.get(k) ?? 0) + a.qty);
-  }
-  for (const l of s.lines) {
-    const c = COURSE_OF[DISH_BY_ID[l.dishId]?.course ?? ""];
-    if (course !== "all" && c !== course) continue;
-    const k = `${l.dishId}|${l.prep ?? ""}|${l.note ?? ""}`;
-    const skip = Math.min(l.qty, fresh.get(k) ?? 0);
-    fresh.set(k, (fresh.get(k) ?? 0) - skip);
-    const earlier = l.qty - skip;
-    if (earlier > (placed[lineId(l)] ?? 0)) placed[lineId(l)] = earlier;
-  }
-  if (!same(placed, s.placed)) commit({ ...s, placed });
+  return run(opFor("placed", { course, except: exceptRound ?? null }), false);
 }
 
 /** The draft split into what is new for the server and what the table already ordered with them. */
@@ -634,10 +972,34 @@ export function splitPlaced(s: TableState = state): { fresh: DraftLine[]; earlie
   return { fresh: fresh_, earlier };
 }
 
+/**
+ * What a draft line needs from the diner before it goes to the server, if anything. Worked out against
+ * today's menu each time: a price that moved since the plate was added, a dish that sold out, or a Jain
+ * request from an earlier version that couldn't be moved to a listed Jain dish on its own.
+ */
+export type LineCheck =
+  | { kind: "price"; was: number; now: number }
+  | { kind: "soldout" }
+  | { kind: "jain-split"; jainId: string }
+  | { kind: "jain-unlisted" };
+export function lineCheck(l: DraftLine, s: TableState = state): LineCheck | null {
+  const d = DISH_BY_ID[l.dishId];
+  if (!d) return null;
+  const placedQty = Math.min(l.qty, s.placed[lineId(l)] ?? 0);
+  if (placedQty >= l.qty) return null; // already ordered: history keeps its own price and name
+  if (l.prep === "jain" && !jainOk(d)) {
+    const jv = jainVersion(d);
+    return jv ? { kind: "jain-split", jainId: jv.id } : { kind: "jain-unlisted" };
+  }
+  if (!d.available) return { kind: "soldout" };
+  if (typeof l.price === "number" && l.price !== d.price) return { kind: "price", was: l.price, now: d.price };
+  return null;
+}
+
 // ---------- totals ----------
 
 export function foodTotal(s: TableState = state) {
-  return s.lines.reduce((t, l) => t + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
+  return s.lines.reduce((t, l) => t + priceOf(l) * l.qty, 0);
 }
 export function barTotal(s: TableState = state) {
   return s.bar.reduce((t, b) => t + (DISH_BY_ID[b.dishId]?.price ?? 0), 0);
@@ -650,7 +1012,6 @@ export interface Usual { lines: { dishId: string; qty: number; prep?: Prep | nul
 
 /** Saves the food only. Drinks with alcohol are never saved into a usual. */
 export function saveUsual(): number {
-  // Jain and vegan preparations stay separate lines, so a reorder asks the kitchen for the same thing.
   const merged = new Map<string, { dishId: string; qty: number; prep?: Prep }>();
   for (const l of state.lines) {
     if (DISH_BY_ID[l.dishId]?.alcohol) continue;
@@ -693,8 +1054,19 @@ export function readUsual(): { usual: Usual | null; review: string[] } {
 export function restoreUsual(): { added: boolean; review: string[] } {
   const { usual, review } = readUsual();
   if (!usual || !usual.lines.length) return { added: false, review };
-  const added = addRound(`usual-${usual.at}-${state.session}`, "our usual", "usual", usual.lines.filter((l) => DISH_BY_ID[l.dishId].available));
-  if (review.length) commit({ ...current(), review: [...new Set([...state.review, ...review])] });
+  // An older usual may hold a Jain request as a preparation: it comes back as the listed Jain dish where there is one.
+  const lines = usual.lines
+    .map((l) => {
+      const d = DISH_BY_ID[l.dishId];
+      if (l.prep === "jain") {
+        const jv = d ? jainVersion(d) : null;
+        return jv ? { dishId: jv.id, qty: l.qty, prep: null } : null;
+      }
+      return l;
+    })
+    .filter((l): l is { dishId: string; qty: number; prep: Prep | null } => Boolean(l && DISH_BY_ID[l.dishId].available));
+  const added = addRound(`usual-${usual.at}-${state.session}`, "our usual", "usual", lines);
+  if (review.length) run(opFor("review", { items: review }), false);
   return { added, review };
 }
 
@@ -702,10 +1074,18 @@ export function restoreUsual(): { added: boolean; review: string[] } {
 export function __resetTable() {
   state = fresh();
   history.length = 0;
+  unacked = [];
   hydrated = false;
+  temporary = false;
+  failWrites = 0;
 }
 /** Test hook: read the saved table as if this tab had just loaded (a second tab, or a reload). */
 export function __hydrateForTest(table: string = RESTAURANT.defaultTable) {
   hydrated = false;
+  unacked = [];
   hydrateTable(table);
+}
+/** Test hook: this tab missed every notification and still shows what it last read. */
+export function __pretendAsleep(): TableState {
+  return state;
 }

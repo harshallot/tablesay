@@ -118,20 +118,17 @@ test("07: Bombay duck resolves to Bombil Fry and the action only views it", () =
   assert.ok(validateProgram(localCompose(t, "en")!, t, guideSchema).ok);
 });
 
-test("26: a Jain paneer beside a regular one stays its own line, ₹840 in all, prep kept for the server", () => {
+test("26: a Jain paneer beside a regular one is the listed Jain dish, its own line, ₹840 in all", () => {
   addDish("paneer-tikka", 1);
   const t = computeTurn(say([prompt("26")]), getTable().lines);
-  assert.deepEqual(t.direct.map((l) => [l.dishId, l.qty, l.prep]), [["paneer-tikka", 1, "jain"]]);
+  assert.deepEqual(t.direct.map((l) => [l.dishId, l.qty, l.prep]), [["jain-paneer-tikka", 1, null]]);
   assert.ok(t.action.kind === "add");
   assert.ok(addLines(t.action.adds, { id: t.action.id }).ok);
-  const lines = getTable().lines.filter((l) => l.dishId === "paneer-tikka");
-  assert.equal(lines.length, 2);
-  assert.deepEqual(lines.map((l) => l.prep ?? null).sort(), ["jain", null]);
+  assert.deepEqual(getTable().lines.map((l) => l.dishId).sort(), ["jain-paneer-tikka", "paneer-tikka"]);
   assert.equal(foodTotal(getTable()), 840);
-  assert.match(prepNote("paneer-tikka", "jain")!, /Jain/);
-  // Saved and read back, the two preparations stay apart.
+  assert.equal(prepNote("jain-paneer-tikka", "jain"), null); // a listed Jain dish needs no preparation note
   const saved = JSON.parse(localStorage.getItem(`menu-sagar:table:${getTable().table}`) ?? "null");
-  if (saved) assert.equal(saved.lines.filter((l: { dishId: string }) => l.dishId === "paneer-tikka").length, 2);
+  if (saved) assert.equal(saved.lines.length, 2);
 });
 
 test("28: a peanut allergy holds Vada Pav, sends to staff and never calls anything safe", () => {

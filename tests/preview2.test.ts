@@ -60,31 +60,28 @@ test("french fries are never 'Everyone' at a mixed Jain table", () => {
   assert.equal(suitsLabel(DISH_BY_ID["chicken-lollipop"], p), "The chicken eaters");
 });
 
-test("Jain kothimbir vadi keeps its preparation through draft, usual and reorder, apart from a regular plate", () => {
-  const note = "Jain: Use a separate ginger- and garlic-free batter and Jain chutney";
-  assert.equal(prepNote("kothimbir-vadi", "jain"), note);
-  addDish("kothimbir-vadi", 1, null, "jain");
-  addDish("kothimbir-vadi");
-  addDish("kothimbir-vadi", 1, null, "jain");
+test("Jain is never a preparation: a dish off the Jain menu can't be added as Jain; a listed Jain dish survives usual and reorder", () => {
+  assert.equal(addDish("kothimbir-vadi", 1, null, "jain"), false);
+  addDish("jain-sev-puri", 2);
+  addDish("sev-puri");
   const lines = getTable().lines;
-  assert.equal(lines.length, 2);
-  assert.equal(lines.find((l) => l.prep === "jain")!.qty, 2);
+  assert.deepEqual(lines.map((l) => [l.dishId, l.qty]).sort(), [["jain-sev-puri", 2], ["sev-puri", 1]]);
   saveUsual();
   const usual = readUsual().usual!;
-  assert.deepEqual(usual.lines.map((l) => [l.dishId, l.qty, l.prep ?? null]).sort(), [["kothimbir-vadi", 1, null], ["kothimbir-vadi", 2, "jain"]]);
+  assert.deepEqual(usual.lines.map((l) => [l.dishId, l.qty]).sort(), [["jain-sev-puri", 2], ["sev-puri", 1]]);
   __resetTable();
   restoreUsual();
-  assert.equal(getTable().lines.find((l) => l.prep === "jain")!.qty, 2);
+  assert.equal(getTable().lines.find((l) => l.dishId === "jain-sev-puri")!.qty, 2);
 });
 
-test("a planned Jain round adds the on-request plate as a Jain line", () => {
+test("a planned round never turns a regular dish into a Jain line", () => {
   const p = { ...EMPTY_PARTY, total: 4, veg: 2, jain: 1, others: "both" as const };
   const lines = computeQuantities(["kothimbir-vadi", "chicken-lollipop"], p);
   const adds = withPrep(lines, allocate(lines, p));
-  assert.ok(adds.some((a) => a.dishId === "kothimbir-vadi" && a.prep === "jain"));
+  assert.ok(adds.every((a) => a.prep !== "jain"));
   assert.equal(addRound("r1", "Starters", "starters", adds), true);
   assert.equal(addRound("r1", "Starters", "starters", adds), false); // double tap adds once
-  assert.ok(getTable().lines.some((l) => l.prep === "jain"));
+  assert.ok(getTable().lines.every((l) => !l.prep));
 });
 
 test("breads by name: ₹215, then 'ek garlic naan aur' makes ₹320", () => {

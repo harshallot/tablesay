@@ -197,7 +197,8 @@ test("a new table does not inherit the order", async () => {
 test("six diners with two Jain: 24 pieces are 18 allocated and 6 extra", () => {
   const party = { ...parseNote("6 people, 2 Jain, rest veg"), others: "both" as const };
   assert.equal(party.total ?? 6, 6);
-  const a = allocate([{ dishId: "paneer-tikka", qty: 4 }], { ...EMPTY_PARTY, ...party, total: 6 });
-  const d = a.dishes.find((x) => x.dishId === "paneer-tikka")!;
+  // Corn Cheese Balls are on the Jain menu, so all six share them.
+  const a = allocate([{ dishId: "corn-cheese-balls", qty: 4 }], { ...EMPTY_PARTY, ...party, total: 6 });
+  const d = a.dishes.find((x) => x.dishId === "corn-cheese-balls")!;
   assert.deepEqual([d.available, d.allocated, d.spare], [24, 18, 6]);
 });

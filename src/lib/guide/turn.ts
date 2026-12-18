@@ -2,7 +2,7 @@
 // The model never sets a price, a count, availability, a preparation or an allergy decision: all of that
 // is here, and the screen's single action comes from here too.
 import { CONTENT, MUMBAI_CUISINES } from "../../data/content";
-import { MENU } from "../../data/menu";
+import { MENU, jainVersion } from "../../data/menu";
 import type { Allergen, Dish } from "../../data/types";
 import type { Prep } from "../table";
 import type { GuideState } from "./state";
@@ -125,8 +125,14 @@ export function computeTurn(s: GuideState, draft: { dishId: string; prep?: Prep 
         turn.held.push({ dishId: d.id, allergens: hits(d, s.allergens) });
         continue;
       }
-      const prep = r.prep && (r.prep === "jain" ? d.jain : d.vegan) === "on_request" ? r.prep : null;
-      turn.direct.push({ dishId: d.id, qty: r.qty, prep, price: d.price });
+      // A Jain ask is the listed Jain dish (its own id and price). A dish with no listed Jain version stays out.
+      const dish = r.prep === "jain" ? jainVersion(d) : d;
+      if (!dish || !dish.available) {
+        turn.missing.push(d.id);
+        continue;
+      }
+      const prep = r.prep === "vegan" && dish.vegan === "on_request" ? "vegan" : null;
+      turn.direct.push({ dishId: dish.id, qty: r.qty, prep, price: dish.price });
     }
     turn.allowed = turn.direct.map((l) => l.dishId);
     turn.action = turn.held.length ? { kind: "staff" } : turn.direct.length ? add(turn.direct) : { kind: "menu" };

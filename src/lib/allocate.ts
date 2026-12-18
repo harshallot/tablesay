@@ -154,8 +154,9 @@ export function withPrep(lines: PlateLine[], a: Allocation): { dishId: string; q
     const d = DISH_BY_ID[l.dishId];
     if (!d) continue;
     let left = l.qty;
-    for (const key of ["jain", "vegan"] as const) {
-      const status = key === "jain" ? d.jain : d.vegan;
+    // Jain diners get dishes from the Jain menu, each its own item; only a vegan change is still a preparation.
+    for (const key of ["vegan"] as const) {
+      const status = d.vegan;
       if (status !== "on_request" || left <= 0) continue;
       const share = a.byKind.find((b) => b.kind.key === key)?.shares.find((s) => s.dishId === d.id);
       if (!share || share.amount <= 0) continue;

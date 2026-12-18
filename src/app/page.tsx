@@ -9,7 +9,8 @@ import { OrderBar } from "@/components/OrderBar";
 import { RESTAURANT, type Dish } from "@/data/menu";
 import type { RoundCourse } from "@/lib/candidates";
 import { useLang, useStrings } from "@/lib/useLang";
-import { getTable, hydrateTable, useTable, type Prep } from "@/lib/table";
+import { getTable, hydrateTable, onNotice, useTable, type Prep } from "@/lib/table";
+import { showToast } from "@/lib/toast";
 import { asksForItems } from "@/lib/orderText";
 import { planStore } from "@/lib/stores";
 import type { VoiceIntent } from "@/lib/voiceIntent";
@@ -20,6 +21,7 @@ const OrderSheet = dynamic(() => import("@/components/OrderSheet"), { ssr: false
 const Guide = dynamic(() => import("@/components/Guide"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const Planner = dynamic(() => import("@/components/Planner"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const SweetsSheet = dynamic(() => import("@/components/SweetsSheet"), { ssr: false });
+const DietHold = dynamic(() => import("@/components/DietHold").then((m) => m.DietHold), { ssr: false });
 const KuchBhi = dynamic(() => import("@/components/KuchBhi"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
 
 type Overlay =
@@ -56,6 +58,8 @@ export default function TablePage() {
 
   useEffect(() => {
     hydrateTable(RESTAURANT.defaultTable);
+    // An edit from another tab that won, a change made for an earlier meal, or a save the phone refused.
+    return onNotice((n) => showToast(n.text));
   }, []);
   // Keep the page from scrolling behind an open sheet, and keep the scroll position when it closes.
   useEffect(() => {
@@ -127,6 +131,7 @@ export default function TablePage() {
         />
       )}
       {overlay.kind === "sweets" && <SweetsSheet dishIds={overlay.dishIds} onClose={close} />}
+      <DietHold />
       {overlay.kind === "kuchbhi" && <KuchBhi onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
     </main>
   );
