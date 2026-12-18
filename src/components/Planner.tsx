@@ -8,7 +8,7 @@ import { DISH_BY_ID } from "@/data/menu";
 import { eligible, type RoundCourse } from "@/lib/candidates";
 import { tableLibrary } from "@/lib/library";
 import { localPlan } from "@/lib/localPlanner";
-import { countProblems, headcount, parseNote, relaxRule, readyToPlan, restCount, summary, type Party } from "@/lib/party";
+import { countProblems, headcount, othersOpen, parseNote, relaxRule, readyToPlan, restCount, summary, type Party } from "@/lib/party";
 import { applyParty, correctItems, itemsTotal as sumItems, keepAsServed, mergeDiet, pickOption, placedClaim, readDiet, readOrderItems, sameItems, settledItems, skipItem, unsettled, useAlternative, useFitting } from "@/lib/orderText";
 import { Check, Pencil } from "./icons";
 import { money } from "./marks";
@@ -394,6 +394,16 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
         <div className="chips">
           {chip("Haan, dono", () => settle({ ...party, others: "both" }))}
           {chip("Sirf chicken", () => settle({ ...party, others: "chicken" }))}
+        </div>
+      </div>
+    );
+    if (othersOpen(party) && ready.ok) return (
+      // Optional: the plan below already works for everyone. A tap adds dishes for the others.
+      <div className="question optional">
+        <h3>Something for the other {word(rest)}?</h3>
+        <div className="chips" role="group" aria-label={`What the other ${rest} eat`}>
+          {chip("Chicken & veg", () => settle({ ...party, others: "both", eatsChicken: true }))}
+          {chip("Chicken only", () => settle({ ...party, others: "chicken", eatsChicken: true }))}
         </div>
       </div>
     );

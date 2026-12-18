@@ -62,6 +62,9 @@ export function relaxRule(p: Party, rule: "jain" | "veg"): Party {
   return { ...p, allVeg: false, veg: Math.max(0, Math.min(p.veg, head - 1)), others: p.others ?? "both", eatsChicken: true, total: p.total ?? head };
 }
 
+/** People at the table nobody has described yet: their choices are an optional refinement, never assumed. */
+export const othersOpen = (p: Party) => restCount(p) > 0 && p.others === null && !p.eatsChicken;
+
 /** Guests whose allergy we can't plan around automatically (all allergen data here is unverified). */
 export const allergyGuests = (p: Party) => Math.min(headcount(p), p.allergies.reduce((s, a) => Math.max(s, a.count), 0));
 
@@ -91,10 +94,14 @@ export function kinds(p: Party): Kind[] {
   const both = p.others === "both" ? rest : p.others === "mixed" ? Math.min(rest, p.mixedBoth) : 0;
   const chicken = p.others === "chicken" ? rest : p.others === "mixed" ? rest - both : 0;
   const n = (c: number, one: string, many: string) => (c === 1 ? one : many.replace("#", String(c)));
+  // Diners nobody described yet share what the others can eat. That is a starting point, never a rule:
+  // "Something for the others" adds their own dishes once someone says what they eat.
+  const open = p.others === null && !p.eatsChicken ? rest : 0;
+  const vegLabel = open && plainVeg ? `${plainVeg} veg, ${open} not said` : open ? n(open, "1 not said yet", "# not said yet") : n(plainVeg, "1 veg diner", "# veg diners");
   const list: Kind[] = [
     { key: "jain", label: n(p.jain, "1 Jain diner", "# Jain diners"), count: p.jain, ok: jainOk },
     { key: "vegan", label: n(p.vegan, "1 vegan diner", "# vegan diners"), count: p.vegan, ok: veganOk },
-    { key: "veg", label: n(plainVeg, "1 veg diner", "# veg diners"), count: plainVeg, ok: (d) => d.veg === "yes" },
+    { key: "veg", label: vegLabel, count: plainVeg + open, ok: (d) => d.veg === "yes" },
     { key: "chicken", label: n(chicken, "1 chicken only", "# chicken only"), count: chicken, ok: isChicken },
     { key: "both", label: n(both, "1 sharing both", "# sharing both"), count: both, ok: (d) => d.veg === "yes" || d.veg === "no" },
   ];
@@ -138,7 +145,9 @@ export function readyToPlan(p: Party): { ok: boolean; ask: Ask | null } {
   if (headcount(p) === 0) return { ok: false, ask: "people" };
   if (p.overlapAsk || countProblems(p).length) return { ok: false, ask: "overlap" };
   if (p.total === null && !p.allVeg) return { ok: false, ask: "total" };
-  if (restCount(p) > 0 && p.others === null) return { ok: false, ask: p.eatsChicken ? "sharing" : "others" };
+  // "And the other four?" no longer blocks a plan: shared choices come first, and what the others eat is an
+  // optional refinement. Only "they eat chicken" without saying whether they share veg still asks.
+  if (restCount(p) > 0 && p.others === null && p.eatsChicken) return { ok: false, ask: "sharing" };
   return { ok: true, ask: null };
 }
 

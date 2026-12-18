@@ -99,8 +99,8 @@ test("all-veg tables see no chicken; rice later holds rice back", () => {
 });
 
 // The typed fixtures from the brief. Audio is not tested here; the same facts reach the planner by voice.
-test("fixture 1: six of us, two veg asks about the other four", () => {
-  assert.deepEqual(readyToPlan(parseNote("Six of us, two veg. Starters first.")), { ok: false, ask: "others" });
+test("fixture 1: six of us, two veg plans shared choices without asking about the other four first", () => {
+  assert.deepEqual(readyToPlan(parseNote("Six of us, two veg. Starters first.")), { ok: true, ask: null });
 });
 test("fixture 2: 'baaki chaar sirf chicken' means no shared paneer", () => {
   const p = parseNote("Hum chhe hain, do veg, baaki chaar sirf chicken.");

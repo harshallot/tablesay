@@ -4,7 +4,7 @@ import { DISH_BY_ID } from "../src/data/menu";
 import { allocate, computeQuantities, eachLabel, splitPaise } from "../src/lib/allocate";
 import { chooseDishes, eligible, modelCandidates } from "../src/lib/candidates";
 import { localPlan } from "../src/lib/localPlanner";
-import { countProblems, kinds, parseNote, planKinds, readyToPlan, type Party } from "../src/lib/party";
+import { countProblems, kinds, othersOpen, parseNote, planKinds, readyToPlan, type Party } from "../src/lib/party";
 
 const six = (others: Party["others"]) => ({ ...parseNote("Six of us, two veg. Starters first."), others });
 const PAIR = ["paneer-tikka", "chicken-lollipop"];
@@ -15,7 +15,9 @@ test("the note: six of us, two veg, starters first", () => {
   assert.equal(p.total, 6);
   assert.equal(p.veg, 2);
   assert.equal(p.course, "starters");
-  assert.deepEqual(readyToPlan(p), { ok: false, ask: "others" }); // "And the other four?"
+  // The 19 Dec decision: shared choices come first; what the other four eat is an optional refinement.
+  assert.deepEqual(readyToPlan(p), { ok: true, ask: null });
+  assert.ok(othersOpen(p));
 });
 
 test("six people, chicken & veg: 2 Paneer Tikka + 1 Chicken Lollipop, ₹1,230, ₹205 each, 18 pieces", () => {
