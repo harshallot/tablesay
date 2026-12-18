@@ -7,7 +7,7 @@ import { eachLabel } from "@/lib/allocate";
 import { headcount, looksLikeBreadAsk, parseBreads } from "@/lib/party";
 import {
   addDish, addName, assignBar, barTotal, clearOrder, clearReview, foodTotal, readUsual, removeBar, restoreUsual,
-  prepNote, saveUsual, setLineQty, setLineWho, setParty, undo, useTable,
+  lineRequest, saveUsual, splitPlaced, stepLine, setLineWho, setParty, undo, useTable,
 } from "@/lib/table";
 import { startFresh } from "@/lib/stores";
 import { showToast } from "@/lib/toast";
@@ -45,6 +45,14 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
 
   const food = foodTotal(t);
   const bar = barTotal(t);
+  const placed = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of splitPlaced(t).earlier) m.set(l.key, l.qty);
+    return m;
+  }, [t]);
+  const placedQty = (l: { key: string }) => placed.get(l.key) ?? 0;
+  const split = useMemo(() => splitPlaced(t), [t]);
+  const newTotal = split.fresh.reduce((sum, l) => sum + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
   const barByName = useMemo(() => {
     const m = new Map<string, number>();
     for (const b of t.bar) if (b.who) m.set(b.who, (m.get(b.who) ?? 0) + DISH_BY_ID[b.dishId].price);
@@ -96,8 +104,13 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
         )}
         {!t.lines.length && !t.bar.length && <p className="muted">Nothing here yet. Tap + on any dish, or let us help you order.</p>}
 
+        {split.earlier.length > 0 && (
+          <h3 className="order-split"><span>New request</span><span className="num">{money(newTotal)}</span></h3>
+        )}
+        {split.earlier.length > 0 && !split.fresh.length && <p className="muted small">Nothing new since you ordered with your server.</p>}
         {GROUPS.map(([title, test]) => {
-          const lines = t.lines.filter((l) => test(DISH_BY_ID[l.dishId]?.course ?? ""));
+          // With an earlier order placed, the list shows only what is new; the earlier plates fold away below.
+          const lines = t.lines.filter((l) => test(DISH_BY_ID[l.dishId]?.course ?? "") && l.qty - placedQty(l) > 0);
           if (!lines.length) return null;
           const perPerson = title === "Breads";
           return (
@@ -110,21 +123,31 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
                     <DietMark dish={d} />
                     <div>
                       <div>{d.name}</div>
-                      {l.prep && <span className="line-prep">{prepNote(l.dishId, l.prep)} · {s.awaitingKitchen}</span>}
+                      {lineRequest(l) && <span className="line-prep">{lineRequest(l)}</span>}
                       {perPerson || l.who ? who(l.who, (v) => setLineWho(l.key, v), `For whom: ${d.name}`) : <div className="who">{d.portion}</div>}
                     </div>
                     <div className="stepper" role="group" aria-label={`${d.name} quantity`}>
-                      <button onClick={() => setLineQty(l.key, l.qty - 1)} aria-label={`One less ${d.name}`}>−</button>
-                      <span className="num">{l.qty}</span>
-                      <button onClick={() => setLineQty(l.key, l.qty + 1)} aria-label={`One more ${d.name}`}>+</button>
+                      <button onClick={() => stepLine(l.key, -1)} aria-label={`One less ${d.name}`}>−</button>
+                      <span className="num">{l.qty - placedQty(l)}</span>
+                      <button onClick={() => stepLine(l.key, 1)} aria-label={`One more ${d.name}`}>+</button>
                     </div>
-                    <span className="price">{money(d.price * l.qty)}</span>
+                    <span className="price">{money(d.price * (l.qty - placedQty(l)))}</span>
                   </div>
                 );
               })}
             </div>
           );
         })}
+        {split.earlier.length > 0 && (
+          <details className="order-earlier">
+            <summary><span>Already ordered with server</span><span className="num">{money(food - newTotal)}</span></summary>
+            <ul className="saved-lines">
+              {split.earlier.map((l) => (
+                <li key={l.key}><span>{l.qty} × {DISH_BY_ID[l.dishId]?.name}{lineRequest(l) ? <span className="muted"> · {lineRequest(l)}</span> : null}</span><span className="num">{money((DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty)}</span></li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {(hasMains || hasStarters) && (
           <div className="field">
@@ -170,7 +193,9 @@ export default function OrderSheet({ onClose, onPlanMains }: { onClose: () => vo
         </div>
 
         <div className="totals" aria-live="polite">
-          <div className="bill-row"><span>Food</span><strong>{money(food)}</strong></div>
+          {split.earlier.length > 0 && <div className="bill-row"><span>New request</span><strong>{money(newTotal)}</strong></div>}
+          {split.earlier.length > 0 && <div className="bill-row"><span>Already ordered with server</span><strong>{money(food - newTotal)}</strong></div>}
+          <div className="bill-row"><span>{split.earlier.length > 0 ? "Meal subtotal" : "Food"}</span><strong>{money(food)}</strong></div>
           <div className="bill-row">
             <span>
               Food split evenly (estimate) between{" "}

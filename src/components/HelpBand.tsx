@@ -11,7 +11,7 @@ import { startFresh } from "@/lib/stores";
 import { SERVER_TABLE, continueTable, foodTotal, getTable, tableInUse, undo, useTable } from "@/lib/table";
 import { headcount } from "@/lib/party";
 import { foodCap } from "@/lib/sweets";
-import { homeHint, returnContext, type HomeHint } from "@/lib/homeHint";
+import { draftStage, homeHint, returnContext, type HomeHint } from "@/lib/homeHint";
 import { showToast } from "@/lib/toast";
 import type { VoiceIntent } from "@/lib/voiceIntent";
 import { Mic, Pencil } from "./icons";
@@ -22,12 +22,13 @@ const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 /** Ask the menu to open and scroll to a section. The menu owns its own state; this only asks. */
 export const jumpToSection = (section: string) => window.dispatchEvent(new CustomEvent("menu:jump", { detail: section }));
 
-export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder }: {
+export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMains }: {
   onType: (text?: string) => void;
   onVoice: (v: VoiceIntent, ms: number) => void;
   onKuchBhi: () => void;
   onSweets: () => void;
   onOrder: () => void;
+  onMains?: () => void;
 }) {
   const v = useVoiceNote({ context: "table", onIntent: onVoice });
   const [said, setSaid] = useState("");
@@ -85,8 +86,13 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder }: {
   const people = headcount(table.party);
   const { cap } = foodCap(table.party, food);
   const room = cap === null ? null : table.party.budgetScope === "round" ? null : cap - food;
-  const returning = hint !== null && hint !== "welcome" && inUse && v.phase === "ready";
-  const stale = hint === "confirm-continuation";
+  // The arrival hint is worked out once. If the table saved its first round since then, the large welcome
+  // would ask them to start again, so a table in use always gets the quiet running view.
+  const shown: HomeHint | null = hint === "welcome" && inUse ? "resume" : hint;
+  const returning = shown !== null && shown !== "welcome" && inUse && v.phase === "ready";
+  // Only starters so far: say so, and offer mains without opening anything they put off.
+  const startersOnly = draftStage(table) === "starters" && (shown === "resume" || shown === "offer-mains");
+  const stale = shown === "confirm-continuation";
 
   const voiceIdle = v.phase === "ready";
 
@@ -113,24 +119,24 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder }: {
       {returning && !stale && (
         <div className="return">
           <h1 id="help-title" className="return-sum">
-            {people ? `${people} at the table · ` : ""}{money(food)} so far
+            {startersOnly ? `Starters saved · ${money(food)}` : `${people ? `${people} at the table · ` : ""}${money(food)} so far`}
           </h1>
           {room !== null && <p className="return-room">{money(Math.max(0, room))} left for food</p>}
-          {hint === "offer-mains" && (
+          {startersOnly && (
             <div className="return-next">
-              <button type="button" className="btn-talk" onClick={() => jumpToSection("Veg mains")}>Ready for mains?</button>
+              <button type="button" className="btn-talk" onClick={() => (onMains ? onMains() : jumpToSection("Veg mains"))}>Explore mains</button>
               <button type="button" className="kuch" onClick={() => jumpToSection("Starters")}>More starters</button>
             </div>
           )}
-          {hint === "offer-dessert" && (
+          {shown === "offer-dessert" && (
             <div className="return-next">
               <button type="button" className="btn-talk" onClick={onSweets}>Something sweet?</button>
               <button type="button" className="kuch" onClick={onOrder}>Review order</button>
             </div>
           )}
-          {(hint === "review" || hint === "resolve-restriction") && (
+          {(shown === "review" || shown === "resolve-restriction") && (
             <div className="return-next">
-              <button type="button" className="btn-talk" onClick={onOrder}>{hint === "review" ? "Review order" : "Check your order"}</button>
+              <button type="button" className="btn-talk" onClick={onOrder}>{shown === "review" ? "Review order" : "Check your order"}</button>
             </div>
           )}
         </div>

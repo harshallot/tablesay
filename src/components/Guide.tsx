@@ -12,15 +12,17 @@ import { GuideContext, guideLibrary, metaLine } from "@/lib/guide/library";
 import { guideSchema } from "@/lib/guide/serverLibrary";
 import { buildIndex, EMPTY_GUIDE, normalize, readDishes, type GuideState } from "@/lib/guide/state";
 import { computeTurn, type Action, type Turn } from "@/lib/guide/turn";
-import { addLines, foodTotal, getRound, undoRound, useTable, type Prep } from "@/lib/table";
+import { addLines, foodTotal, getRound, getTable, undoRound, useTable, type Prep } from "@/lib/table";
+import { asksForItems } from "@/lib/orderText";
 import { Check } from "./icons";
 import { DietMark, money } from "./marks";
 import { AllergyQuestion } from "./StaffView";
 
 const INDEX = buildIndex(MENU);
 const CLIENT_TIMEOUT_MS = 12000;
-// The guide remembers the table's context (people, limits) while the page is open.
-let remembered: GuideState | null = null;
+// The guide remembers the table's context (people, limits) while the page is open, for this meal only:
+// "Start a new table" (here or in another tab) clears it at once.
+let remembered: { meal: string; state: GuideState } | null = null;
 const PIECE_EACH = /\b(ek[- ]ek|one each|a piece each|one piece each|piece each|ek piece|one piece)\b/;
 const SWEET_IDS = new Set(MENU.filter((d) => d.course === "dessert" && typeof d.pieces === "number" && d.pieces > 0).map((d) => d.id));
 
@@ -44,12 +46,13 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
   const t = strings(lang);
   const table = useTable();
   const draft = useMemo(() => table.lines.map((l) => ({ dishId: l.dishId, prep: l.prep ?? null })), [table.lines]);
-  const [state, setState] = useState<GuideState>(() => ({ ...(remembered ?? EMPTY_GUIDE), lang: getLang() }));
+  const [state, setState] = useState<GuideState>(() => ({ ...(remembered?.meal === getTable().session ? remembered.state : EMPTY_GUIDE), lang: getLang() }));
   const [view, setView] = useState<View>({ program: null, source: null, loading: false });
   const [text, setText] = useState("");
   const [qty, setQty] = useState<number | null>(null);
   const [added, setAdded] = useState<Added | null>(null);
   const saving = useRef(false);
+  const meal = useRef(getTable().session);
   const [asking, setAsking] = useState(false);
   const latest = useRef(0);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +73,7 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
     setAdded({ id: saved.id, text: t.addedToOrder, canUndo: true });
   }, [saved, t]);
   useEffect(() => {
-    remembered = state;
+    remembered = { meal: getTable().session, state };
   }, [state]);
 
   /** Show this request's view: the phone's own at once if no model is needed, otherwise ask the server. */
@@ -141,7 +144,8 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
     }
     // A dish that isn't on today's menu ("one paneer tikka masala, two garlic naan"): the list view says so
     // and offers the closest dish or Skip before anything is added, instead of quietly dropping or swapping it.
-    if (next.goal === "plan" || readDishes(said, INDEX).unknown.length > 0) {
+    const tb = getTable();
+    if (next.goal === "plan" || readDishes(said, INDEX).unknown.length > 0 || asksForItems(said, Boolean(tb.proposal && tb.proposal.meal === tb.session))) {
       onPlan(said);
       return;
     }
@@ -164,7 +168,7 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
     setTimeout(() => { saving.current = false; }, 400);
     const adds = a.adds.map((x, i) => ({ dishId: x.dishId, qty: i === 0 && n ? n : x.qty, prep: x.prep, price: x.price }));
     const id = n && n !== a.adds[0].qty ? `${a.id}.q${n}` : a.id;
-    const r = addLines(adds, { id, title: adds.map((x) => `${x.qty} × ${DISH_BY_ID[x.dishId].name}`).join(", "), course: "guide", held: turn.held.map((h) => h.dishId) });
+    const r = addLines(adds, { id, title: adds.map((x) => `${x.qty} × ${DISH_BY_ID[x.dishId].name}`).join(", "), course: "guide", held: turn.held.map((h) => h.dishId), meal: meal.current });
     // Success is read from the saved round, so a repeat of an add that already went in still shows it saved.
     if (r.ok || (r.problem === "duplicate" && getRound(id))) return setAdded({ id, text: t.addedToOrder, canUndo: true });
     const name = r.dishId ? DISH_BY_ID[r.dishId]?.name ?? "" : "";

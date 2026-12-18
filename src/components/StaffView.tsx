@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { DISH_BY_ID, RESTAURANT } from "@/data/menu";
 import { ALLERGEN_WORDS, strings, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/useLang";
-import { foodTotal, prepNote, useTable } from "@/lib/table";
+import { foodTotal, lineRequest, prepNote, splitPlaced, useTable, type DraftLine } from "@/lib/table";
 import { money } from "./marks";
 
 function useEscape(onClose: () => void) {
@@ -19,13 +19,39 @@ function useEscape(onClose: () => void) {
   return ref;
 }
 
-/** The order as staff need it: dish, count, the requested preparation and the food subtotal. No names or splits. */
+function StaffLines({ lines }: { lines: DraftLine[] }) {
+  return (
+    <ul className="staff-lines">
+      {lines.map((l) => {
+        const d = DISH_BY_ID[l.dishId];
+        if (!d) return null;
+        const kitchen = prepNote(l.dishId, l.prep);
+        const asked = lineRequest(l);
+        return (
+          <li key={l.key}>
+            <div className="staff-line"><b>{l.qty} × {d.name}</b><span className="num">{money(d.price * l.qty)}</span></div>
+            {d.pieces ? <div className="small muted">{d.pieces * l.qty} pieces{l.qty > 1 ? ` in ${l.qty} portions` : ""}</div> : null}
+            {asked && <div className="staff-prep">{asked}.{kitchen && l.prep ? ` ${kitchen}.` : ""}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+const sum = (lines: DraftLine[]) => lines.reduce((t, l) => t + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
+
+/**
+ * The order as staff need it: dish, count, the requested preparation and the food subtotal. No names or splits.
+ * When the table said they already ordered some of it with their server, the new request comes first and the
+ * earlier plates sit folded underneath, so nothing is ordered twice. Opening this screen sends nothing.
+ */
 export function ServerView({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const t = strings(lang);
   const table = useTable();
   const back = useEscape(onClose);
   const food = foodTotal(table);
+  const { fresh, earlier } = splitPlaced(table);
   return (
     <div className="sheet-backdrop staff-backdrop">
       <div className="sheet full staff" role="dialog" aria-modal="true" aria-labelledby="staff-title" lang="en">
@@ -35,21 +61,22 @@ export function ServerView({ onClose }: { onClose: () => void }) {
         </div>
         <h2 id="staff-title">For your server</h2>
         <p className="muted small">{RESTAURANT.name} · Table {table.table}{table.party.total ? ` · ${table.party.total} guests` : ""}</p>
-        <ul className="staff-lines">
-          {table.lines.map((l) => {
-            const d = DISH_BY_ID[l.dishId];
-            if (!d) return null;
-            const note = prepNote(l.dishId, l.prep);
-            return (
-              <li key={l.key}>
-                <div className="staff-line"><b>{l.qty} × {d.name}</b><span className="num">{money(d.price * l.qty)}</span></div>
-                {d.pieces ? <div className="small muted">{d.pieces * l.qty} pieces{l.qty > 1 ? ` in ${l.qty} portions` : ""}</div> : null}
-                {note && <div className="staff-prep">{note}. Requested, kitchen to confirm.</div>}
-              </li>
-            );
-          })}
-        </ul>
-        <div className="staff-line total"><span>Food subtotal</span><b className="num">{money(food)}</b></div>
+        {earlier.length > 0 ? (
+          <>
+            <h3 className="staff-section"><span>New request</span><span className="num">{money(sum(fresh))}</span></h3>
+            {fresh.length ? <StaffLines lines={fresh} /> : <p className="muted small">Nothing new since the last order.</p>}
+            <details className="staff-earlier">
+              <summary><span>Already ordered with server</span><span className="num">{money(sum(earlier))}</span></summary>
+              <StaffLines lines={earlier} />
+            </details>
+            <div className="staff-line total"><span>Meal subtotal</span><b className="num">{money(food)}</b></div>
+          </>
+        ) : (
+          <>
+            <StaffLines lines={table.lines} />
+            <div className="staff-line total"><span>Food subtotal</span><b className="num">{money(food)}</b></div>
+          </>
+        )}
         <p className="note" lang={lang}>{t.serverGuide}</p>
       </div>
     </div>

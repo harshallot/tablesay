@@ -9,12 +9,13 @@ import { eligible, type RoundCourse } from "@/lib/candidates";
 import { tableLibrary } from "@/lib/library";
 import { localPlan } from "@/lib/localPlanner";
 import { countProblems, headcount, parseNote, readyToPlan, restCount, summary, type Party } from "@/lib/party";
-import { correctItems, itemsTotal as sumItems, pickOption, readOrderItems, settledItems, skipItem, unsettled, useAlternative } from "@/lib/orderText";
+import { applyParty, correctItems, itemsTotal as sumItems, keepAsServed, mergeDiet, pickOption, placedClaim, readDiet, readOrderItems, sameItems, settledItems, skipItem, unsettled, useAlternative, useFitting } from "@/lib/orderText";
 import { Check, Pencil } from "./icons";
 import { money } from "./marks";
 import { FALLBACK_MARK } from "@/lib/planWire";
 import { PlanContext, planStore, type PlanContextValue } from "@/lib/stores";
-import { addLines, addRound, foodTotal, getRound, getTable, roundAdded, setParty, undoRound, useTable } from "@/lib/table";
+import { useTapGuard } from "@/lib/tapGuard";
+import { addLines, addRound, foodTotal, getRound, getTable, lineRequest, markPlaced, roundAdded, setParty, setProposal, splitPlaced, undoRound, unplacedCourses, useTable } from "@/lib/table";
 import { canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
 import { intentToParty, matchItems, type ItemMatch, type VoiceIntent } from "@/lib/voiceIntent";
 
@@ -47,33 +48,66 @@ const deckReady = (p: Party) => {
   const a = readyToPlan(p).ask;
   return a === null || a === "people" || a === "total";
 };
+const sumLines = (ls: { dishId: string; qty: number }[]) => ls.reduce((t, l) => t + (DISH_BY_ID[l.dishId]?.price ?? 0) * l.qty, 0);
 const recentBreads = () => getTable().lines.map((l) => l.dishId).filter((id) => /naan|roti|paratha|chapati|pav|dosa/.test(id));
 /** Every dish named in what they typed, read whole against today's menu. Who is eating is read separately. */
 const typedItems = (text: string): ItemMatch[] => readOrderItems(text, recentBreads());
 
+const newItemsId = () => `items-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+type Placed = "starters" | "mains" | "all" | null;
+
+/** "We already ordered the starters": which earlier plates that means, or null to ask when it could be either round. */
+function placedFrom(said: string, earlier: Placed): { course: Placed; ask: boolean } {
+  const c = placedClaim(said);
+  if (!c.claimed) return { course: earlier, ask: false };
+  const open = unplacedCourses();
+  if (c.course) return { course: c.course, ask: false };
+  if (open.length <= 1) return { course: open[0] ?? null, ask: false };
+  return { course: null, ask: true };
+}
+
 function start(initialText: string, voice: VoiceIntent | undefined, startCourse: RoundCourse | undefined) {
-  const base = getTable().party;
+  const table = getTable();
+  const base = table.party;
   let p = voice ? intentToParty(voice, base) : initialText ? parseNote(initialText, base) : base;
   if (startCourse === "mains") p = { ...p, course: "mains" };
+  const said = voice ? voice.transcript : initialText;
+  // One editable list per meal: a list still waiting for Add (typed at home, in Ask or here, in this tab or
+  // another) is picked up and changed, never replaced by a second one.
+  const pending = table.proposal && table.proposal.meal === table.session ? table.proposal : null;
   // Who is eating and what they named are both kept: "We are 2 vegetarians. 1 dal tadka, 2 butter naan" sets the
-  // party and lists every dish, not just the breads.
-  const items = voice ? matchItems(voice.items, recentBreads()) : initialText ? typedItems(initialText) : [];
-  return { p, items };
+  // party and lists every dish, not just the breads. "Jain" and "no garlic" go with the dish they were said for.
+  const fresh = voice ? matchItems(voice.items, recentBreads()) : initialText ? typedItems(initialText) : [];
+  let items: ItemMatch[];
+  let id = pending?.id ?? newItemsId();
+  if (pending && said) {
+    const changed = correctItems(pending.items, said, recentBreads());
+    items = mergeDiet(sameItems(changed, pending.items) && voice && fresh.length ? [...pending.items, ...readDiet(fresh, said, p)] : changed, said, p);
+    id = newItemsId();
+  } else items = pending ? pending.items : readDiet(fresh, said, p);
+  const placed = placedFrom(said, (pending?.placedCourse as Placed) ?? null);
+  return { p, items, id, from: pending?.from ?? said, placed };
 }
 
 export default function Planner({ initialText = "", course: startCourse, voice, voiceMs, onClose, onKuchBhi, onReviewOrder, onDesserts }: Props) {
   const table = useTable();
+  const { arm: armItems, guard: itemsGuard } = useTapGuard();
   const first = useRef<ReturnType<typeof start> | null>(null);
   if (!first.current) first.current = start(initialText, voice, startCourse);
   const [text, setText] = useState(initialText);
   const [party, setP] = useState<Party>(first.current.p);
   const [items, setItems] = useState<ItemMatch[]>(first.current.items);
-  const [itemsId, setItemsId] = useState(() => `items-${Date.now().toString(36)}`);
+  const [itemsId, setItemsId] = useState(first.current.id);
+  /** The meal this planner was opened for. A save after a new table was started is refused. */
+  const meal = useRef(getTable().session);
+  const [placedFor, setPlacedFor] = useState<Placed>(first.current.placed.course);
+  const [placedAsk, setPlacedAsk] = useState(first.current.placed.ask);
+  const [itemsNote, setItemsNote] = useState("");
   const [itemsDone, setItemsDone] = useState("");
   const [itemsError, setItemsError] = useState("");
   const [itemsAsk, setItemsAsk] = useState("");
   /** The request the items came from, kept as said so it can be edited. */
-  const [itemsFrom, setItemsFrom] = useState(initialText || voice?.transcript || "");
+  const [itemsFrom, setItemsFrom] = useState(first.current.from);
   const itemsSaving = useRef(false);
   const pencilRef = useRef<HTMLButtonElement>(null);
   const questionRef = useRef<HTMLDivElement>(null);
@@ -115,9 +149,12 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const update = (p: Party) => {
+  const update = (p: Party, nextItems?: ItemMatch[]) => {
     setP(p);
     setParty(p); // remembered for the table, so the order sheet and the next round see it
+    // Every dish on the list is checked again against who is eating, unless it is already saved.
+    if (nextItems) setItems(applyParty(nextItems, p));
+    else if (!getRound(itemsId)) setItems((prev) => (prev.length ? applyParty(prev, p) : prev));
   };
   /** After a note or an answer: Kuch bhi goes to the deck as soon as we know who can eat what. */
   const settle = (p: Party) => {
@@ -129,8 +166,14 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     setItems(list);
     setItemsDone("");
     setItemsError("");
+    setItemsNote("");
     setItemsFrom(from);
-    setItemsId(`items-${Date.now().toString(36)}`);
+    setItemsId(newItemsId());
+  };
+  const notePlaced = (said: string) => {
+    const pl = placedFrom(said, placedFor);
+    setPlacedFor(pl.course);
+    setPlacedAsk(pl.ask);
   };
   const closeEditor = () => {
     setEditing(false);
@@ -140,9 +183,10 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     const t = text.trim();
     if (!t) return;
     // The whole request again: dishes and who is eating are both read from it.
-    const list = typedItems(t);
-    if (list.length) showItems(list, t);
     const p = parseNote(t, party);
+    const list = readDiet(typedItems(t), t, p);
+    if (list.length) showItems(list, t);
+    notePlaced(t);
     closeEditor();
     settle(p);
   };
@@ -150,24 +194,44 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
   const correct = () => {
     const t = itemsAsk.trim();
     if (!t) return;
-    setItems(correctItems(items, t, recentBreads()));
+    const p0 = parseNote(t, party);
+    const p = summary(p0) !== summary(party) ? { ...p0, note: party.note } : party;
+    const next = mergeDiet(correctItems(items, t, recentBreads()), t, p);
     setItemsDone("");
     setItemsError("");
-    setItemsId(`items-${Date.now().toString(36)}`);
     setItemsAsk("");
-    const p = parseNote(t, party);
-    if (summary(p) !== summary(party)) update({ ...p, note: party.note });
+    notePlaced(t);
+    // Nothing it could place: the list stays as it was, editable, and says so.
+    if (sameItems(next, items) && p === party && !placedClaim(t).claimed) return setItemsNote("I couldn't tell which dish to change, so your list is the same. Try a dish name, like “Kadai Paneer instead of Paneer Butter Masala”.");
+    setItemsNote("");
+    setItemsId(newItemsId());
+    if (p !== party) update(p, next);
+    else setItems(next);
   };
   const heard = (v: VoiceIntent) => {
     setText(v.transcript);
-    const list = matchItems(v.items, recentBreads());
-    if (list.length) showItems(list, v.transcript);
     const p = intentToParty(v, party);
+    const list = readDiet(matchItems(v.items, recentBreads()), v.transcript, p);
+    // A spoken change to the list on screen changes only what it names, the same as typing it.
+    if (items.length && !getRound(itemsId)) {
+      const changed = mergeDiet(correctItems(items, v.transcript, recentBreads()), v.transcript, p);
+      if (!sameItems(changed, items)) {
+        setItems(changed);
+        setItemsId(newItemsId());
+      } else if (list.length) showItems(list, v.transcript);
+    } else if (list.length) showItems(list, v.transcript);
+    notePlaced(v.transcript);
     setEditing(false);
     if (p !== party) settle(p);
   };
   const mic = useVoiceNote({ context: course === "mains" ? (items.length ? "breads" : "mains") : table.rounds.length ? "topup" : "table", onIntent: heard });
   const pending = Boolean(text.trim()) && text.trim() !== party.note;
+
+  // The list waiting for Add is kept with the meal, so Ask at home, a reload or another tab sees the same one.
+  useEffect(() => {
+    if (getRound(itemsId)) return;
+    setProposal(items.length ? { id: itemsId, from: itemsFrom, items, placedCourse: placedFor } : null, meal.current);
+  }, [items, itemsId, itemsFrom, placedFor]);
 
   const spent = table.rounds.reduce((s, r) => s + r.adds.reduce((t, a) => t + (DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty, 0), 0);
 
@@ -362,41 +426,79 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
   const itemsSum = sumItems(items);
   const portions = ready_.reduce((t, i) => t + i.qty, 0);
   const savedItems = getRound(itemsId, table);
+  // Once a round is saved the screen is about that round: no second people control, no appetite question,
+  // no regenerate box. Planning again stays one quiet button beside the pencil.
+  const roundSaved = Boolean(roundId && roundAdded(roundId));
+  const questionShown = items.length > 0 || roundSaved || (editing && ready.ask === "people") ? null : question;
+  const split = splitPlaced(table);
+  /** "Not for a Jain diner", "Someone eats non-veg": the dish stays as served and the party is corrected. */
+  const keepLine = (n: number) => {
+    const i = items[n];
+    const kept = keepAsServed(items, n);
+    if (i.conflict?.kind === "jain" && i.diet?.jain === "party") return update({ ...party, jain: Math.max(0, party.jain - 1) }, kept);
+    if (i.conflict?.kind === "veg") {
+      const head = headcount(party);
+      return update({ ...party, allVeg: false, veg: Math.max(0, Math.min(party.veg, head - 1)), others: "both", eatsChicken: true, total: party.total ?? head }, kept);
+    }
+    setItems(kept);
+  };
   const addItems = () => {
     if (itemsSaving.current || unsettled(items) || !ready_.length) return;
     itemsSaving.current = true;
     try {
-      const r = addLines(ready_.map((i) => ({ dishId: i.dishId!, qty: i.qty, who: i.person, price: DISH_BY_ID[i.dishId!].price })), {
+      const r = addLines(ready_.map((i) => ({ dishId: i.dishId!, qty: i.qty, who: i.person, price: DISH_BY_ID[i.dishId!].price, prep: i.prep ?? null, note: i.note ?? null })), {
         id: itemsId,
         title: ready_.length === 1 ? DISH_BY_ID[ready_[0].dishId!].name : `${ready_.length} dishes`,
         // Curries, breads and rice are a mains round, so the table isn't invited to "Explore mains" again.
         course: course === "mains" || ready_.some((i) => ["main", "bread", "side"].includes(DISH_BY_ID[i.dishId!].course)) ? "mains" : "extras",
+        meal: meal.current,
       });
-      if (r.ok || r.problem === "duplicate") {
+      if (r.ok || (r.problem === "duplicate" && getRound(itemsId))) {
+        // "We already ordered the starters with our server": marked after the add, as its own step, so
+        // undoing these dishes leaves the earlier plates marked as ordered.
+        if (r.ok && placedFor) markPlaced(placedFor, itemsId);
+        armItems();
         setItemsError("");
         setItemsDone(`${ready_.length} ${ready_.length === 1 ? "dish" : "dishes"} saved.`);
       } else {
         const name = r.dishId ? DISH_BY_ID[r.dishId]?.name : "A dish";
-        setItemsError(r.problem === "unavailable" || r.problem === "unknown" ? `${name} isn't on today's menu any more. Nothing was saved.` : r.problem === "price" ? `The price of ${name} changed. Nothing was saved.` : "These weren't saved. Your list is still here.");
+        setItemsError(r.problem === "stale" ? "A new table was started, so this list wasn't saved." : r.problem === "unavailable" || r.problem === "unknown" ? `${name} isn't on today's menu any more. Nothing was saved.` : r.problem === "price" ? `The price of ${name} changed. Nothing was saved.` : "These weren't saved. Your list is still here.");
       }
     } finally {
       setTimeout(() => { itemsSaving.current = false; }, 350);
     }
   };
   const itemsCard = items.length > 0 && (
-    <div className="question items-preview">
+    <div className="question items-preview" {...itemsGuard}>
       {savedItems ? (
         <>
           <h3 tabIndex={-1} ref={(el) => { if (el && itemsDone) el.focus(); }}><Check /> {savedItems.adds.length} {savedItems.adds.length === 1 ? "dish" : "dishes"} saved</h3>
           <ul className="items-list">
-            {savedItems.adds.map((a, n) => (
-              <li key={n}><span>{a.qty} × {DISH_BY_ID[a.dishId]?.name}</span><span className="num">{money((DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty)}</span></li>
-            ))}
+            {savedItems.adds.map((a, n) => {
+              const req = lineRequest(a);
+              return (
+                <li key={n}>
+                  <span>{a.qty} × {DISH_BY_ID[a.dishId]?.name}{req && <span className="line-prep">{req}</span>}</span>
+                  <span className="num">{money((DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty)}</span>
+                </li>
+              );
+            })}
           </ul>
-          <p className="bill-row total"><span>Table total</span><strong className="num">{money(foodTotal(table))}</strong></p>
+          {split.earlier.length > 0 ? (
+            <>
+              <p className="bill-row"><span>New request</span><strong className="num">{money(sumLines(split.fresh))}</strong></p>
+              <p className="bill-row"><span>Already ordered with server</span><span className="num">{money(sumLines(split.earlier))}</span></p>
+              <p className="bill-row total"><span>Meal subtotal</span><strong className="num">{money(foodTotal(table))}</strong></p>
+            </>
+          ) : (
+            <p className="bill-row total"><span>Table total</span><strong className="num">{money(foodTotal(table))}</strong></p>
+          )}
           <p className="small">Show your server to place the order.</p>
           <div className="saved-actions">
             {onReviewOrder && <button type="button" className="primary" onClick={onReviewOrder}>Review order</button>}
+            {savedItems.course === "mains" && onDesserts && !table.rounds.some((r) => r.course === "dessert") && (
+              <button type="button" className="secondary" onClick={() => nextCourse("desserts")}>Add dessert</button>
+            )}
             <button type="button" className="link" onClick={() => { undoRound(itemsId); setItemsDone(""); }}>Undo</button>
           </div>
           <p className="sr-only" role="status">{itemsDone}</p>
@@ -409,12 +511,26 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
             {items.map((i, n) => {
               const d = i.dishId ? DISH_BY_ID[i.dishId] : null;
               const alt = i.alt ? DISH_BY_ID[i.alt] : null;
-              if (i.skipped) return <li key={n} className="muted"><span>{i.qty} × {i.phrase}: skipped</span></li>;
+              if (i.skipped) return <li key={n} className="muted"><span>{i.qty} × {d?.name ?? i.phrase}: skipped</span></li>;
+              const req = d && !i.conflict ? lineRequest({ dishId: d.id, prep: i.prep, note: i.note }) : null;
+              const fit = i.conflict?.alt ? DISH_BY_ID[i.conflict.alt] : null;
               return (
                 <li key={n}>
-                  {d ? (
+                  {d && i.conflict ? (
+                    <div className="missing">
+                      <p><strong>{i.qty} × {d.name}</strong> is on hold. {i.conflict.text}</p>
+                      <div className="chips">
+                        {fit && <button type="button" className="chip" onClick={() => setItems(useFitting(items, n))}>Use {fit.name}{i.conflict.altPrep ? " (Jain)" : ""} · {money(fit.price * i.qty)}</button>}
+                        <button type="button" className="chip" onClick={() => setItems(skipItem(items, n))}>Skip this item</button>
+                        <button type="button" className="chip" onClick={() => keepLine(n)}>{i.conflict.keepLabel}</button>
+                      </div>
+                    </div>
+                  ) : d ? (
                     <>
-                      <span>{i.qty} × {d.name}{i.insteadOf ? <span className="muted"> · instead of {i.insteadOf}</span> : null}{i.person ? ` · ${i.person}` : ""}</span>
+                      <span>
+                        {i.qty} × {d.name}{i.insteadOf ? <span className="muted"> · instead of {i.insteadOf}</span> : null}{i.person ? ` · ${i.person}` : ""}
+                        {req && <span className="line-prep">{req}</span>}
+                      </span>
                       <span className="num">{money(d.price * i.qty)}</span>
                     </>
                   ) : i.missing ? (
@@ -440,12 +556,25 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
               );
             })}
           </ul>
+          {placedAsk && (
+            <div className="missing">
+              <p>Which plates did you already order with your server?</p>
+              <div className="chips">
+                {unplacedCourses().map((c) => (
+                  <button key={c} type="button" className="chip" onClick={() => { setPlacedFor(c); setPlacedAsk(false); }}>{c === "starters" ? "The starters" : "The mains"}</button>
+                ))}
+                <button type="button" className="chip" onClick={() => { setPlacedFor("all"); setPlacedAsk(false); }}>Everything so far</button>
+              </div>
+            </div>
+          )}
+          {placedFor && !placedAsk && <p className="tiny muted">Your earlier {placedFor === "all" ? "plates" : placedFor} will show as already ordered with your server.</p>}
+          {itemsNote && <p className="note" role="status">{itemsNote}</p>}
           {itemsError && <p className="note" role="alert">{itemsError}</p>}
           <div className="note-actions">
-            <button type="button" className="primary" disabled={!ready_.length || unsettled(items)} onClick={addItems}>
+            <button type="button" className="primary" disabled={!ready_.length || unsettled(items) || placedAsk} onClick={addItems}>
               {unsettled(items) ? "Choose above to add" : `${itemsError ? "Retry" : "Add"} ${ready_.length} ${ready_.length === 1 ? "dish" : "dishes"} · ${money(itemsSum)}`}
             </button>
-            <button type="button" className="secondary" onClick={() => setItems([])}>Not now</button>
+            <button type="button" className="secondary" onClick={() => { setItems([]); setPlacedFor(null); setPlacedAsk(false); }}>Not now</button>
           </div>
           {ready_.length > 1 && <p className="tiny muted">{ready_.length} dishes, {portions} portions. Prices from today&apos;s menu.</p>}
           <form className="change-row" onSubmit={(e) => { e.preventDefault(); correct(); }}>
@@ -476,7 +605,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
 
         <div ref={askRef} style={{ scrollMarginTop: 12 }}>
           {itemsCard}
-          <div ref={questionRef} tabIndex={-1} className="question-slot">{question}</div>
+          <div ref={questionRef} tabIndex={-1} className="question-slot">{questionShown}</div>
         </div>
 
         {editing && (
@@ -553,15 +682,20 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
           </div>
         )}
 
-        <div className="plan-start">
-          {/* Once a plan is on screen, its Add is the main action and planning again is the quieter one. */}
-          <button type="button" className={response ? "secondary wide" : "primary wide"} disabled={!canPlan || streaming} onClick={plan}>
-            {streaming ? "Planning…" : response ? `Plan ${course} again` : `Plan ${course}`}
-          </button>
-          <button type="button" className="link wide" onClick={() => settle({ ...party, kuchBhi: true })}>
-            Kuch bhi? You decide.
-          </button>
-        </div>
+        {/* Named dishes go straight to Add, so there is nothing to plan beside them. */}
+        {items.length === 0 && (
+          <div className="plan-start">
+            {/* Once a plan is on screen, its Add is the main action and planning again is the quieter one. */}
+            <button type="button" className={response ? "secondary wide" : "primary wide"} disabled={!canPlan || streaming} onClick={plan}>
+              {streaming ? "Planning…" : response ? `Plan ${course} again` : `Plan ${course}`}
+            </button>
+            {!roundSaved && (
+              <button type="button" className="link wide" onClick={() => settle({ ...party, kuchBhi: true })}>
+                Kuch bhi? You decide.
+              </button>
+            )}
+          </div>
+        )}
 
         <div ref={planRef} style={{ scrollMarginTop: 12 }}>
           {error && <p className="note">{error}</p>}
@@ -586,7 +720,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
                   }}
                 />
               </PlanContext.Provider>
-              {!streaming && response && (
+              {!streaming && response && !roundSaved && (
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <input className="text" value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && refine(ask)} placeholder="Change something, like “no prawns”" aria-label="Change the round" />
                   <button type="button" className="secondary" onClick={() => refine(ask)} disabled={!ask.trim()}>Change</button>

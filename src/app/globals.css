@@ -230,6 +230,10 @@ textarea:focus, .text:focus { border-color: var(--brand); outline: none; }
 .refine { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .plan-actions { margin-top: 14px; }
 .plan-actions .tiny { text-align: center; margin: 8px 0 0; }
+/* Update and Cancel sit 12px apart and look different, so a quick second tap can't land on the other one. */
+.plan-actions.editing { display: grid; gap: 12px; }
+.plan-actions.editing .secondary { border-color: var(--ms-muted); color: var(--curry); }
+.plan-actions.editing .tiny { margin: 0; }
 .added { background: var(--mango-soft); border-radius: 12px; padding: 12px; margin: 0; font-weight: 650; }
 .loading { padding: 18px; }
 .skeleton { height: 64px; border-radius: 12px; background: linear-gradient(90deg, var(--mango-soft), #fff, var(--mango-soft)); background-size: 200% 100%; animation: shimmer 1.2s infinite; margin: 10px 0; }

@@ -61,7 +61,7 @@ test("french fries are never 'Everyone' at a mixed Jain table", () => {
 });
 
 test("Jain kothimbir vadi keeps its preparation through draft, usual and reorder, apart from a regular plate", () => {
-  const note = "Jain: Use a separate ginger- and garlic-free batter and Jain chutney.";
+  const note = "Jain: Use a separate ginger- and garlic-free batter and Jain chutney";
   assert.equal(prepNote("kothimbir-vadi", "jain"), note);
   addDish("kothimbir-vadi", 1, null, "jain");
   addDish("kothimbir-vadi");

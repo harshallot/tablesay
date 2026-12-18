@@ -208,6 +208,18 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
   if (included) p.overlapAsk = false;
   if (isNaN(veg) && (!isNaN(jain) || !isNaN(vegan))) p.veg = Math.max(p.veg, p.jain + p.vegan);
 
+  // "Two of us, both Jain": everyone at the table is Jain, so everyone is veg too. "Both" here is not "eats both".
+  if (/\b(?:both|all|sab|sabhi|everyone(?: is)?|we'?re all|we are all|all of us)(?: are| hain| hai)? jains?\b/.test(t)) {
+    const n = Math.max(p.total ?? 0, p.veg, p.jain, 1);
+    p.jain = n;
+    p.veg = n;
+    p.allVeg = true;
+    p.rest = null;
+    p.others = null;
+    p.eatsChicken = false;
+    p.overlapAsk = false;
+  }
+
   const noChicken = /\b(?:chicken|meat|non[- ]?veg) (?:nahi|nahin|mat|not)\b|\bno (?:chicken|meat|non[- ]?veg)\b/.test(t);
   if (/\b(all|sab|sabhi|pure|everyone(?: is)?|we're all|we are all) ?veg(?:etarian)?\b|\bno meat\b|\bvegetarian table\b/.test(t) || (noChicken && /\bveg\b/.test(t) && isNaN(nonveg))) {
     p.allVeg = true;
@@ -272,7 +284,7 @@ export function summary(p: Party): string {
   const rest = restCount(p);
   const bits = [
     n ? `${n} ${n === 1 ? "person" : "people"}${p.total === null && !p.allVeg ? " so far" : ""}` : "",
-    p.allVeg ? "All veg" : p.veg ? `${p.veg} veg${p.jain || p.vegan ? ` (${[p.jain ? `${p.jain} Jain` : "", p.vegan ? `${p.vegan} vegan` : ""].filter(Boolean).join(", ")} included)` : ""}` : "",
+    p.allVeg ? (p.jain && p.jain >= p.veg ? "All Jain" : "All veg") : p.veg ? `${p.veg} veg${p.jain || p.vegan ? ` (${[p.jain ? `${p.jain} Jain` : "", p.vegan ? `${p.vegan} vegan` : ""].filter(Boolean).join(", ")} included)` : ""}` : "",
     p.allVeg || !rest ? "" : p.others === "both" ? `${rest} chicken & veg` : p.others === "chicken" ? `${rest} chicken only` : p.others === "mixed" ? `${p.mixedBoth} both, ${rest - p.mixedBoth} chicken only` : p.eatsChicken ? `${rest} eat chicken` : "",
     p.kids ? `${p.kids} ${p.kids === 1 ? "kid" : "kids"} included` : "",
     p.course === "starters" ? "Starters" : p.course === "mains" ? "Mains" : p.course === "meal" ? "Full meal" : "",

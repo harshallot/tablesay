@@ -9,7 +9,9 @@ import { OrderBar } from "@/components/OrderBar";
 import { RESTAURANT, type Dish } from "@/data/menu";
 import type { RoundCourse } from "@/lib/candidates";
 import { useLang, useStrings } from "@/lib/useLang";
-import { hydrateTable, type Prep } from "@/lib/table";
+import { getTable, hydrateTable, useTable, type Prep } from "@/lib/table";
+import { asksForItems } from "@/lib/orderText";
+import { planStore } from "@/lib/stores";
 import type { VoiceIntent } from "@/lib/voiceIntent";
 import type { DishSaved } from "@/components/DishSheet";
 
@@ -42,6 +44,15 @@ export default function TablePage() {
   const openDish = useCallback((d: Dish, prep?: Prep | null) => setOverlay({ kind: "dish", id: d.id, prep }), []);
   const lang = useLang();
   const t = useStrings();
+  // Sheets belong to one meal: a new table, here or in another tab, starts them fresh.
+  const meal = useTable().session;
+  useEffect(() => planStore.set({}), [meal]);
+  /** Dishes asked for by name, a change to the list waiting for Add, or "already ordered": one editable list. */
+  const routeText = useCallback((text = "") => {
+    const tb = getTable();
+    const pending = Boolean(tb.proposal && tb.proposal.meal === tb.session);
+    setOverlay(text && asksForItems(text, pending) ? { kind: "planner", text } : { kind: "guide", text });
+  }, []);
 
   useEffect(() => {
     hydrateTable(RESTAURANT.defaultTable);
@@ -69,11 +80,12 @@ export default function TablePage() {
         </div>
       </header>
       <HelpBand
-        onType={(text) => setOverlay({ kind: "guide", text })}
+        onType={routeText}
         onVoice={(voice, voiceMs) => setOverlay({ kind: "planner", text: voice.transcript, voice, voiceMs })}
         onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
         onSweets={() => setOverlay({ kind: "sweets" })}
         onOrder={() => setOverlay({ kind: "order" })}
+        onMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })}
       />
       <MenuList onOpen={openDish} onSweets={() => setOverlay({ kind: "sweets" })} />
       <OrderBar onOpen={() => setOverlay({ kind: "order" })} />
@@ -81,6 +93,7 @@ export default function TablePage() {
       {/* The guide stays mounted under a dish sheet opened from it, so its view and anything saved survive. */}
       {(overlay.kind === "guide" || (overlay.kind === "dish" && overlay.back === "guide")) && (
         <Guide
+          key={meal}
           initialText={overlay.kind === "guide" ? overlay.text : guideText}
           covered={overlay.kind === "dish"}
           saved={dishSaved}
@@ -102,6 +115,7 @@ export default function TablePage() {
       {overlay.kind === "order" && <OrderSheet onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
       {overlay.kind === "planner" && (
         <Planner
+          key={meal}
           initialText={overlay.text}
           course={overlay.course}
           voice={overlay.voice}

@@ -13,7 +13,9 @@ import {
   ShareMapProps, ShareRowProps,
 } from "./spec";
 import { clearOverrides, dropPick, hasOverrides, matchPicks, restorePicks, setOverride, setPick, snapshotPicks, usePicks, usePlanContext, usePlanLines, type Picks } from "./stores";
-import { addLines, declineOffer, foodTotal, getRound, replaceRound, roundPlates, roundTotal, undoRound, useTable } from "./table";
+import { addLines, declineOffer, foodTotal, getRound, lineRequest, replaceRound, roundPlates, roundTotal, undoRound, useTable } from "./table";
+import { useTapGuard } from "./tapGuard";
+import { pieceLine } from "./shareCopy";
 import { Check } from "@/components/icons";
 
 function renderList(value: unknown, renderNode: (v: unknown) => React.ReactNode) {
@@ -120,6 +122,7 @@ const ShareMap = defineComponent({
     const ctx = usePlanContext();
     if (!shared || !ctx || !shared.byKind.length) return null;
     const each = ctx.party.piecesEach;
+    const eaters = Math.max(0, headcount(ctx.party) - allergyGuests(ctx.party));
     const allPieces = shared.lines.every((l) => DISH_BY_ID[l.dishId]?.pieces && !shared.estimate);
     return (
       <section className="card share">
@@ -149,9 +152,7 @@ const ShareMap = defineComponent({
           </p>
         )}
         <p className="muted small">
-          {allPieces
-            ? `${shared.totalPieces} pieces in all, about ${amount(each)} each.`
-            : "Plates without a piece count are estimated from how many they serve."}{" "}
+          {allPieces ? pieceLine(shared.totalPieces, each, eaters) : "Plates without a piece count are estimated from how many they serve."}{" "}
           You can change {amount(each)} a head in the order summary.
         </p>
       </section>
@@ -250,6 +251,7 @@ const MealPlan = defineComponent({
     const [said, setSaid] = useState("");
     const saving = useRef(false);
     const headRef = useRef<HTMLHeadingElement>(null);
+    const { arm, guard } = useTapGuard();
     const plates = lines.reduce((s, l) => s + l.qty, 0);
     const busy = streaming || Boolean(ctx?.checking);
     const kept = ctx ? allergyGuests(ctx.party) : 0;
@@ -275,6 +277,7 @@ const MealPlan = defineComponent({
       if (!ctx) return;
       const r = addLines(adds(), { id: ctx.roundId, title, course: ctx.course });
       if (r.ok || r.problem === "duplicate") {
+        arm();
         setError("");
         setSaid(`${plates} ${COURSE_WORD[ctx.course][plates === 1 ? 0 : 1]} saved.`);
       } else setError(addProblem(r.problem, r.dishId));
@@ -283,6 +286,7 @@ const MealPlan = defineComponent({
       if (!ctx) return;
       const r = replaceRound(ctx.roundId, adds());
       if (r.ok || r.problem === "unchanged") {
+        arm();
         setEditing(false);
         setSnap(null);
         setError("");
@@ -295,13 +299,16 @@ const MealPlan = defineComponent({
       matchPicks(round.adds);
       setSaid("");
       setError("");
+      arm();
       setEditing(true);
     };
     const cancel = () => {
       if (snap) restorePicks(snap);
       setSnap(null);
       setError("");
+      arm();
       setEditing(false);
+      setSaid("No changes made.");
     };
     const undoIt = () => {
       if (!ctx) return;
@@ -340,7 +347,7 @@ const MealPlan = defineComponent({
               <ul className="saved-lines">
                 {round.adds.map((a, i) => (
                   <li key={`${a.dishId}-${a.prep ?? ""}-${i}`}>
-                    <span>{a.qty} × {DISH_BY_ID[a.dishId]?.name}{a.prep ? <span className="muted"> · {a.prep === "jain" ? "Jain" : "Vegan"}</span> : null}</span>
+                    <span>{a.qty} × {DISH_BY_ID[a.dishId]?.name}{lineRequest(a) ? <span className="line-prep">{lineRequest(a)}</span> : null}</span>
                     <span className="num">{money((DISH_BY_ID[a.dishId]?.price ?? 0) * a.qty)}</span>
                   </li>
                 ))}
@@ -348,7 +355,7 @@ const MealPlan = defineComponent({
               {table.rounds.length > 1 && <p className="bill-row"><span>This round</span><strong className="num">{money(savedTotal)}</strong></p>}
               <p className="bill-row total"><span>Table total</span><strong className="num">{money(foodTotal(table))}</strong></p>
               <p className="small">Show your server to place the order.</p>
-              <div className="saved-actions">
+              <div className="saved-actions" {...guard}>
                 {ctx.onReviewOrder && <button type="button" className="primary" onClick={ctx.onReviewOrder}>Review order</button>}
                 <button type="button" className="secondary" onClick={startEdit}>Edit round</button>
                 <button type="button" className="link" onClick={undoIt}>Undo</button>
@@ -357,7 +364,7 @@ const MealPlan = defineComponent({
             {nextOffered && (
               <section className="next-course">
                 <h3>{nextKind === "mains" ? "Ready for mains?" : "Something sweet after?"}</h3>
-                <div className="saved-actions">
+                <div className="saved-actions" {...guard}>
                   <button type="button" className="secondary" onClick={() => ctx.onNextCourse!(nextKind)}>{nextKind === "mains" ? "Explore mains" : "See desserts"}</button>
                   <button type="button" className="link" onClick={() => { declineOffer(`next-${nextKind}`); ctx.onLater?.(); }}>We&apos;ll decide later</button>
                 </div>
@@ -366,7 +373,7 @@ const MealPlan = defineComponent({
           </>
         )}
         {ctx && !saved && (
-          <div className="plan-actions">
+          <div className={editing && round ? "plan-actions editing" : "plan-actions"} {...guard}>
             {error && <p className="note" role="alert">{error}</p>}
             {editing && round ? (
               <>
