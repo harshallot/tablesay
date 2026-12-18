@@ -141,6 +141,11 @@ const USUAL_KEY = `${RESTAURANT.storagePrefix}:usual`;
 const LEGACY_USUAL_KEY = "kesar-lantern-usual";
 
 let failWrites = 0;
+let race: (() => void) | null = null;
+/** Test hook: run `fn` (another tab's change) after this tab has read the table but before it writes. */
+export function __raceBeforeWrite(fn: () => void) {
+  race = fn;
+}
 /** Test hook: the next `n` saves fail as if storage were full. */
 export function __failWrites(n: number) {
   failWrites = n;
@@ -231,6 +236,11 @@ function run(op: Op, undoable: boolean): OpResult {
   if (!r.ok) return r;
   if (r.next === s) return { ok: true, rev: s.rev, label: null };
   const next = sealed(r.next, s, op);
+  if (race) {
+    const f = race;
+    race = null;
+    f();
+  }
   if (!write(next)) return { ok: false, problem: "storage" };
   if (undoable && r.label) {
     history.push({ label: r.label, before: s, after: next });
@@ -1078,6 +1088,7 @@ export function __resetTable() {
   hydrated = false;
   temporary = false;
   failWrites = 0;
+  race = null;
 }
 /** Test hook: read the saved table as if this tab had just loaded (a second tab, or a reload). */
 export function __hydrateForTest(table: string = RESTAURANT.defaultTable) {
