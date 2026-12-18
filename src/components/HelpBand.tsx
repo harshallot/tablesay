@@ -88,8 +88,12 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
   const room = cap === null ? null : table.party.budgetScope === "round" ? null : cap - food;
   // The arrival hint is worked out once. If the table saved its first round since then, the large welcome
   // would ask them to start again, so a table in use always gets the quiet running view.
-  const shown: HomeHint | null = hint === "welcome" && inUse ? "resume" : hint;
-  const returning = shown !== null && shown !== "welcome" && inUse && v.phase === "ready";
+  // A running total is only worth showing once something is on the table: dishes, drinks or who's eating.
+  // A declined suggestion or a saved idea alone keeps the welcome, so the home never reads "₹0 so far".
+  const hasOrder = table.lines.length > 0 || table.bar.length > 0 || people > 0;
+  const shown: HomeHint | null = hint === "welcome" && hasOrder ? "resume" : hint;
+  const returning =
+    shown !== null && shown !== "welcome" && inUse && v.phase === "ready" && (hasOrder || shown === "confirm-continuation");
   // Only starters so far: say so, and offer mains without opening anything they put off.
   const startersOnly = draftStage(table) === "starters" && (shown === "resume" || shown === "offer-mains");
   const stale = shown === "confirm-continuation";

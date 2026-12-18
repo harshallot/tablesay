@@ -434,3 +434,10 @@ select { font: inherit; min-height: 40px; border-radius: var(--r-control); borde
 .card-stepper button { width: 36px; height: 36px; border: 0; background: none; color: inherit; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; }
 .card-stepper .num { min-width: 18px; text-align: center; font-weight: 700; }
 @media (max-width: 359px) { .dish-grid { gap: 16px 10px; } .card-photo { height: 120px; } .card-add, .card-stepper { top: 80px; } }
+
+/* New request / Already ordered: label left, amount right, with a 44px tap row for the collapsed part. */
+.order-split,.staff-section{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.order-earlier>summary,.staff-earlier>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer;list-style:none}
+.order-earlier>summary::-webkit-details-marker,.staff-earlier>summary::-webkit-details-marker{display:none}
+.order-earlier>summary>span:first-child::before,.staff-earlier>summary>span:first-child::before{content:"▸";display:inline-block;width:1em;transition:transform .15s}
+.order-earlier[open]>summary>span:first-child::before,.staff-earlier[open]>summary>span:first-child::before{transform:rotate(90deg)}
