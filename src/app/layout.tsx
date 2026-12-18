@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Jagah thodi hai. Menu bada hai. A table menu that helps a group order, built with OpenUI for Burn the Chat.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#FFFAF0" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#C0391F" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

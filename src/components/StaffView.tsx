@@ -3,7 +3,7 @@
 // working language; a line in the guest's language says what is happening.
 import { useEffect, useRef } from "react";
 import { DISH_BY_ID, RESTAURANT } from "@/data/menu";
-import { ALLERGEN_WORDS, strings } from "@/lib/i18n";
+import { ALLERGEN_WORDS, strings, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/useLang";
 import { foodTotal, prepNote, useTable } from "@/lib/table";
 import { money } from "./marks";
@@ -43,7 +43,7 @@ export function ServerView({ onClose }: { onClose: () => void }) {
             return (
               <li key={l.key}>
                 <div className="staff-line"><b>{l.qty} × {d.name}</b><span className="num">{money(d.price * l.qty)}</span></div>
-                {d.pieces ? <div className="small muted">{d.pieces * l.qty} pieces</div> : null}
+                {d.pieces ? <div className="small muted">{d.pieces * l.qty} pieces{l.qty > 1 ? ` in ${l.qty} portions` : ""}</div> : null}
                 {note && <div className="staff-prep">{note}. Requested, kitchen to confirm.</div>}
               </li>
             );
@@ -62,10 +62,10 @@ export function AllergyQuestion({ allergens, dishIds, onClose }: { allergens: st
   const t = strings(lang);
   const en = strings("en");
   const back = useEscape(onClose);
-  const word = (a: string, l: "en" | "es") => ALLERGEN_WORDS[l][a] ?? a;
+  const word = (a: string, l: Lang) => ALLERGEN_WORDS[l][a] ?? a;
   const names = dishIds.map((id) => DISH_BY_ID[id]?.name).filter(Boolean).join(" and ") || "the dishes they choose";
   const enA = allergens.map((a) => word(a, "en")).join(" and ");
-  const guestA = allergens.map((a) => word(a, lang)).join(lang === "es" ? " y " : " and ");
+  const guestA = allergens.map((a) => word(a, lang)).join(" and ");
   return (
     <div className="sheet-backdrop staff-backdrop">
       <div className="sheet full staff" role="dialog" aria-modal="true" aria-labelledby="ask-title">

@@ -1,8 +1,20 @@
 "use client";
-// Tap once, speak, tap Done. One mic stream per attempt, opened only after the tap, closed on every exit.
+// Tap once and speak. A pause after speech ends the note (Done still works, and is the only way in a loud
+// room). One mic stream per attempt, opened only after the tap, closed on every exit. The same stream feeds
+// the recorder and a level meter; the meter is for visuals and endpointing only and never sends anything.
 // The clip stays in memory for a retry for two minutes at most, and is never stored or logged.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VoiceContext, VoiceIntent } from "./voiceIntent";
+import { createEndpointer, rmsFromBytes, type EndpointConfig } from "./voice/endpointer";
+
+/** The handoff's capture states, for the view and the motion work. */
+export type CaptureState =
+  | "idle" | "requesting" | "listening" | "speaking" | "pausing" | "finishing" | "processing"
+  | "ready" | "needs-clarification" | "needs-review" | "no-speech" | "unavailable" | "error" | "cancelled";
+export type Listen = "waiting" | "speaking" | "pausing";
+
+/** Tunable without a code change: NEXT_PUBLIC_VOICE_QUIET_MS (try 900, 1200, 1600). */
+const QUIET_MS = Number(process.env.NEXT_PUBLIC_VOICE_QUIET_MS) || 1200;
 
 export type Phase = "ready" | "starting" | "recording" | "held" | "sending" | "empty" | "failed";
 export type Problem =
@@ -31,15 +43,23 @@ export const canRetry = (p: Problem | null) => p === "offline" || p === "timeout
 
 const TYPES = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
 
-export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onIntent: (v: VoiceIntent, doneToSummaryMs: number) => void }) {
+export function useVoiceNote({ context, onIntent, endpoint }: { context: VoiceContext; onIntent: (v: VoiceIntent, doneToSummaryMs: number) => void; endpoint?: Partial<EndpointConfig> }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [phase, setPhase] = useState<Phase>("ready");
+  const [listen, setListen] = useState<Listen>("waiting");
+  const [pause01, setPause01] = useState(0);
+  const [noisy, setNoisy] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const raf = useRef<number | null>(null);
+  const levelSubs = useRef(new Set<(rms01: number) => void>());
+  const cfg = useRef(endpoint);
+  cfg.current = endpoint;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [seconds, setSeconds] = useState(0);
   const attempt = useRef(0);
   const stream = useRef<MediaStream | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
-  const why = useRef<"done" | "cap" | "interrupt" | "cancel">("cancel");
+  const why = useRef<"done" | "cap" | "interrupt" | "cancel" | "nospeech">("cancel");
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const clip = useRef<{ wav: Blob | null; raw: Blob; until: number } | null>(null);
   const inflight = useRef<AbortController | null>(null);
@@ -59,8 +79,19 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
   const closeMic = useCallback(() => {
     if (tick.current) clearInterval(tick.current);
     tick.current = null;
+    if (raf.current !== null) cancelAnimationFrame(raf.current);
+    raf.current = null;
+    levelSubs.current.forEach((f) => f(0));
+    void audio.current?.close().catch(() => {});
+    audio.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
+  }, []);
+
+  /** Level frames (RMS, 0 to 1) for the meter. Visuals only: it can never start capture or send data. */
+  const subscribeLevel = useCallback((f: (rms01: number) => void) => {
+    levelSubs.current.add(f);
+    return () => void levelSubs.current.delete(f);
   }, []);
 
   const forget = useCallback(() => { clip.current = null; }, []);
@@ -156,6 +187,20 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
     forget();
     setProblem(null);
     setSeconds(0);
+    setListen("waiting");
+    setPause01(0);
+    setNoisy(false);
+    // iOS Safari only lets audio start inside the tap, so the meter's context is made before the mic prompt.
+    let ctx: AudioContext | null = null;
+    try {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AC) {
+        ctx = new AC();
+        void ctx.resume().catch(() => {});
+      }
+    } catch {
+      ctx = null; // no meter: the note still works with Done
+    }
     const MR = typeof window !== "undefined" ? window.MediaRecorder : undefined;
     if (!navigator.mediaDevices?.getUserMedia || !MR) {
       setProblem("unsupported");
@@ -167,6 +212,7 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
     try {
       s = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
+      void ctx?.close().catch(() => {});
       if (mine !== attempt.current) return;
       const n = (e as DOMException)?.name;
       setProblem(n === "NotAllowedError" || n === "SecurityError" ? "denied" : n === "NotFoundError" || n === "OverconstrainedError" ? "nomic" : n === "NotReadableError" || n === "AbortError" ? "micbusy" : "unsupported");
@@ -176,9 +222,21 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
     // Permission can resolve after Cancel: close that stream at once.
     if (mine !== attempt.current) {
       s.getTracks().forEach((t) => t.stop());
+      void ctx?.close().catch(() => {});
       return;
     }
     stream.current = s;
+    audio.current = ctx;
+    let analyser: AnalyserNode | null = null;
+    try {
+      if (ctx) {
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        ctx.createMediaStreamSource(s).connect(analyser); // not to the speakers
+      }
+    } catch {
+      analyser = null;
+    }
     const type = TYPES.find((t) => MR.isTypeSupported?.(t));
     let r: MediaRecorder;
     try {
@@ -195,6 +253,31 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
       if (mine !== attempt.current) return;
       const t0 = performance.now();
       setPhase("recording");
+      if (analyser) {
+        const buf = new Uint8Array(analyser.fftSize);
+        const ep = createEndpointer({ quietMs: QUIET_MS, ...cfg.current });
+        let shownPause = 0;
+        let shownState = "waiting";
+        const frame = () => {
+          if (mine !== attempt.current || rec.current?.state !== "recording") return;
+          analyser!.getByteTimeDomainData(buf);
+          const rms = rmsFromBytes(buf);
+          levelSubs.current.forEach((f) => f(rms));
+          const f = ep.feed(rms, performance.now());
+          if (f.noisy) setNoisy(true);
+          const st = f.state === "pausing" ? "pausing" : f.state === "speaking" ? "speaking" : "waiting";
+          if (st !== shownState) setListen((shownState = st) as Listen);
+          if (Math.abs(f.pause01 - shownPause) >= 0.05 || (f.pause01 === 0) !== (shownPause === 0)) setPause01((shownPause = f.pause01));
+          if (f.state === "ended") return doneRef.current();
+          if (f.state === "no-speech") {
+            why.current = "nospeech";
+            rec.current?.stop();
+            return;
+          }
+          raf.current = requestAnimationFrame(frame);
+        };
+        raf.current = requestAnimationFrame(frame);
+      }
       tick.current = setInterval(() => {
         const sec = Math.floor((performance.now() - t0) / 1000);
         setSeconds(sec);
@@ -213,6 +296,10 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
       closeMic();
       rec.current = null;
       if (mine !== attempt.current || why.current === "cancel") return;
+      if (why.current === "nospeech") {
+        setPhase("empty"); // nothing clear was said: nothing is uploaded
+        return;
+      }
       const raw = new Blob(chunks, { type: r.mimeType || type || "audio/webm" });
       if (raw.size === 0) {
         setPhase("empty");
@@ -241,6 +328,9 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
     setPhase("sending");
     r.stop();
   }, []);
+
+  const doneRef = useRef(done);
+  doneRef.current = done;
 
   const sendHeld = useCallback(() => {
     if (phase !== "held") return;
@@ -292,5 +382,14 @@ export function useVoiceNote({ context, onIntent }: { context: VoiceContext; onI
     return () => clearTimeout(t);
   }, [phase]);
 
-  return { enabled, phase, problem, seconds, start, done, cancel, retry, sendHeld, discard: cancel, hasClip: () => !!clip.current };
+  const capture: CaptureState =
+    phase === "starting" ? "requesting"
+    : phase === "recording" ? (listen === "waiting" ? "listening" : listen === "speaking" ? "speaking" : pause01 >= 0.98 ? "finishing" : "pausing")
+    : phase === "sending" ? "processing"
+    : phase === "held" ? "needs-review"
+    : phase === "empty" ? "no-speech"
+    : phase === "failed" ? (problem === "off" || problem === "unsupported" || problem === "denied" || problem === "nomic" ? "unavailable" : "error")
+    : enabled === false ? "unavailable" : "idle";
+
+  return { enabled, phase, capture, listen, pause01, noisy, subscribeLevel, problem, seconds, start, done, cancel, retry, sendHeld, discard: cancel, hasClip: () => !!clip.current };
 }

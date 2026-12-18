@@ -5,11 +5,9 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { HelpBand } from "@/components/HelpBand";
 import { MenuList } from "@/components/MenuList";
-import { LangSwitch } from "@/components/LangSwitch";
 import { OrderBar } from "@/components/OrderBar";
 import { RESTAURANT, type Dish } from "@/data/menu";
 import type { RoundCourse } from "@/lib/candidates";
-import { setLang } from "@/lib/i18n";
 import { useLang, useStrings } from "@/lib/useLang";
 import { hydrateTable, type Prep } from "@/lib/table";
 import type { VoiceIntent } from "@/lib/voiceIntent";
@@ -18,6 +16,7 @@ const DishSheet = dynamic(() => import("@/components/DishSheet"), { ssr: false }
 const OrderSheet = dynamic(() => import("@/components/OrderSheet"), { ssr: false });
 const Guide = dynamic(() => import("@/components/Guide"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const Planner = dynamic(() => import("@/components/Planner"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
+const SweetsSheet = dynamic(() => import("@/components/SweetsSheet"), { ssr: false });
 const KuchBhi = dynamic(() => import("@/components/KuchBhi"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
 
 type Overlay =
@@ -26,7 +25,8 @@ type Overlay =
   | { kind: "guide"; text?: string }
   | { kind: "order" }
   | { kind: "planner"; text: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number }
-  | { kind: "kuchbhi" };
+  | { kind: "kuchbhi" }
+  | { kind: "sweets"; dishIds?: string[] };
 
 export default function TablePage() {
   const [overlay, setOverlay] = useState<Overlay>({ kind: "none" });
@@ -57,16 +57,17 @@ export default function TablePage() {
           <small>{RESTAURANT.tagline}</small>
         </div>
         <div className="masthead-side">
-          <LangSwitch lang={lang} onPick={setLang} />
           <span className="table-chip">{t.table(RESTAURANT.defaultTable)}</span>
         </div>
       </header>
       <HelpBand
-        onType={() => setOverlay({ kind: "guide" })}
+        onType={(text) => setOverlay({ kind: "guide", text })}
         onVoice={(voice, voiceMs) => setOverlay({ kind: "planner", text: voice.transcript, voice, voiceMs })}
         onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
+        onSweets={() => setOverlay({ kind: "sweets" })}
+        onOrder={() => setOverlay({ kind: "order" })}
       />
-      <MenuList onOpen={openDish} />
+      <MenuList onOpen={openDish} onSweets={() => setOverlay({ kind: "sweets" })} />
       <OrderBar onOpen={() => setOverlay({ kind: "order" })} />
 
       {overlay.kind === "dish" && <DishSheet dishId={overlay.id} prep={overlay.prep} onClose={overlay.back ? () => setOverlay({ kind: overlay.back! }) : close} />}
@@ -76,10 +77,12 @@ export default function TablePage() {
           onClose={close}
           onOpenDish={(id, prep) => setOverlay({ kind: "dish", id, prep, back: "guide" })}
           onPlan={(text) => setOverlay({ kind: "planner", text })}
+          onSweets={(dishIds) => setOverlay({ kind: "sweets", dishIds })}
         />
       )}
       {overlay.kind === "order" && <OrderSheet onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
       {overlay.kind === "planner" && <Planner initialText={overlay.text} course={overlay.course} voice={overlay.voice} voiceMs={overlay.voiceMs} onClose={close} onKuchBhi={() => setOverlay({ kind: "kuchbhi" })} />}
+      {overlay.kind === "sweets" && <SweetsSheet dishIds={overlay.dishIds} onClose={close} />}
       {overlay.kind === "kuchbhi" && <KuchBhi onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
     </main>
   );

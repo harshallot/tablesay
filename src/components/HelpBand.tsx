@@ -1,88 +1,178 @@
 "use client";
-// "Help us order": tap once, speak, tap Done. Or type and tap. The mic opens only after a tap.
+// The home the QR opens: talk first, type or browse just as easily. The mic opens only after a tap, and a
+// pause after speech ends the note (Done always works, and is the only way in a loud room).
+// On a return the large invitation gives way to the running order and one next step from homeHint. The
+// invitation is worked out when the table arrives here (load or coming back to the tab), never on a timer,
+// and nothing on this screen adds food by itself.
 import { useStrings } from "@/lib/useLang";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CAP_S, WARN_S, canRetry, problemText, useVoiceNote } from "@/lib/useVoiceNote";
 import { startFresh } from "@/lib/stores";
-import { tableInUse, undo, useTable } from "@/lib/table";
+import { SERVER_TABLE, continueTable, foodTotal, getTable, tableInUse, undo, useTable } from "@/lib/table";
+import { headcount } from "@/lib/party";
+import { foodCap } from "@/lib/sweets";
+import { homeHint, returnContext, type HomeHint } from "@/lib/homeHint";
 import { showToast } from "@/lib/toast";
 import type { VoiceIntent } from "@/lib/voiceIntent";
-import { Mic, Pencil, ServingHand } from "./icons";
+import { Mic, Pencil } from "./icons";
+import { money } from "./marks";
 
 const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 
-export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; onVoice: (v: VoiceIntent, ms: number) => void; onKuchBhi: () => void }) {
+/** Ask the menu to open and scroll to a section. The menu owns its own state; this only asks. */
+export const jumpToSection = (section: string) => window.dispatchEvent(new CustomEvent("menu:jump", { detail: section }));
+
+export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder }: {
+  onType: (text?: string) => void;
+  onVoice: (v: VoiceIntent, ms: number) => void;
+  onKuchBhi: () => void;
+  onSweets: () => void;
+  onOrder: () => void;
+}) {
   const v = useVoiceNote({ context: "table", onIntent: onVoice });
   const [said, setSaid] = useState("");
-  const inUse = tableInUse(useTable());
+  const [text, setText] = useState("");
+  const table = useTable();
+  const inUse = tableInUse(table);
   const doneRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const t = useStrings();
 
-  // Screen readers hear each change of state once, never the running clock.
+  // The invitation is resolved on arrival only: after the saved table loads, and when the tab comes back.
+  const [hint, setHint] = useState<HomeHint | null>(null);
+  const resolve = useCallback(() => setHint(homeHint(returnContext(getTable(), Date.now()))), []);
   useEffect(() => {
-    const t: Record<string, string> = {
-      starting: "Starting mic.",
-      recording: "Recording. Tap Done when you've finished.",
-      sending: "Making sense of your order.",
-      held: "Recording stopped. Use this note or discard it.",
-      empty: "Didn't catch that.",
-      failed: problemText(v.problem),
-      ready: "",
+    if (hint === null && table !== SERVER_TABLE) resolve();
+  }, [hint, table, resolve]);
+  useEffect(() => {
+    const back = () => document.visibilityState === "visible" && resolve();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [resolve]);
+
+  // Screen readers hear each change of state once, never the running clock or the level.
+  useEffect(() => {
+    const m: Record<string, string> = {
+      requesting: "Starting mic.",
+      listening: "Listening. Start whenever you're ready.",
+      speaking: "",
+      pausing: "",
+      processing: "Making sense of your order.",
+      "needs-review": "Recording stopped. Use this note or discard it.",
+      "no-speech": "Didn't catch anything, so nothing was sent.",
+      error: problemText(v.problem),
+      unavailable: v.phase === "failed" ? problemText(v.problem) : "",
     };
-    setSaid(t[v.phase] ?? "");
+    setSaid(m[v.capture] ?? "");
     if (v.phase === "recording") doneRef.current?.focus();
-  }, [v.phase, v.problem]);
+  }, [v.capture, v.phase, v.problem]);
+  useEffect(() => {
+    if (v.noisy) setSaid("It's loud here. Tap Done when you've finished.");
+  }, [v.noisy]);
 
   const typeInstead = () => {
     v.cancel();
-    onType();
+    inputRef.current?.focus();
+  };
+  const viewMenu = () => {
+    const m = document.getElementById("menu");
+    m?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    m?.focus({ preventScroll: true });
   };
   const left = CAP_S - v.seconds;
-  const t = useStrings();
+
+  const food = foodTotal(table);
+  const people = headcount(table.party);
+  const { cap } = foodCap(table.party, food);
+  const room = cap === null ? null : table.party.budgetScope === "round" ? null : cap - food;
+  const returning = hint !== null && hint !== "welcome" && inUse && v.phase === "ready";
+  const stale = hint === "confirm-continuation";
+
+  const voiceIdle = v.phase === "ready";
 
   return (
-    <section className="help" aria-labelledby="help-title">
-      <div className="help-grid">
-        <div>
-          <h1 id="help-title">{t.helpTitle}</h1>
-          <p>{t.helpLine}</p>
-          <p className="example">{t.helpExample}</p>
-        </div>
-        <ServingHand className="help-art" />
-      </div>
-
-      {v.phase === "ready" && (
+    <section className={returning ? "help help-compact" : "help"} aria-labelledby="help-title">
+      {!returning && (
         <>
+          <h1 id="help-title">Kya mangaye?</h1>
+          <p>Tell us who&apos;s eating and what you like. We&apos;ll suggest dishes, portions and prices.</p>
+        </>
+      )}
+
+      {returning && stale && (
+        <div className="return">
+          <h1 id="help-title">Same meal or a new table?</h1>
+          <p>This phone still has an order from a while ago.</p>
           <div className="help-actions">
-            {v.enabled && (
-              <button type="button" className="btn-talk" onClick={() => void v.start()}>
-                <Mic /> {t.talk}
-              </button>
-            )}
-            <button type="button" className={v.enabled ? "btn-type" : "btn-talk"} onClick={onType}>
-              <Pencil /> {t.type}
-            </button>
+            <button type="button" className="btn-talk" onClick={() => { continueTable(); setHint("resume"); }}>Same meal</button>
+            <button type="button" className="btn-type" onClick={() => { startFresh(); setHint("welcome"); showToast("New table. Everything from before is cleared.", () => undo()); }}>New table</button>
           </div>
-          {v.enabled && <p className="help-fine">Tap, speak, then Done. Done sends the clip to Gemini to read.</p>}
+        </div>
+      )}
+
+      {returning && !stale && (
+        <div className="return">
+          <h1 id="help-title" className="return-sum">
+            {people ? `${people} at the table · ` : ""}{money(food)} so far
+          </h1>
+          {room !== null && <p className="return-room">{money(Math.max(0, room))} left for food</p>}
+          {hint === "offer-mains" && (
+            <div className="return-next">
+              <button type="button" className="btn-talk" onClick={() => jumpToSection("Veg mains")}>Ready for mains?</button>
+              <button type="button" className="kuch" onClick={() => jumpToSection("Starters")}>More starters</button>
+            </div>
+          )}
+          {hint === "offer-dessert" && (
+            <div className="return-next">
+              <button type="button" className="btn-talk" onClick={onSweets}>Something sweet?</button>
+              <button type="button" className="kuch" onClick={onOrder}>Review order</button>
+            </div>
+          )}
+          {(hint === "review" || hint === "resolve-restriction") && (
+            <div className="return-next">
+              <button type="button" className="btn-talk" onClick={onOrder}>{hint === "review" ? "Review order" : "Check your order"}</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!stale && voiceIdle && (
+        <>
+          {v.enabled && (
+            <button type="button" className={returning ? "btn-type talk-big compact" : "btn-talk talk-big"} onClick={() => void v.start()}>
+              <Mic /> <span>{t.talk}{!returning && <small>“Six of us, two Jain. What starters can we share?”</small>}</span>
+            </button>
+          )}
+          <form className="home-ask" onSubmit={(e) => { e.preventDefault(); const s = text.trim(); if (s) { setText(""); onType(s); } }}>
+            <label className="sr-only" htmlFor="home-ask">Type what you&apos;d like</label>
+            <input id="home-ask" ref={inputRef} className="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={v.enabled ? "Or type it here" : "Who's eating, and what do you like?"} maxLength={300} enterKeyHint="send" autoComplete="off" />
+            <button type="submit" className="btn-type btn-small" aria-label="Ask" disabled={!text.trim()}><Pencil /></button>
+          </form>
+          {v.enabled && !returning && <p className="help-fine">After you pause, we send the recording to Gemini for suggestions.</p>}
         </>
       )}
 
       {v.phase === "starting" && (
         <div className="help-actions">
           <span className="rec-state">Starting mic…</span>
-          <button type="button" className="btn-type" onClick={v.cancel}>Cancel</button>
+          <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
         </div>
       )}
 
       {v.phase === "recording" && (
-        <div className="help-actions">
-          <span className="rec-state">
-            <span className="rec-dot" aria-hidden="true" />
-            Recording · {clock(v.seconds)}
-            {v.seconds >= WARN_S && <span className="rec-left"> · {left}s left</span>}
-          </span>
-          <button type="button" ref={doneRef} className="btn-talk" onClick={v.done}>Done</button>
-          <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
-        </div>
+        <>
+          <div className="help-actions">
+            <span className="rec-state">
+              <LevelMeter subscribe={v.subscribeLevel} />
+              {v.noisy ? "It's loud here. Tap Done" : v.listen === "waiting" ? "Listening…" : v.listen === "speaking" ? "Listening" : "Still listening…"}
+              <span className="rec-clock"> · {clock(v.seconds)}</span>
+              {v.seconds >= WARN_S && <span className="rec-left"> · {left}s left</span>}
+            </span>
+            <button type="button" ref={doneRef} className="btn-talk" onClick={v.done}>Done</button>
+            <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
+          </div>
+          <div className="pause-bar" aria-hidden="true"><span style={{ transform: `scaleX(${v.pause01})` }} /></div>
+        </>
       )}
 
       {v.phase === "sending" && (
@@ -104,7 +194,7 @@ export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; o
 
       {v.phase === "empty" && (
         <>
-          <p className="help-msg">Didn&apos;t catch that.</p>
+          <p className="help-msg">Didn&apos;t catch that, so nothing was sent.</p>
           <div className="help-actions">
             <button type="button" className="btn-talk" onClick={() => void v.start()}>Try again</button>
             <button type="button" className="btn-type" onClick={typeInstead}>Type instead</button>
@@ -130,12 +220,22 @@ export function HelpBand({ onType, onVoice, onKuchBhi }: { onType: () => void; o
       <div className="help-foot">
         <span className="sr-only" aria-live="polite">{said}</span>
         <button type="button" className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>
-        {inUse && (
-          <button type="button" className="kuch new-table" onClick={() => { startFresh(); showToast("New table. Everything from before is cleared.", () => undo()); }}>
+        {inUse && !stale && (
+          <button type="button" className="kuch new-table" onClick={() => { startFresh(); setHint("welcome"); showToast("New table. Everything from before is cleared.", () => undo()); }}>
             Start a new table
           </button>
         )}
       </div>
+      <button type="button" className="view-menu" onClick={viewMenu}>View full menu →</button>
     </section>
   );
+}
+
+/** A level bar driven by the mic. Visual only; it reads levels and never starts anything. */
+function LevelMeter({ subscribe }: { subscribe: (f: (rms01: number) => void) => () => void }) {
+  const bar = useRef<HTMLSpanElement>(null);
+  useEffect(() => subscribe((rms) => {
+    if (bar.current) bar.current.style.transform = `scaleY(${Math.max(0.15, Math.min(1, rms * 6))})`;
+  }), [subscribe]);
+  return <span className="level" aria-hidden="true"><span ref={bar} /></span>;
 }

@@ -9,6 +9,8 @@ export type Goal = "discover" | "compare" | "tasting" | "direct" | "identify" | 
 
 export interface GuideState {
   lang: Lang;
+  /** The last request was in a language we don't support yet (not English or Hinglish). Nothing was read from it. */
+  unsupported: boolean;
   people: number | null;
   goal: Goal;
   /** A cap on this choice, in rupees, for everything together. */
@@ -32,7 +34,7 @@ export interface GuideState {
 }
 
 export const EMPTY_GUIDE: GuideState = {
-  lang: "en", people: null, goal: "unknown", budget: null, mild: false, allergens: [], scope: null,
+  lang: "en", unsupported: false, people: null, goal: "unknown", budget: null, mild: false, allergens: [], scope: null,
   focus: [], direct: [], kinds: 2, seen: [], widen: false, seq: 0,
 };
 
@@ -48,14 +50,24 @@ const num = (w: string | undefined) => (w === undefined ? NaN : /^\d+$/.test(w) 
 const ES_WORDS = /\b(somos|queremos|quiero|por favor|que|se|come|mejor|sean|hasta|para|tipos|probar|alergia|podemos|pedir|cual|os|gracias|suaves?|picante|personas?|platos?|nos|una?|los|las|el|de|y|en|es|hay|tiene|lleva)\b/g;
 const EN_WORDS = /\b(we|us|i|the|what|how|please|want|try|allergic|allergy|can|eat|don't|dont|is|it|of|and|for|have|good|people|dishes|something|which)\b/g;
 
-export function detectLang(text: string): Lang | null {
+// Romanised Hindi counts as English for us: it is read with the same rules.
+const HI_WORDS = /\b(hai|hain|kya|kyaa|ek|bas|aur|nahi|nahin|chahiye|wala|wale|log|hum|mujhe|humko|thoda|zyada|kitna|kuch|bhi|ya|mein|karo|dena|lao|mangaye|accha|theek|dikhao)\b/g;
+
+/**
+ * "en" for English or Hinglish, "other" for a language we don't serve yet (Spanish words, or a script
+ * other than Latin), null when it can't tell. Only "other" changes anything: such a request is not read.
+ */
+export function detectLang(text: string): "en" | "other" | null {
+  const letters = text.replace(/[^\p{L}]/gu, "");
+  const latin = text.replace(/[^\p{Script=Latin}]/gu, "");
+  if (letters.length >= 3 && latin.length < letters.length / 2) return "other";
   const t = fold(text);
   let es = (t.match(ES_WORDS) ?? []).length + (/[¿¡ñ]/.test(text) ? 3 : 0) + (/[áéíóú]/.test(text) ? 1 : 0);
-  let en = (t.match(EN_WORDS) ?? []).length;
+  let en = (t.match(EN_WORDS) ?? []).length + (t.match(HI_WORDS) ?? []).length;
   if (/\b(i'm|we're|don't|what's|it's)\b/.test(t)) en += 2;
   if (es === en) return null;
   if (Math.max(es, en) < 2) return null;
-  return es > en ? "es" : "en";
+  return es > en ? "other" : "en";
 }
 
 const ALLERGY_WORDS: [RegExp, Allergen][] = [
@@ -165,9 +177,12 @@ export function normalize(text: string, prev: GuideState, index: DishIndex): Gui
   const t = fold(text).replace(/\s+/g, " ").trim();
   let s: GuideState = { ...prev, seq: prev.seq + 1, direct: [], allergens: [...prev.allergens], focus: [...prev.focus], seen: [...prev.seen] };
   if (!t) return s;
-  const lang = detectLang(text);
-  if (RESET.test(t)) s = { ...EMPTY_GUIDE, lang: lang ?? prev.lang, seq: prev.seq + 1 };
-  if (lang) s.lang = lang;
+  // A language we don't serve: keep what we knew, read nothing from it, and let the view offer English,
+  // Hinglish, typing or the menu. Guessing an order from half-understood words is worse than asking.
+  if (detectLang(text) === "other") return { ...s, unsupported: true, lang: "en" };
+  s.unsupported = false;
+  s.lang = "en";
+  if (RESET.test(t)) s = { ...EMPTY_GUIDE, seq: prev.seq + 1 };
 
   const n = people(t);
   if (n) s.people = n;

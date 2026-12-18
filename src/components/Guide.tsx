@@ -5,7 +5,7 @@
 import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DISH_BY_ID, MENU } from "@/data/menu";
-import { ALLERGEN_WORDS, getLang, setLang, strings, type Lang } from "@/lib/i18n";
+import { ALLERGEN_WORDS, getLang, strings, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/useLang";
 import { composable, localCompose, validateProgram } from "@/lib/guide/compose";
 import { GuideContext, guideLibrary, metaLine } from "@/lib/guide/library";
@@ -13,7 +13,6 @@ import { guideSchema } from "@/lib/guide/serverLibrary";
 import { buildIndex, EMPTY_GUIDE, normalize, type GuideState } from "@/lib/guide/state";
 import { computeTurn, type Action, type Turn } from "@/lib/guide/turn";
 import { addLines, undo, useTable } from "@/lib/table";
-import { LangSwitch } from "./LangSwitch";
 import { DietMark, money } from "./marks";
 import { AllergyQuestion } from "./StaffView";
 
@@ -21,11 +20,14 @@ const INDEX = buildIndex(MENU);
 const CLIENT_TIMEOUT_MS = 12000;
 // The guide remembers the table's context (people, limits) while the page is open.
 let remembered: GuideState | null = null;
+const PIECE_EACH = /\b(ek[- ]ek|one each|a piece each|one piece each|piece each|ek piece|one piece)\b/;
+const SWEET_IDS = new Set(MENU.filter((d) => d.course === "dessert" && typeof d.pieces === "number" && d.pieces > 0).map((d) => d.id));
 
 type View = { program: string | null; source: "generated" | "local" | "fallback" | null; loading: boolean };
 
-export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
+export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSweets }: {
   initialText?: string;
+  onSweets?: (dishIds: string[]) => void;
   onClose: () => void;
   onOpenDish: (id: string, prep?: "jain" | "vegan") => void;
   onPlan: (text: string) => void;
@@ -60,7 +62,6 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
     setState(next);
     setQty(null);
     setAdded(null);
-    if (next.lang !== getLang()) setLang(next.lang);
     const nextTurn = computeTurn(next, draft);
     const local = localCompose(nextTurn, next.lang);
     if (!composable(nextTurn) || !local) {
@@ -103,6 +104,24 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
     const said = raw.trim();
     if (!said) return;
     const next = normalize(said, { ...state, lang: getLang() }, INDEX);
+    if (next.unsupported) {
+      // Not a language we read yet: keep what the table told us, add nothing, and offer the ways in that work.
+      latest.current = next.seq;
+      setState(next);
+      setAdded(null);
+      setView({ program: null, source: null, loading: false });
+      return;
+    }
+    // "Gulab Jamun ya Rasmalai? Bas ek-ek piece." Named desserts sold by the piece, one each: the same
+    // dessert decision the tap path opens, scoped to the dishes they named. Computed on this phone.
+    if (onSweets && PIECE_EACH.test(said.toLowerCase())) {
+      const named = next.focus.filter((id) => SWEET_IDS.has(id));
+      if (named.length) {
+        setText("");
+        onSweets(named);
+        return;
+      }
+    }
     if (next.goal === "plan") {
       onPlan(said);
       return;
@@ -147,7 +166,6 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
       <div className="sheet full guide-sheet" role="dialog" aria-modal="true" aria-label={t.helpTitle}>
         <div className="sheet-head">
           <button ref={backRef} className="link" onClick={onClose}>← {t.menu}</button>
-          <LangSwitch lang={lang} onPick={(l) => { setLang(l); setState((s) => ({ ...s, lang: l })); if (state.seq) void apply({ ...state, lang: l, seq: state.seq + 1, direct: [] }); }} />
         </div>
 
         {chips.length > 0 && (
@@ -161,18 +179,28 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
         )}
 
         <div className="decision" aria-live="polite" aria-busy={view.loading}>
-          {view.loading && (
+          {state.unsupported && (
+            <section className="hold">
+              <h2>{t.unsupportedTitle}</h2>
+              <p>{t.unsupportedBody}</p>
+              <div className="note-actions">
+                <button type="button" className="secondary" onClick={() => { setText(""); document.getElementById("guide-ask")?.focus(); }}>{t.typeAgain}</button>
+                <button type="button" className="secondary" onClick={onClose}>{t.viewFullMenu}</button>
+              </div>
+            </section>
+          )}
+          {!state.unsupported && view.loading && (
             <>
               <p className="muted small">{t.thinking}</p>
               <div className="skeleton" style={{ height: 180 }} />
             </>
           )}
-          {!view.loading && view.program && (
+          {!state.unsupported && !view.loading && view.program && (
             <GuideContext.Provider value={ctx}>
               <Renderer key={`${state.seq}-${lang}`} response={view.program} library={guideLibrary} isStreaming={false} />
             </GuideContext.Provider>
           )}
-          {turn.goal === "direct" && turn.direct.length > 0 && <DirectLines turn={turn} lang={lang} qty={qty} onQty={setQty} />}
+          {!state.unsupported && turn.goal === "direct" && turn.direct.length > 0 && <DirectLines turn={turn} lang={lang} qty={qty} onQty={setQty} />}
           {turn.goal === "allergy" && (
             <section className="hold">
               <h2>{t.checkKitchen}</h2>
@@ -190,7 +218,7 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan }: {
           {nothing && <p className="muted">{t.nothingFound}</p>}
         </div>
 
-        {!view.loading && (
+        {!view.loading && !state.unsupported && (
           <ActionArea
             turn={turn}
             state={state}

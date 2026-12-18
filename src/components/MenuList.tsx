@@ -1,23 +1,27 @@
 "use client";
 // The text menu: search, filters, a compact jump bar and sections. Only open sections mount rows.
-import { memo, useDeferredValue, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { MENU, SECTIONS, jainOk, rowDetail, searchDishes, veganOk, type Dish } from "@/data/menu";
 import { addDish, getTable, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
 import { showToast } from "@/lib/toast";
+import { countableDesserts } from "@/lib/sweets";
+import { HEAT_LABEL, spiceOk, type MenuHeat } from "@/lib/spice";
+import dynamic from "next/dynamic";
+const SpiceSheet = dynamic(() => import("./SpiceSheet"), { ssr: false });
 import { useStrings } from "@/lib/useLang";
 import { DietMark, Heat, money } from "./marks";
 import { Heart, Search } from "./icons";
 
-type Filter = "veg" | "jain" | "vegan" | "mild" | "saved";
-const FILTERS: Filter[] = ["veg", "jain", "vegan", "mild", "saved"];
+type Filter = "veg" | "jain" | "vegan" | "saved";
+const FILTERS: Filter[] = ["veg", "jain", "vegan", "saved"];
 
 const BY_SECTION = new Map<string, Dish[]>(SECTIONS.map((s) => [s, MENU.filter((d) => d.category === s)]));
 
-function passes(d: Dish, f: Set<Filter>, saved: string[]) {
+function passes(d: Dish, f: Set<Filter>, saved: string[], heat: MenuHeat | null = null) {
+  if (!spiceOk(d, heat)) return false;
   if (f.has("veg") && d.veg !== "yes") return false;
   if (f.has("jain") && !jainOk(d)) return false;
   if (f.has("vegan") && !veganOk(d)) return false;
-  if (f.has("mild") && (d.spice === "medium" || d.spice === "hot")) return false;
   if (f.has("saved") && !saved.includes(d.id)) return false;
   return true;
 }
@@ -63,13 +67,15 @@ const DishRow = memo(function DishRow({ dish, inOrder, saved, onOpen, prep }: { 
   );
 });
 
-export function MenuList({ onOpen }: { onOpen: (d: Dish, prep?: Prep | null) => void }) {
+export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep | null) => void; onSweets?: () => void }) {
   const table = useTable();
   const t = useStrings();
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query);
   const [filters, setFilters] = useState<Set<Filter>>(new Set());
   const [open, setOpen] = useState<Set<string>>(new Set(["Starters"]));
+  const [heat, setHeat] = useState<MenuHeat | null>(null);
+  const [spiceOpen, setSpiceOpen] = useState(false);
 
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -95,15 +101,32 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish, prep?: Prep | null) => 
     requestAnimationFrame(() => document.getElementById(`sec-${s}`)?.scrollIntoView({ block: "start", behavior: "auto" }));
   };
 
+  // "Ready for mains?" and other home invitations ask for a section by name.
+  useEffect(() => {
+    const go = (e: Event) => {
+      const s = (e as CustomEvent<string>).detail;
+      if (!SECTIONS.includes(s as (typeof SECTIONS)[number])) return;
+      setOpen((o) => new Set(o).add(s));
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`sec-${s}`);
+        el?.scrollIntoView({ block: "start", behavior: "auto" });
+        el?.querySelector<HTMLButtonElement>(".section-head")?.focus({ preventScroll: true });
+      });
+    };
+    window.addEventListener("menu:jump", go);
+    return () => window.removeEventListener("menu:jump", go);
+  }, []);
+  const sweets = useMemo(() => countableDesserts(table.party).length > 0, [table.party]);
+
   const results = useMemo(
-    () => (q.trim() ? searchDishes(q).filter((d) => passes(d, filters, getTable().shortlist)) : null),
-    [q, filters, table.shortlist], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (q.trim() ? searchDishes(q).filter((d) => passes(d, filters, getTable().shortlist, heat)) : null),
+    [q, filters, table.shortlist, heat], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const row = (d: Dish) => <DishRow key={d.id} dish={d} inOrder={counts.get(d.id) ?? 0} saved={table.shortlist.includes(d.id)} onOpen={onOpen} prep={prepFor(d, filters)} />;
-  const filtering = filters.size > 0;
+  const filtering = filters.size > 0 || heat !== null;
 
   return (
-    <section className="menu" aria-label="Menu">
+    <section className="menu" id="menu" tabIndex={-1} aria-label="Menu">
       <div className="search">
         <label htmlFor="menu-search" className="sr-only">Search the menu</label>
         <input id="menu-search" type="search" inputMode="search" autoComplete="off" placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -119,7 +142,11 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish, prep?: Prep | null) => 
             {t.filters[f]}{f === "saved" && table.shortlist.length ? ` · ${table.shortlist.length}` : ""}
           </button>
         ))}
+        <button className="chip" aria-pressed={heat !== null} aria-haspopup="dialog" onClick={() => setSpiceOpen(true)}>
+          {heat === null ? "Spice" : `Spice: ${HEAT_LABEL[heat]}${heat === "none" ? "" : " or less"}`}
+        </button>
       </div>
+      {spiceOpen && <SpiceSheet value={heat} onApply={(v) => { setHeat(v); setSpiceOpen(false); }} onClose={() => setSpiceOpen(false)} />}
 
       {results ? (
         <div aria-live="polite">
@@ -135,7 +162,7 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish, prep?: Prep | null) => 
           </nav>
           {SECTIONS.map((s) => {
             const all = BY_SECTION.get(s)!;
-            const list = filtering ? all.filter((d) => passes(d, filters, table.shortlist)) : all;
+            const list = filtering ? all.filter((d) => passes(d, filters, table.shortlist, heat)) : all;
             if (filtering && !list.length) return null;
             const isOpen = open.has(s) || (filtering && list.length <= 6);
             return (
@@ -144,6 +171,9 @@ export function MenuList({ onOpen }: { onOpen: (d: Dish, prep?: Prep | null) => 
                   <h2>{s}</h2>
                   <span className="count">{list.length} <span className="chev" aria-hidden="true">⌄</span></span>
                 </button>
+                {isOpen && s === "Desserts" && sweets && onSweets && (
+                  <div className="note-actions"><button type="button" className="chip" onClick={onSweets}>One piece each</button></div>
+                )}
                 {isOpen && <ul className="rows" id={`rows-${s}`}>{list.map(row)}</ul>}
               </section>
             );

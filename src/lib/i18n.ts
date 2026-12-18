@@ -1,9 +1,9 @@
-// The guest's language. English by default; Spanish when they pick it or write in it.
-// Dish names stay as the restaurant writes them. Saved on this phone, apart from the table's order,
-// so a change of language never touches the draft.
+// The guest's language. English only for now (Hinglish is read as English). Dish names stay as the
+// restaurant writes them. An older visit may have saved "es" on this phone: it is read as English and
+// the stale setting is removed, and the table's order is never touched by it.
 import { RESTAURANT } from "../data/theme";
 
-export type Lang = "en" | "es";
+export type Lang = "en";
 const KEY = `${RESTAURANT.storagePrefix}:lang`;
 let lang: Lang = "en";
 let loaded = false;
@@ -14,7 +14,7 @@ function load() {
   loaded = true;
   try {
     const v = localStorage.getItem(KEY);
-    if (v === "es" || v === "en") lang = v;
+    if (v !== null && v !== "en") localStorage.removeItem(KEY);
   } catch {
     /* private mode: English */
   }
@@ -26,7 +26,7 @@ export function getLang(): Lang {
 }
 export function setLang(next: Lang) {
   load();
-  if (next === lang) return;
+  if (next !== "en" || next === lang) return;
   lang = next;
   try {
     localStorage.setItem(KEY, next);
@@ -61,7 +61,7 @@ const en = {
   back: "Back",
   close: "Close",
   searchPlaceholder: "Search paneer, vada pav, lassi…",
-  filters: { veg: "Veg", jain: "Jain", vegan: "Vegan", mild: "Not spicy", saved: "Saved" },
+  filters: { veg: "Veg", jain: "Jain", vegan: "Vegan", saved: "Saved" },
   yourOrder: "Your order",
   items: (n: number) => `${n} ${plural(n, "item", "items")}`,
   // dish detail
@@ -162,6 +162,10 @@ const en = {
   arrangedAI: "Arranged with AI from our menu",
   arrangedLocal: "Arranged on this phone from our menu",
   offlineNote: "We couldn't reach our assistant, so this comes from the menu on this phone.",
+  unsupportedTitle: "We can read English or Hinglish for now",
+  unsupportedBody: "Nothing was added to your order. Try it in English or Hinglish, or browse the full menu.",
+  typeAgain: "Type it again",
+  viewFullMenu: "View full menu",
   priceChanged: (name: string) => `${name}'s price has changed. Check the new price before adding.`,
   unavailable: (name: string) => `${name} isn't available right now.`,
   alreadyAdded: "Already added.",
@@ -176,130 +180,11 @@ const en = {
 
 export type Strings = typeof en;
 
-const es: Strings = {
-  language: "Idioma",
-  table: (t) => `Mesa ${t}`,
-  helpTitle: "Os ayudamos a pedir",
-  helpLine: "Preguntad lo que queráis, o decidnos cuántos sois y qué os apetece.",
-  helpExample: "“Somos tres. ¿Qué se come en Bombay?”",
-  talk: "Hablar",
-  type: "Preguntar o escribir",
-  menu: "Carta",
-  back: "Volver",
-  close: "Cerrar",
-  searchPlaceholder: "Buscar paneer, vada pav, lassi…",
-  filters: { veg: "Vegetariano", jain: "Jain", vegan: "Vegano", mild: "Sin picante", saved: "Guardados" },
-  yourOrder: "Vuestro pedido",
-  items: (n) => `${n} ${plural(n, "plato", "platos")}`,
-  forPeople: (min, max) => `para ${min === max ? min : `${min}–${max}`} ${plural(max, "persona", "personas")}`,
-  heat: { none: "Sin picante", mild: "Poco picante", medium: "Picante medio", hot: "Picante", "n/a": "" },
-  pieces: (n) => `${n} ${plural(n, "unidad", "unidades")}`,
-  requestJain: "Pedir preparación jain",
-  requestVegan: "Pedir preparación vegana",
-  jainRequested: "Preparación jain pedida",
-  veganRequested: "Preparación vegana pedida",
-  change: "Cambiar",
-  confirmPrep: "Confirmad la preparación con el camarero.",
-  allergenLine: (list) => `Figura ${list}. Consultad las alergias con el camarero.`,
-  noAllergenLine: "No figura ningún alérgeno. No es una garantía: consultad las alergias con el camarero.",
-  allergyHeld: (allergen) => `Alguien de la mesa ha mencionado una alergia a ${allergen}, y aquí figura ${allergen}. Preguntad al camarero antes de pedir.`,
-  addPlate: (n, prep, price) => `Añadir ${n} ${plural(n, "plato", "platos")}${prep === "jain" ? " jain" : prep === "vegan" ? " veganos" : ""} · ${rupee(price)}`,
-  addBar: "Añadir a la cuenta del bar",
-  addNote: "Se añade a vuestro borrador. Enseñádselo al camarero.",
-  prepNote: "La petición se queda en este plato del borrador.",
-  changeQty: "Cambiar cantidad",
-  save: "Guardar idea",
-  saved: "Guardado",
-  notToday: "Hoy no está disponible.",
-  added: (n, name, prep) => `${n} × ${name} añadido${prep}`,
-  prepTag: { jain: " · preparación jain", vegan: " · preparación vegana" },
-  photoRef: "Foto de referencia",
-  showServer: "Enseñar al camarero",
-  forServer: "Para el camarero",
-  serverGuide: "Para enseñar al camarero. Este pedido aún no se ha enviado a cocina.",
-  backToOrder: "Volver a mi pedido",
-  foodSubtotal: "Subtotal de comida",
-  awaitingKitchen: "Pedida · cocina debe confirmar",
-  draftOnly: "Es un borrador en este teléfono. Enseñádselo al camarero para pedir.",
-  askPlaceholder: "Preguntad por un plato, un presupuesto o lo que os apetece",
-  ask: "Preguntar",
-  people: (n) => `${n} ${plural(n, "persona", "personas")}`,
-  upTo: (n) => `Hasta ${rupee(n)} en total`,
-  mild: "Suave",
-  allergy: (a) => `Alergia: ${a}`,
-  removeContext: (what) => `Quitar: ${what}`,
-  seeAnother: "Ver otro plato",
-  addToOrder: "Añadir al pedido",
-  compareWith: (name) => `Comparar con ${name}`,
-  tryBoth: "Probar los dos",
-  addTheN: (n, price) => `Añadir los ${n} platos · ${rupee(price)}`,
-  addOnly: (name, price) => `Añadir solo el ${name} · ${rupee(price)}`,
-  addN: (n, price) => `Añadir ${n} al pedido · ${rupee(price)}`,
-  addOne: (price) => `Añadir 1 plato · ${rupee(price)}`,
-  budgetLeft: (n) => `Quedan ${rupee(n)} del presupuesto.`,
-  justBrowsing: "Solo estáis explorando la carta.",
-  notSent: "No se enviará a cocina.",
-  orderUnchanged: "No hemos cambiado vuestro pedido.",
-  keepBrowsing: "Podéis seguir mirando la carta.",
-  savedOnPhone: "El pedido se guarda en este teléfono. Enseñádselo al camarero para pedir.",
-  each: (_n, price) => `${rupee(price)} por unidad`,
-  perPerson: (n) => `${n} cada uno`,
-  bitesTotal: (n) => `Son ${n} bocados para compartir. Es una degustación ligera.`,
-  tastingShare: (each) => `${each === 1 ? "Uno" : each === 2 ? "Dos" : each} de cada tipo por persona`,
-  guideDiscover: "Un primer bocado de Bombay",
-  guideCompare: "En qué se diferencian",
-  guideOnly: "Un plato sigue encajando",
-  guideOnlyMild: "Solo uno es suave",
-  startWith: "Si queréis algo suave, os propongo empezar con este.",
-  tasteEach: (n) => `Para probar, os tocan ${n === 1 ? "uno" : n === 2 ? "dos" : n} a cada uno.`,
-  overLimit: (over, limit) => `Os pasaríais ${rupee(over)} de vuestro límite de ${rupee(limit)}.`,
-  inspect: "Elegid uno para verlo",
-  view: "Ver",
-  bothPieces: (n) => `Los dos traen ${n} unidades.`,
-  heatLabel: "Picante",
-  priceLabel: "Precio",
-  tasteLabel: "Sabor",
-  tastingTitle: (n) => n === 1 ? "Un plato para probar" : `${["Dos", "Tres", "Cuatro"][n - 2] ?? "Varias"} formas de probar`,
-  forN: (n) => `Para ${n}`,
-  howToEat: "Cómo se come",
-  whatIs: (term) => `¿Qué es el ${term}?`,
-  onlyOneLeft: (n, asked) => (n === 0 ? "Ahora no encaja ninguno" : n === 1 ? "Solo uno encaja ahora" : `Solo encajan ${n} de ${asked}`),
-  droppedBecause: (name, heat) => `${name} es de ${heat.toLowerCase()}, así que queda fuera.`,
-  widenAsk: "¿Os apetece probar otro aperitivo suave además del chaat?",
-  widenLink: "Ver más aperitivos suaves",
-  inOrderAlready: (names) => `${names} ya está en vuestro pedido.`,
-  direct: (n, name) => `${n} × ${name}`,
-  oneEach: "Una unidad por persona",
-  quantity: "Cantidad",
-  checkKitchen: "Consultad con cocina",
-  allergyLead: (allergen, dish) => `La carta indica ${allergen} en el ${dish}.`,
-  allergyBody: "Nuestras notas de alérgenos no están verificadas, así que lo dejamos en espera. No se ha añadido ningún plato.",
-  showQuestion: "Mostrar la pregunta al camarero",
-  staffQuestion: en.staffQuestion,
-  showYourServer: "Enseñad esto al camarero",
-  guestNote: "Vuestra lista no ha cambiado. El camarero lo consultará con cocina.",
-  thinking: "Preparándolo…",
-  arrangedAI: "Organizado con IA a partir de la carta",
-  arrangedLocal: "Organizado en este teléfono a partir de la carta",
-  offlineNote: "No hemos podido contactar con el asistente; esto sale de la carta de este teléfono.",
-  priceChanged: (name) => `El precio del ${name} ha cambiado. Revisadlo antes de añadir.`,
-  unavailable: (name) => `${name} no está disponible ahora.`,
-  alreadyAdded: "Ya está añadido.",
-  addedToOrder: "Añadido a vuestro pedido.",
-  undo: "Deshacer",
-  planInstead: "Planificar una ronda para toda la mesa",
-  nothingFound: "No lo hemos encontrado en la carta. Probad con el nombre de un plato o mirad la carta.",
-  startOver: "Empezar de nuevo",
-  dishNotOnMenu: "Ese plato no está en la carta de hoy.",
-  identifyLead: (name) => name,
-};
-
-const STRINGS: Record<Lang, Strings> = { en, es };
+const STRINGS: Record<Lang, Strings> = { en };
 export const strings = (l: Lang): Strings => STRINGS[l];
 
 /** Allergen names as the guest reads them. */
 export const ALLERGEN_WORDS: Record<Lang, Record<string, string>> = {
   en: { milk: "milk", wheat: "wheat", soy: "soy", egg: "egg", tree_nut: "tree nuts", mustard: "mustard", sesame: "sesame", peanut: "peanut", fish: "fish", crustacean: "shellfish", barley: "barley", gluten: "gluten", mollusc: "molluscs", celery: "celery", sulphite: "sulphites" },
-  es: { milk: "leche", wheat: "trigo", soy: "soja", egg: "huevo", tree_nut: "frutos secos", mustard: "mostaza", sesame: "sésamo", peanut: "cacahuete", fish: "pescado", crustacean: "marisco", barley: "cebada", gluten: "gluten", mollusc: "moluscos", celery: "apio", sulphite: "sulfitos" },
 };
 export { rupee };

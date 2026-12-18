@@ -26,7 +26,7 @@ export function sanitizeGuide(raw: unknown): GuideState | null {
   if (typeof r.goal !== "string" || !GOALS.has(r.goal)) return null;
   return {
     ...EMPTY_GUIDE,
-    lang: r.lang === "es" ? "es" : "en",
+    lang: "en",
     goal: r.goal as GuideState["goal"],
     people: int(r.people, 1, 40),
     budget: int(r.budget, 1, 200000),

@@ -24,6 +24,18 @@ export interface TableState {
   names: string[];
   party: Party;
   review: string[]; // saved items that no longer match today's menu
+  /** When a diner last did something on this table (an add, an edit, a choice). Never set by renders or focus. */
+  lastActionAt: number | null;
+  /** Suggestions this table said no to this session ("dessert", "mains"). They aren't offered again. */
+  declined: string[];
+}
+
+let clock = () => Date.now();
+/** The time used for every timestamp the table keeps. Tests swap it for a fake clock. */
+export const now = () => clock();
+/** Test hook. */
+export function __setClock(f: (() => number) | null) {
+  clock = f ?? (() => Date.now());
 }
 
 const fresh = (table: string = RESTAURANT.defaultTable): TableState => ({
@@ -39,6 +51,8 @@ const fresh = (table: string = RESTAURANT.defaultTable): TableState => ({
   names: [],
   party: EMPTY_PARTY,
   review: [],
+  lastActionAt: null,
+  declined: [],
 });
 
 export const SERVER_TABLE: TableState = { ...fresh(), session: "server" };
@@ -71,7 +85,7 @@ function commit(next: TableState, undoLabel?: string) {
     if (history.length > 30) history.shift();
     undoTick++;
   }
-  state = next;
+  state = { ...next, lastActionAt: now() };
   persist();
   subs.forEach((f) => f());
 }
@@ -100,6 +114,8 @@ export function hydrateTable(table = RESTAURANT.defaultTable) {
           shortlist: (saved.shortlist ?? []).filter(known),
           reactions: (saved.reactions ?? []).filter((r) => known(r.dishId)),
           review: [...new Set([...(saved.review ?? []), ...food.review, ...bar.review])],
+          lastActionAt: typeof saved.lastActionAt === "number" ? saved.lastActionAt : null,
+          declined: Array.isArray(saved.declined) ? saved.declined.filter((x): x is string => typeof x === "string") : [],
         } as TableState;
       }
     }
@@ -211,7 +227,7 @@ export function addLines(
   const lines = mergeInto(s.lines, checked, opts.id ?? null);
   const label = opts.title ?? checked.map((c) => `${DISH_BY_ID[c.dishId].name}${c.prep ? ` (${c.prep === "jain" ? "Jain" : "vegan"})` : ""}`).join(", ");
   const rounds = opts.id
-    ? [...s.rounds, { id: opts.id, title: label, course: opts.course ?? "guide", at: Date.now(), adds: checked.map(({ dishId, qty, prep }) => (prep ? { dishId, qty, prep } : { dishId, qty })) }]
+    ? [...s.rounds, { id: opts.id, title: label, course: opts.course ?? "guide", at: now(), adds: checked.map(({ dishId, qty, prep }) => (prep ? { dishId, qty, prep } : { dishId, qty })) }]
     : s.rounds;
   commit({ ...s, lines, rounds }, `Added ${label}`);
   return { ok: true };
@@ -334,6 +350,15 @@ export function tableInUse(s: TableState = state) {
     s.lines.length || s.bar.length || s.shortlist.length || s.reactions.length || s.rounds.length || s.names.length ||
       JSON.stringify(s.party) !== JSON.stringify(EMPTY_PARTY),
   );
+}
+
+/** The table said no to a suggestion. It isn't offered again this session unless they ask for it. */
+export function declineOffer(kind: string) {
+  if (!state.declined.includes(kind)) commit({ ...state, declined: [...state.declined, kind] });
+}
+/** "Same meal": the table is still here, so the old session carries on from now. */
+export function continueTable() {
+  commit({ ...state });
 }
 
 /** For the next group at this table: empties everything saved for it. "Our usual" stays, and Undo brings it back. */
