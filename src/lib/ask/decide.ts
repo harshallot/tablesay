@@ -165,7 +165,7 @@ export interface Decision {
   headline: string;
   answer?: { fact: "pieces" | "price" | "serves"; rows: { dishId: string; value: string }[]; same: string | null };
   shortlist?: { items: ShortItem[]; filters: string[]; more: number };
-  compare?: { dishIds: string[]; count: number; each: number; cap: number | null; options: SweetOption[] | null };
+  compare?: { dishIds: string[]; count: number; each: number; cap: number | null; capFor: "these" | "round" | "meal"; options: SweetOption[] | null };
   goal?: { grams: number | null; coverage: "none" | "partial" | "all" };
   service?: { kind: NonNullable<Read["service"]>; question: string; priced: string | null };
   allergy?: { allergens: Allergen[]; listed: string[]; question: string };
@@ -297,7 +297,7 @@ export function decide(r: Read, ctx: DecideContext): Decision {
       options = d.options;
       cap = d.cap;
     }
-    return { ...base, people: count, kind: "compare", headline: "Two ways to go", allowed: ids, compare: { dishIds: ids, count, each, cap: cap ?? foodCap(party, ctx.subtotal).cap, options } };
+    return { ...base, people: count, kind: "compare", headline: "Two ways to go", allowed: ids, compare: { dishIds: ids, count, each, cap: cap ?? foodCap(party, ctx.subtotal).cap, capFor: allDessert && r.ownBudget ? "these" : party.budgetScope === "round" ? "round" : "meal", options } };
   }
 
   const onlyPeople = Boolean(r.people) && !r.craving.length && !r.course && !r.subject.length && !r.mild && !r.veg && !r.jain && !r.spicy && !r.budget;

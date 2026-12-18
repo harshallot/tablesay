@@ -300,6 +300,7 @@ test("a head count said as 'for four' or '4 of us' is read, and a dessert limit 
   assert.equal(d.kind, "compare");
   assert.equal(d.people, 4);
   assert.equal(d.compare!.cap, 500);
+  assert.equal(d.compare!.capFor, "these", "the note says the limit is for these desserts, not the meal");
   assert.ok(d.compare!.options!.every((o) => o.fits === (o.add <= 500)), "fits is judged against this dessert's own limit, not the starters already ordered");
 });
 

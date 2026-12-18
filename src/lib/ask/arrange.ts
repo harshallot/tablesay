@@ -56,7 +56,7 @@ function asDecision(b: AskBrief): Decision {
   return {
     kind: b.kind, said: "", people: b.people, allowed: b.allowed, headline: "", refine: b.refine,
     ...(b.fact ? { answer: { fact: b.fact as "pieces", rows: [], same: null } } : {}),
-    ...(b.kind === "compare" ? { compare: { dishIds: b.allowed, count: b.people ?? 2, each: 1, cap: b.budget ? 0 : null, options: null } } : {}),
+    ...(b.kind === "compare" ? { compare: { dishIds: b.allowed, count: b.people ?? 2, each: 1, cap: b.budget ? 0 : null, capFor: "meal" as const, options: null } } : {}),
     ...(b.kind === "budget" ? { budget: { cap: 0, spent: 0, left: 0, scope: "table", ids: b.allowed } } : {}),
   } as Decision;
 }

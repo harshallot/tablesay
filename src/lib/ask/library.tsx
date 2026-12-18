@@ -168,7 +168,7 @@ const BudgetNote = defineComponent({
       );
     }
     const c = a.d.compare;
-    if (c && c.cap !== null) return <p className="small ask-budget">Budget {money(c.cap)} for the meal.</p>;
+    if (c && c.cap !== null) return <p className="small ask-budget">{c.capFor === "these" ? `Up to ${money(c.cap)} for these.` : `Budget ${money(c.cap)} for ${c.capFor === "round" ? "this round" : "the meal"}.`}</p>;
     return null;
   },
 });
