@@ -1,18 +1,17 @@
-# Demo script: Kesar Lantern table menu (about 60 seconds)
+# Demo script: Menu Sagar table menu (about 60 seconds)
 
-Record on a phone-sized browser window. Start on the "Plan for the table" tab with nothing filled in.
+Record in a phone-sized browser window (390 × 844). Start on the menu with an empty order. Clear the site's saved data first so "our usual" and old swipes don't show.
 
 | Time | On screen | Voice-over |
 | --- | --- | --- |
-| 0–6s | The Kesar Lantern header and "Who's eating today?" | "Six friends sit down. Two are Jain, one's a kid, and the budget is three thousand rupees. Ordering for that table usually takes fifteen minutes of menu-passing." |
-| 6–14s | Type "6 of us, ₹3,000, two Jain, one kid" and press Plan our meal. The counters fill in. | "Here, you just say it. Or tap the counters. No chatting, no mic unless you hold the button." |
-| 14–28s | The plan streams in: courses, then Who eats what, then the bill. | "OpenUI builds the plan as it streams: courses to share, what the Jain pair and the kid can eat, and a live split. Every price and total is worked out on the device. The model only picks dishes from a short, pre-filtered list." |
-| 28–38s | Tap + on a dish and Swap on another. The bill and budget bar move. | "Change anything and the numbers follow." |
-| 38–46s | Tap "Less spicy". The plan rebuilds at mild. | "Or ask for a change in one tap." |
-| 46–54s | Tap "Add this plan to our order", open the tray, Save as our usual. | "One tap puts it in the order, and regulars can save it as their usual for next time." |
-| 54–60s | Allergy note and footer in view. | "Allergy notes always send guests to their server. A whole plan costs a fraction of a rupee to make." |
+| 0–6s | The menu opens on Starters, with the mango "Help us order" band. Scroll a little, search "lollipop". | "Six friends sit down at a Mumbai restaurant with a hundred and eighteen dishes. The whole menu is right there, no waiting." |
+| 6–16s | Tap Type or tap, enter "Six of us, two veg. Starters first." It asks "And the other four?" Tap Chicken & veg. | "Say it once. It asks only what it needs." |
+| 16–28s | The round streams in: 2 Paneer Tikka and 1 Chicken Lollipop, who each plate is for, ₹1,230, about ₹205 each. | "OpenUI builds the round as it streams. The counts and the split are worked out on the phone, so the maths is always right." |
+| 28–34s | Tap "Add 3 plates to the order". Tap it again: nothing doubles. | "One tap, and it can't be added twice." |
+| 34–46s | Close, tap Kuch bhi? Swipe right on two dishes, left on one. "Inmein se order banaye?" appears. | "Can't decide? Swipe. A like saves the dish, it doesn't order it." |
+| 46–56s | Open Your order. Type "Harshal ko ek garlic naan, Rahul ko do butter roti". Add a lager to the bar tally for one person. | "Breads by name, and drinks stay with whoever's drinking." |
+| 56–60s | The running estimate and the split. | "Menu Sagar. Jagah thodi hai, menu bada hai." |
 
 ## Before recording
-- Use the live app with the OpenUI key set, so the plan streams. Without a key it appears at once, which also works but shows less of OpenUI.
-- Clear "our usual" first (it's saved in the browser) so the tab appears during the demo.
+- Use the live app with the OpenUI key set so the round streams and shows "Planned with AI". Without a key the built-in planner answers at once and says so.
 - Keep client names and work out of the frame.

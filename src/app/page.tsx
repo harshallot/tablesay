@@ -1,267 +1,175 @@
 "use client";
-import { Renderer } from "@openuidev/react-lang";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Browse } from "@/components/Browse";
-import { Tray, type TrayLine } from "@/components/Tray";
-import { DISH_BY_ID, RESTAURANT, type Allergen } from "@/data/menu";
-import { tableLibrary } from "@/lib/library";
-import { localPlan } from "@/lib/localPlanner";
-import { EMPTY_PARTY, headcount, parseNote, type Party } from "@/lib/party";
-import { PartyContext, TrayContext, planStore, planTotal } from "@/lib/stores";
+// The first scan: masthead, help band, the text menu and the order bar. No model, voice, photos or
+// fonts are waited on; the planner, the deck and the sheets load only when someone opens them.
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
+import { HelpBand } from "@/components/HelpBand";
+import { MenuList } from "@/components/MenuList";
+import { OrderBar } from "@/components/OrderBar";
+import { TableMenu } from "@/components/TableMenu";
+import { RESTAURANT, type Dish } from "@/data/menu";
+import type { RoundCourse } from "@/lib/candidates";
+import { useLang, useStrings } from "@/lib/useLang";
+import { getTable, hydrateTable, onNotice, useTable, type Prep } from "@/lib/table";
+import { showToast } from "@/lib/toast";
+import { asksForItems } from "@/lib/orderText";
+import { readAsk, routeFor } from "@/lib/ask/decide";
+import { buildIndex, EMPTY_GUIDE, normalize } from "@/lib/guide/state";
+import { DISH_BY_ID, MENU } from "@/data/menu";
+import { planStore } from "@/lib/stores";
+import type { VoiceIntent } from "@/lib/voiceIntent";
+import type { DishSaved } from "@/components/DishSheet";
 
-type Tab = "plan" | "menu" | "usual";
-const GROUPS: [keyof Pick<Party, "nonveg" | "veg" | "jain" | "vegan" | "kids">, string, string][] = [
-  ["nonveg", "Non-veg", "Eats anything"],
-  ["veg", "Veg", "No meat or egg"],
-  ["jain", "Jain", "No onion, garlic, roots"],
-  ["vegan", "Vegan", "No dairy"],
-  ["kids", "Kids", "Counted above too"],
-];
-const BUDGETS: [number | null, string][] = [[null, "No limit"], [1500, "₹1,500"], [3000, "₹3,000"], [5000, "₹5,000"], [8000, "₹8,000"]];
-const AVOID: [Allergen, string][] = [["nuts", "Nuts"], ["dairy", "Dairy"], ["gluten", "Gluten"], ["shellfish", "Shellfish"], ["egg", "Egg"], ["sesame", "Sesame"]];
-const USUAL_KEY = "kesar-lantern-usual";
+const GUIDE_INDEX = buildIndex(MENU);
+const DishSheet = dynamic(() => import("@/components/DishSheet"), { ssr: false });
+const OrderSheet = dynamic(() => import("@/components/OrderSheet"), { ssr: false });
+const Guide = dynamic(() => import("@/components/Guide"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
+const Planner = dynamic(() => import("@/components/Planner"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
+const AskSheet = dynamic(() => import("@/components/AskSheet"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
+const SweetsSheet = dynamic(() => import("@/components/SweetsSheet"), { ssr: false });
+const DietHold = dynamic(() => import("@/components/DietHold").then((m) => m.DietHold), { ssr: false });
+const KuchBhi = dynamic(() => import("@/components/KuchBhi"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
 
-// Minimal typing for the browser's speech recognition, used only while the button is held.
-type Recognition = { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
+type Overlay =
+  | { kind: "none" }
+  | { kind: "dish"; id: string; prep?: Prep | null; back?: "guide" | "ask" }
+  | { kind: "guide"; text?: string }
+  | { kind: "order"; server?: boolean }
+  | { kind: "ask"; text: string }
+  | { kind: "planner"; text: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number }
+  | { kind: "kuchbhi" }
+  | { kind: "sweets"; dishIds?: string[] };
 
 export default function TablePage() {
-  const [tab, setTab] = useState<Tab>("plan");
-  const [party, setParty] = useState<Party>(EMPTY_PARTY);
-  const [note, setNote] = useState("");
-  const [planFor, setPlanFor] = useState<Party | null>(null);
-  const [response, setResponse] = useState<string | null>(null);
-  const [streaming, setStreaming] = useState(false);
-  const [followUps, setFollowUps] = useState<string[]>([]);
-  const [planNo, setPlanNo] = useState(0);
-  const [planner, setPlanner] = useState<string>("");
-  const [ask, setAsk] = useState("");
-  const [tray, setTray] = useState<TrayLine[]>([]);
-  const [usual, setUsual] = useState<TrayLine[] | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [listening, setListening] = useState(false);
-  const [canSpeak, setCanSpeak] = useState(false);
-  const recRef = useRef<Recognition | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const planRef = useRef<HTMLDivElement>(null);
+  const [overlay, setOverlay] = useState<Overlay>({ kind: "none" });
+  const close = useCallback(() => setOverlay({ kind: "none" }), []);
+  // What the guide was opened with, kept while a dish sheet sits over it.
+  const [guideText, setGuideText] = useState<string | undefined>(undefined);
+  const [askText, setAskText] = useState("");
+  const [dishSaved, setDishSaved] = useState<DishSaved | null>(null);
+  useEffect(() => {
+    if (overlay.kind === "guide" && overlay.text !== undefined) setGuideText(overlay.text);
+    if (overlay.kind === "ask") setAskText(overlay.text);
+    if (overlay.kind !== "guide" && overlay.kind !== "dish") setDishSaved(null);
+  }, [overlay]);
+  const openDish = useCallback((d: Dish, prep?: Prep | null) => setOverlay({ kind: "dish", id: d.id, prep }), []);
+  const lang = useLang();
+  const t = useStrings();
+  // Sheets belong to one meal: a new table, here or in another tab, starts them fresh.
+  const meal = useTable().session;
+  useEffect(() => planStore.set({}), [meal]);
+  /** Dishes asked for by name, a change to the list waiting for Add, or "already ordered": one editable list. */
+  const routeText = useCallback((text = "") => {
+    const tb = getTable();
+    const pending = Boolean(tb.proposal && tb.proposal.meal === tb.session);
+    if (!text) return setOverlay({ kind: "planner", text: "" });
+    // Dishes asked for by name, a change to the list waiting for Add, or a group asking for a plan: the planner.
+    if (asksForItems(text, pending)) return setOverlay({ kind: "planner", text });
+    const read = readAsk(text, tb.party);
+    // "One more": the last dish added, as a proposal they confirm. Never added by the words alone.
+    if (read.more && !read.dishes.length) {
+      const last = tb.rounds.at(-1);
+      if (last && last.adds.length === 1) return setOverlay({ kind: "planner", text: `one ${DISH_BY_ID[last.adds[0].dishId]?.name ?? ""}` });
+    }
+    if (routeFor(read) === "planner") return setOverlay({ kind: "planner", text });
+    // A visitor's first-taste question or "what is this dish": the guide's richer dish views.
+    const g = normalize(text, EMPTY_GUIDE, GUIDE_INDEX);
+    if (g.unsupported || g.goal === "tasting" || (g.goal === "identify" && read.dishes.length === 1 && !read.fact && !read.choosing)) return setOverlay({ kind: "guide", text });
+    setOverlay({ kind: "ask", text });
+  }, []);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(USUAL_KEY);
-      if (saved) setUsual(JSON.parse(saved));
-    } catch {}
-    setCanSpeak(typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window));
+    hydrateTable(RESTAURANT.defaultTable);
+    // An edit from another tab that won, a change made for an earlier meal, or a save the phone refused.
+    return onNotice((n) => showToast(n.text));
   }, []);
-
-  const say = (text: string) => {
-    setToast(text);
-    setTimeout(() => setToast(null), 2600);
-  };
-
-  const addToTray = useCallback((items: { dishId: string; qty: number }[]) => {
-    setTray((cur) => {
-      const next = [...cur];
-      for (const it of items) {
-        if (!DISH_BY_ID[it.dishId] || it.qty <= 0) continue;
-        const found = next.find((l) => l.dishId === it.dishId);
-        if (found) found.qty += it.qty;
-        else next.push({ dishId: it.dishId, qty: it.qty });
-      }
-      return next.map((l) => ({ ...l }));
-    });
-    say("Added to your order");
-  }, []);
-
-  const runPlan = useCallback(async (forParty: Party, asks: string[]) => {
-    abortRef.current?.abort();
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    const previousPlan = asks.length ? response ?? "" : "";
-    const currentTotal = asks.length ? planTotal(planStore.get()) : undefined;
-    setPlanFor(forParty);
-    setFollowUps(asks);
-    setStreaming(true);
-    setResponse("");
-    setPlanNo((n) => n + 1);
-    setTimeout(() => planRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-    try {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ party: forParty, followUps: asks, previousPlan, currentTotal }),
-        signal: ctrl.signal,
-      }).catch((e) => {
-        if ((e as Error).name === "AbortError") throw e;
-        return null;
-      });
-      if (!res || !res.ok || !res.body) {
-        // No server to ask (a static preview, or the planner is down): plan on this device.
-        setPlanner("built-in");
-        setResponse(localPlan(forParty, asks, currentTotal));
-        return;
-      }
-      setPlanner(res.headers.get("x-planner") ?? "");
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let text = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += dec.decode(value, { stream: true });
-        setResponse(text);
-      }
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") say("Couldn't reach the kitchen's planner. Try again.");
-    } finally {
-      if (abortRef.current === ctrl) setStreaming(false);
-    }
-  }, [response]);
-
-  const plan = () => {
-    const p = note.trim() ? parseNote(note, party) : party;
-    if (headcount(p) === 0) return say("Add at least one person first");
-    setParty(p);
-    runPlan(p, []);
-  };
-
-  const refine = (text: string) => {
-    if (!planFor || !text.trim()) return;
-    runPlan(planFor, [...followUps, text.trim()].slice(-5));
-    setAsk("");
-  };
-
-  const holdStart = () => {
-    const W = window as unknown as Record<string, new () => Recognition>;
-    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
-    if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = "en-IN";
-    rec.interimResults = true;
-    rec.onresult = (e) => setNote(Array.from(e.results).map((r) => r[0].transcript).join(" "));
-    rec.onend = () => setListening(false);
-    recRef.current = rec;
-    setListening(true);
-    rec.start();
-  };
-  const holdEnd = () => recRef.current?.stop();
-
-  const set = <K extends keyof Party>(k: K, v: Party[K]) => setParty((p) => ({ ...p, [k]: v }));
-  const people = headcount(planFor ?? party);
+  // Keep the page from scrolling behind an open sheet, and keep the scroll position when it closes.
+  useEffect(() => {
+    if (overlay.kind === "none") return;
+    const y = window.scrollY;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+      window.scrollTo(0, y);
+    };
+  }, [overlay.kind]);
 
   return (
-    <PartyContext.Provider value={planFor ?? party}>
-      <TrayContext.Provider value={{ add: addToTray }}>
-        <main className="app">
-          <header className="top">
-            <div>
-              <div className="brand">{RESTAURANT.name}</div>
-              <div className="muted">{RESTAURANT.tagline} · {RESTAURANT.city}</div>
-            </div>
-            <div className="top-right">
-              <span className="pill">{RESTAURANT.table}</span>
-              <button className="ghost small" onClick={() => say("A server is on the way to your table")}>Call waiter</button>
-            </div>
-          </header>
+    <main className="app">
+      <header className="masthead">
+        <div className="wordmark">
+          {RESTAURANT.name}
+          <small>{RESTAURANT.tagline}</small>
+        </div>
+        <div className="masthead-side">
+          <TableMenu label={t.table(RESTAURANT.defaultTable)} />
+        </div>
+      </header>
+      <HelpBand
+        onType={routeText}
+        onVoice={(voice, voiceMs) => setOverlay({ kind: "planner", text: voice.transcript, voice, voiceMs })}
+        onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
+        onSweets={() => setOverlay({ kind: "sweets" })}
+        onOrder={() => setOverlay({ kind: "order" })}
+        onMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })}
+      />
+      <MenuList onOpen={openDish} onSweets={() => setOverlay({ kind: "sweets" })} />
+      <OrderBar onOpen={() => setOverlay({ kind: "order" })} />
 
-          <nav className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "plan"} className={tab === "plan" ? "on" : ""} onClick={() => setTab("plan")}>Plan for the table</button>
-            <button role="tab" aria-selected={tab === "menu"} className={tab === "menu" ? "on" : ""} onClick={() => setTab("menu")}>Menu</button>
-            {usual && <button role="tab" aria-selected={tab === "usual"} className={tab === "usual" ? "on" : ""} onClick={() => setTab("usual")}>Our usual</button>}
-          </nav>
-
-          {tab === "plan" && (
-            <>
-              <section className="card ask">
-                <h1>Who&apos;s eating today?</h1>
-                <div className="counters">
-                  {GROUPS.map(([k, label, hint]) => (
-                    <div key={k} className="counter">
-                      <div><div className="counter-label">{label}</div><div className="muted small">{hint}</div></div>
-                      <div className="stepper">
-                        <button onClick={() => set(k, Math.max(0, party[k] - 1))} aria-label={`One less ${label}`}>−</button>
-                        <span aria-live="polite">{party[k]}</span>
-                        <button onClick={() => set(k, party[k] + 1)} aria-label={`One more ${label}`}>+</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="field-label">Budget for the table</div>
-                <div className="chips">{BUDGETS.map(([b, label]) => <button key={label} className={`chip ${party.budget === b ? "on" : ""}`} aria-pressed={party.budget === b} onClick={() => set("budget", b)}>{label}</button>)}</div>
-
-                <div className="field-label">Spice</div>
-                <div className="chips">{(["mild", "medium", "hot"] as const).map((s) => <button key={s} className={`chip ${party.spice === s ? "on" : ""}`} aria-pressed={party.spice === s} onClick={() => set("spice", s)}>{s[0].toUpperCase() + s.slice(1)}</button>)}</div>
-
-                <div className="field-label">Anyone avoiding</div>
-                <div className="chips">{AVOID.map(([a, label]) => {
-                  const on = party.avoid.includes(a);
-                  return <button key={a} className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => set("avoid", on ? party.avoid.filter((x) => x !== a) : [...party.avoid, a])}>{label}</button>;
-                })}</div>
-
-                <div className="field-label">Or just tell us</div>
-                <div className="type-row">
-                  <input value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && plan()} placeholder="6 of us, ₹3,000, two Jain, one kid" aria-label="Tell us about your table" />
-                  {canSpeak && (
-                    <button className={`mic ${listening ? "live" : ""}`} onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} aria-label="Hold to speak">
-                      {listening ? "Listening" : "Hold to speak"}
-                    </button>
-                  )}
-                </div>
-
-                <button className="primary wide" onClick={plan} disabled={streaming}>{streaming ? "Planning…" : planFor ? "Plan again" : "Plan our meal"}</button>
-              </section>
-
-              <div ref={planRef} className="plan-area">
-                {response !== null && (
-                  <>
-                    {followUps.length > 0 && <div className="asked">You asked: {followUps.join(" → ")}</div>}
-                    {streaming && !response && <div className="card loading">Putting your table&apos;s meal together…</div>}
-                    <Renderer
-                      key={planNo}
-                      response={response}
-                      library={tableLibrary}
-                      isStreaming={streaming}
-                      onAction={(ev) => {
-                        if (ev.type === "continue_conversation") refine(ev.humanFriendlyMessage);
-                      }}
-                    />
-                    {!streaming && response && (
-                      <div className="type-row change">
-                        <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && refine(ask)} placeholder="Change something, like “no prawns”" aria-label="Change the plan" />
-                        <button className="ghost" onClick={() => refine(ask)} disabled={!ask.trim()}>Change</button>
-                      </div>
-                    )}
-                    {planner && !streaming && <div className="muted small center">{planner === "built-in" ? "Planned on this device, no AI used" : "Planned with AI from today's menu"}</div>}
-                  </>
-                )}
-              </div>
-            </>
-          )}
-
-          {tab === "menu" && <Browse party={party} onAdd={(d) => addToTray([{ dishId: d.id, qty: 1 }])} />}
-
-          {tab === "usual" && usual && (
-            <section className="card">
-              <h2>Your usual</h2>
-              <ul className="usual">{usual.map((l) => <li key={l.dishId}>{l.qty} × {DISH_BY_ID[l.dishId]?.name}</li>)}</ul>
-              <button className="primary wide" onClick={() => addToTray(usual)}>Order our usual</button>
-            </section>
-          )}
-
-          <footer className="allergy-foot">Dish tags are a guide, not a promise. Please tell your server about any allergy before you order.</footer>
-        </main>
-
-        <Tray
-          lines={tray}
-          people={people}
-          onChange={(id, qty) => setTray((cur) => cur.flatMap((l) => (l.dishId === id ? (qty > 0 ? [{ ...l, qty }] : []) : [l])))}
-          onClear={() => setTray([])}
-          onSaveUsual={() => {
-            localStorage.setItem(USUAL_KEY, JSON.stringify(tray));
-            setUsual(tray);
+      {/* The guide stays mounted under a dish sheet opened from it, so its view and anything saved survive. */}
+      {(overlay.kind === "guide" || (overlay.kind === "dish" && overlay.back === "guide")) && (
+        <Guide
+          key={meal}
+          initialText={overlay.kind === "guide" ? overlay.text : guideText}
+          covered={overlay.kind === "dish"}
+          saved={dishSaved}
+          onClose={close}
+          onOpenDish={(id, prep) => setOverlay({ kind: "dish", id, prep, back: "guide" })}
+          onPlan={(text) => setOverlay({ kind: "planner", text })}
+          onSweets={(dishIds) => setOverlay({ kind: "sweets", dishIds })}
+          onViewOrder={() => setOverlay({ kind: "order" })}
+        />
+      )}
+      {(overlay.kind === "ask" || (overlay.kind === "dish" && overlay.back === "ask")) && (
+        <AskSheet
+          key={meal}
+          text={overlay.kind === "ask" ? overlay.text : askText}
+          onClose={close}
+          onOpenDish={(id) => setOverlay({ kind: "dish", id, back: "ask" })}
+          onPlanner={(text, course) => setOverlay({ kind: "planner", text, course })}
+          onServer={() => setOverlay({ kind: "order", server: true })}
+          onOrder={() => setOverlay({ kind: "order" })}
+          onBrowse={() => {
+            close();
+            setTimeout(() => document.getElementById("menu")?.scrollIntoView({ block: "start" }), 50);
           }}
         />
-        {toast && <div className="toast" role="status">{toast}</div>}
-      </TrayContext.Provider>
-    </PartyContext.Provider>
+      )}
+      {overlay.kind === "dish" && (
+        <DishSheet
+          dishId={overlay.id}
+          prep={overlay.prep}
+          onClose={overlay.back === "guide" ? () => setOverlay({ kind: "guide", text: guideText }) : overlay.back === "ask" ? () => setOverlay({ kind: "ask", text: askText }) : close}
+          onSaved={overlay.back === "guide" ? setDishSaved : undefined}
+        />
+      )}
+      {overlay.kind === "order" && <OrderSheet startOnServer={overlay.server} onClose={close} onPlanMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })} />}
+      {overlay.kind === "planner" && (
+        <Planner
+          key={meal}
+          initialText={overlay.text}
+          course={overlay.course}
+          voice={overlay.voice}
+          voiceMs={overlay.voiceMs}
+          onClose={close}
+          onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
+          onReviewOrder={() => setOverlay({ kind: "order" })}
+          onDesserts={() => setOverlay({ kind: "sweets" })}
+        />
+      )}
+      {overlay.kind === "sweets" && <SweetsSheet dishIds={overlay.dishIds} onClose={close} />}
+      <DietHold />
+      {overlay.kind === "kuchbhi" && <KuchBhi onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
+    </main>
   );
 }

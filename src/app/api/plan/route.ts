@@ -1,50 +1,68 @@
 // POST /api/plan: the table's needs in, an OpenUI Lang program out, streamed as plain text.
-// The browser does all filtering and maths; the model only sees a short, pre-filtered menu.
+// The server picks the candidate dishes; the model only chooses among them and writes short words.
+// Every count and total is worked out again in the browser from the menu data.
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
-import { trimToBudget } from "@/lib/budgetTrim";
+import { candidateLines, eligible, modelCandidates, type RoundCourse } from "@/lib/candidates";
 import { localPlan } from "@/lib/localPlanner";
-import { describeParty, headcount, menuLines, shortlist, type Party } from "@/lib/party";
-import { EMPTY_PARTY } from "@/lib/party";
+import { describeParty, EMPTY_PARTY, type Party } from "@/lib/party";
 import { GATEWAY_SYSTEM_PROMPT, SYSTEM_PROMPT } from "@/lib/prompt";
+import { DISH_BY_ID } from "@/data/menu";
+import { FALLBACK_MARK } from "@/lib/planWire";
 
 export const runtime = "nodejs";
 
 interface Body {
   party?: Partial<Party>;
   followUps?: string[];
-  currentTotal?: number;
+  course?: string;
+  exclude?: string[];
+  liked?: string[];
+  previousRounds?: number;
   previousPlan?: string;
 }
 
-const clean = (s: unknown, max = 200) => (typeof s === "string" ? s.slice(0, max) : "");
+
+const clean = (s: unknown, max = 200) => (typeof s === "string" ? s.replace(/[\u0000-\u001f]/g, " ").slice(0, max) : "");
+const n = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && Boolean(DISH_BY_ID[x])).slice(0, 60) : []);
 
 function sanitize(input: Partial<Party> | undefined): Party {
-  const n = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
   const p = { ...EMPTY_PARTY, ...(input ?? {}) };
+  const ALLERGENS = ["milk", "wheat", "soy", "egg", "tree_nut", "mustard", "sesame", "peanut", "fish", "crustacean", "barley", "gluten", "mollusc", "celery", "sulphite"];
   return {
-    nonveg: n(p.nonveg, 30),
-    veg: n(p.veg, 30),
-    jain: n(p.jain, 30),
-    vegan: n(p.vegan, 30),
-    kids: n(p.kids, 30),
-    budget: p.budget ? n(p.budget, 200000) : null,
-    spice: (["mild", "medium", "hot"] as const).includes(p.spice as "mild") ? p.spice : "medium",
-    avoid: Array.isArray(p.avoid) ? p.avoid.filter((a) => ["nuts", "dairy", "gluten", "shellfish", "egg", "sesame"].includes(a)) : [],
+    ...EMPTY_PARTY,
+    total: p.total === null || p.total === undefined ? null : n(p.total, 40),
+    veg: n(p.veg, 40),
+    jain: n(p.jain, 40),
+    vegan: n(p.vegan, 40),
+    others: (["both", "chicken", "mixed"] as const).find((o) => o === p.others) ?? null,
+    mixedBoth: n(p.mixedBoth, 40),
+    kids: n(p.kids, 40),
+    budget: p.budget ? n(p.budget, 500000) : null,
+    budgetScope: p.budgetScope === "meal" ? "meal" : "round",
+    spice: (["any", "mild", "hot"] as const).find((s) => s === p.spice) ?? "any",
+    allergies: Array.isArray(p.allergies) ? p.allergies.filter((a) => a && ALLERGENS.includes(a.allergen)).slice(0, 6).map((a) => ({ allergen: a.allergen, count: Math.max(1, n(a.count, 40)) })) : [],
+    course: (["starters", "mains", "meal"] as const).find((c) => c === p.course) ?? null,
+    hunger: (["light", "regular", "hungry"] as const).find((h) => h === p.hunger) ?? null,
+    piecesEach: Math.max(1, Math.min(8, Number(p.piecesEach) || 3)),
+    kuchBhi: false,
+    overlapAsk: false,
     note: clean(p.note, 300),
-  };
+  } as Party;
 }
 
-function userMessage(party: Party, followUps: string[], previousPlan: string) {
-  const list = shortlist(party);
+function userMessage(party: Party, course: RoundCourse, cands: string, followUps: string[], previousPlan: string, liked: string[]) {
   return [
     `TABLE: ${describeParty(party)}`,
+    `ROUND: ${course === "mains" ? "mains to share (no starters, drinks or dessert)" : "starters to share only (no mains, drinks or dessert)"}`,
+    liked.length ? `THE TABLE ALREADY LIKES: ${liked.join(", ")}. Use these first if they are in CANDIDATES.` : "",
     "",
-    "SHORTLIST (id|name|course|price|tags|description). Pick only from these:",
-    menuLines(list),
-    previousPlan ? `\nCURRENT PLAN:\n${previousPlan}` : "",
-    followUps.length ? `\nTHE TABLE NOW ASKS: ${followUps.map((f) => `"${f}"`).join(", then ")}. Rebuild the whole plan with that applied.` : "\nBuild the plan.",
-  ].join("\n");
+    "CANDIDATES (id|name|price|portion|tags). Pick only from these ids:",
+    cands,
+    previousPlan ? `\nCURRENT ROUND:\n${previousPlan}` : "",
+    followUps.length ? `\nTHE TABLE NOW ASKS: ${followUps.map((f) => `"${f}"`).join(", then ")}. Rebuild the whole round with that applied.` : "\nBuild the round.",
+  ].filter((l) => l !== "").join("\n");
 }
 
 const stripFences = (s: string) => s.replace(/^```[a-z-]*\n?/i, "").replace(/\n?```\s*$/, "");
@@ -54,47 +72,81 @@ const stripFences = (s: string) => s.replace(/^```[a-z-]*\n?/i, "").replace(/\n?
 const FIRST_TOKEN_MS = 12_000;
 const TOTAL_MS = 24_000;
 
-// With finish set, the whole program is collected first and passed through it (used to fit a budget),
-// so the plan arrives in one piece instead of streaming. The fast models used here take a second or two.
-function textStream(gen: (signal: AbortSignal) => AsyncGenerator<string>, fallback: () => string, provider: string, finish?: (text: string) => string): Response {
+function headers(planner: "model" | "built-in", provider: string, allowed: string[]) {
+  return {
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "no-store",
+    "x-planner": planner,
+    "x-provider": provider,
+    "x-candidates": allowed.join(","),
+  };
+}
+
+/**
+ * Waits for the model's first words before answering, so the x-planner header is honest: if the model
+ * never starts, the response is the built-in plan, labelled as such. Budgeted rounds stream too; the
+ * browser checks the total itself once the round is complete.
+ */
+async function modelResponse(gen: (signal: AbortSignal) => AsyncGenerator<string>, fallback: () => string, provider: string, allowed: string[]): Promise<Response> {
   const enc = new TextEncoder();
+  const abort = new AbortController();
+  const started = Date.now();
+  const totalTimer = setTimeout(() => abort.abort(new Error("took too long")), TOTAL_MS);
+  const it = gen(abort.signal)[Symbol.asyncIterator]();
+  let buffer = "";
+  try {
+    // Read until there is real program text (past any opening code fence), or give up.
+    const firstTimer = setTimeout(() => abort.abort(new Error("no first token in time")), FIRST_TOKEN_MS);
+    try {
+      while (!stripFences(buffer).trim() || /^`{1,3}[a-z-]*$/i.test(buffer.trim())) {
+        const r = await it.next();
+        if (r.done) break;
+        buffer += r.value;
+      }
+    } finally {
+      clearTimeout(firstTimer);
+    }
+    if (!stripFences(buffer).trim()) throw new Error("empty answer");
+  } catch (err) {
+    clearTimeout(totalTimer);
+    abort.abort();
+    console.error(`plan from ${provider} didn't start after ${Date.now() - started} ms, using the built-in planner:`, err instanceof Error ? err.message : err);
+    return new Response(fallback(), { headers: headers("built-in", provider, allowed) });
+  }
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       let sent = 0;
-      let buffer = "";
-      const abort = new AbortController();
-      const started = Date.now();
-      const firstTimer = setTimeout(() => abort.abort(new Error("no first token in time")), FIRST_TOKEN_MS);
-      const totalTimer = setTimeout(() => abort.abort(new Error("took too long")), TOTAL_MS);
-      try {
-        for await (const chunk of gen(abort.signal)) {
-          clearTimeout(firstTimer);
-          buffer += chunk;
-          // Hold back a possible opening code fence until we know what it is.
-          const out = stripFences(buffer);
-          if (!finish && out.length > sent && !/^`{1,3}[a-z-]*$/i.test(buffer.trim())) {
-            controller.enqueue(enc.encode(out.slice(sent)));
-            sent = out.length;
-          }
-        }
-        if (finish) {
-          const out = stripFences(buffer).trim();
-          if (!out) throw new Error("empty answer");
-          controller.enqueue(enc.encode(finish(out)));
+      const push = () => {
+        const out = stripFences(buffer);
+        if (out.length > sent) {
+          controller.enqueue(enc.encode(out.slice(sent)));
           sent = out.length;
+        }
+      };
+      try {
+        push();
+        for (;;) {
+          const r = await it.next();
+          if (r.done) break;
+          buffer += r.value;
+          push();
         }
         console.log(`plan from ${provider} in ${Date.now() - started} ms, ${buffer.length} chars`);
       } catch (err) {
-        console.error(`plan from ${provider} failed after ${Date.now() - started} ms, using the built-in planner:`, err instanceof Error ? err.message : err);
-        if (sent === 0) controller.enqueue(enc.encode(fallback()));
+        console.error(`plan from ${provider} broke off after ${Date.now() - started} ms:`, err instanceof Error ? err.message : err);
+        controller.enqueue(enc.encode(FALLBACK_MARK + fallback()));
       } finally {
-        clearTimeout(firstTimer);
         clearTimeout(totalTimer);
       }
       controller.close();
     },
+    cancel() {
+      // The table asked something newer: stop paying for this one.
+      clearTimeout(totalTimer);
+      abort.abort();
+    },
   });
-  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-planner": "model" } });
+  return new Response(body, { headers: headers("model", provider, allowed) });
 }
 
 export async function POST(req: Request) {
@@ -102,39 +154,43 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    // empty body is fine
+    // an empty body is fine
   }
   const party = sanitize(body.party);
+  const course: RoundCourse = body.course === "mains" ? "mains" : "starters";
   const followUps = (Array.isArray(body.followUps) ? body.followUps : []).slice(-5).map((f) => clean(f, 120)).filter(Boolean);
-  const previousPlan = clean(body.previousPlan, 4000);
-  const currentTotal = Number(body.currentTotal) || undefined;
-  const fallback = () => localPlan(party, followUps, currentTotal);
-  const fitBudget = party.budget ? (text: string) => trimToBudget(text, party.budget, headcount(party)) : undefined;
+  const previousPlan = typeof body.previousPlan === "string" ? body.previousPlan.replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").slice(0, 4000) : "";
+  const exclude = ids(body.exclude);
+  const liked = ids(body.liked);
+  const previousRounds = n(body.previousRounds, 10_000_000);
+  const allowed = eligible(party, course, exclude).map((d) => d.id);
+  const fallback = () => localPlan(party, followUps, { course, exclude, liked, previousRounds });
+  const msg = () => userMessage(party, course, candidateLines(modelCandidates(party, course, exclude)), followUps, previousPlan, liked.filter((id) => allowed.includes(id)));
 
   // 1. OpenUI Gateway (the Burn the Chat key). Free models are fine for this.
   if (process.env.THESYS_API_KEY) {
     const client = new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.OPENUI_BASE_URL || "https://api.thesys.dev/v1", maxRetries: 0 });
-    return textStream(async function* (signal) {
+    return modelResponse(async function* (signal) {
       const stream = await client.chat.completions.create({
         model: process.env.OPENUI_MODEL || "google/gemini-3.6-flash-free",
         stream: true,
         max_tokens: 1500,
         messages: [
           { role: "system", content: GATEWAY_SYSTEM_PROMPT },
-          { role: "user", content: userMessage(party, followUps, previousPlan) },
+          { role: "user", content: msg() },
         ],
       }, { signal });
       for await (const part of stream) {
         const t = part.choices[0]?.delta?.content;
         if (t) yield t;
       }
-    }, fallback, "OpenUI Gateway", fitBudget);
+    }, fallback, "OpenUI Gateway", allowed);
   }
 
   // 2. Gemini, through Google's OpenAI-compatible endpoint (the free AI Studio key works here).
   if (process.env.GEMINI_API_KEY) {
     const client = new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
-    return textStream(async function* (signal) {
+    return modelResponse(async function* (signal) {
       const stream = await client.chat.completions.create({
         model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
         stream: true,
@@ -142,35 +198,35 @@ export async function POST(req: Request) {
         reasoning_effort: "low",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userMessage(party, followUps, previousPlan) },
+          { role: "user", content: msg() },
         ],
       }, { signal });
       for await (const part of stream) {
         const t = part.choices[0]?.delta?.content;
         if (t) yield t;
       }
-    }, fallback, "Gemini", fitBudget);
+    }, fallback, "Gemini", allowed);
   }
 
   // 3. Claude, called directly, if that is the key you have.
   if (process.env.ANTHROPIC_API_KEY) {
     const client = new Anthropic({ maxRetries: 0 });
-    return textStream(async function* (signal) {
+    return modelResponse(async function* (signal) {
       const stream = client.messages.stream({
         model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
         max_tokens: 2000,
         output_config: { effort: "low" },
         system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: userMessage(party, followUps, previousPlan) }],
+        messages: [{ role: "user", content: msg() }],
       } as Anthropic.MessageStreamParams, { signal });
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       }
-    }, fallback, "Claude", fitBudget);
+    }, fallback, "Claude", allowed);
   }
 
   // 4. No key: the built-in planner writes the same kind of program, instantly.
-  return new Response(fallback(), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-planner": "built-in" } });
+  return new Response(fallback(), { headers: headers("built-in", "built-in", allowed) });
 }
 
 // GET /api/plan?check=1: a quick health check of the model key, for setup only.

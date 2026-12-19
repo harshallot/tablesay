@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kesar Lantern · Table menu",
-  description: "Tell us who's at the table and we'll plan the meal. A Burn the Chat demo built with OpenUI.",
+  title: "Menu Sagar · Table 7",
+  description: "Jagah thodi hai. Menu bada hai. A table menu that helps a group order, built with OpenUI for Burn the Chat.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#FBF5EC" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#C0391F" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
