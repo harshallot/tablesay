@@ -81,7 +81,8 @@ export default function AskSheet({ text, onClose, onOpenDish, onPlanner, onServe
 
   const push = useCallback((read: Read, seen: string[] = []) => {
     const t = getTable();
-    const d = decide(read, { party: t.party, subtotal: foodTotal(t), seen });
+    const startersNow = t.lines.reduce((n, l) => n + (DISH_BY_ID[l.dishId]?.course === "starter" ? (DISH_BY_ID[l.dishId].pieces ?? 0) * l.qty : 0), 0);
+    const d = decide(read, { party: t.party, subtotal: foodTotal(t), seen, startersNow });
     const seq = ++seqRef.current;
     if (d.kind === "allergy" && d.allergy) {
       // The diner's own words set an active restriction and a question for staff; both survive a switch to the menu.

@@ -1,6 +1,7 @@
 "use client";
 // The text menu: search, filters, a compact jump bar and sections. Only open sections mount rows.
-import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { feedback, useCountCue } from "@/lib/motion/feedback";
 import { MENU, SECTIONS, jainOk, searchDishes, veganOk, type Dish } from "@/data/menu";
 import { addOne, getTable, stepLine, toggleShortlist, undo, useTable, type Prep } from "@/lib/table";
 import { openHold } from "@/lib/hold";
@@ -70,8 +71,17 @@ const DishCard = memo(function DishCard({ dish, inOrder, saved, onOpen, prep, pl
   dish: Dish; inOrder: number; saved: boolean; onOpen: (d: Dish, prep?: Prep | null) => void; prep: Prep | null; plainKey: string | null; plainQty: number;
 }) {
   const plus = () => (prep ? onOpen(dish, prep) : add(dish));
+  // The value and its accessible label change first; the numeral and the Add/stepper swap only ease in.
+  const numRef = useCountCue<HTMLSpanElement>(inOrder);
+  const cardRef = useRef<HTMLLIElement>(null);
+  const has = inOrder > 0;
+  const had = useRef(has);
+  useLayoutEffect(() => {
+    if (had.current !== has) feedback().swap(cardRef.current?.querySelector(has ? ".card-stepper" : ".card-add"));
+    had.current = has;
+  }, [has]);
   return (
-    <li className={`dish-card${dish.available ? "" : " off"}`}>
+    <li ref={cardRef} className={`dish-card${dish.available ? "" : " off"}`}>
       <button className="card-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}${dish.available ? "" : ", not available today"}. Yeh kya hai?`}>
         <CardPhoto dish={dish} />
         <span className="card-title">
@@ -90,7 +100,7 @@ const DishCard = memo(function DishCard({ dish, inOrder, saved, onOpen, prep, pl
       {dish.available && (inOrder > 0 ? (
         <span className="card-stepper" role="group" aria-label={`${dish.name}: ${inOrder} in your order`}>
           <button type="button" aria-label={plainKey ? `One less ${dish.name}` : `Change ${dish.name} in your order`} onClick={() => (plainKey ? stepLine(plainKey, -1) : onOpen(dish, prep))}><Minus /></button>
-          <span className="num" aria-live="polite">{inOrder}</span>
+          <span className="num" ref={numRef} aria-live="polite">{inOrder}</span>
           <button type="button" aria-label={`One more ${dish.name}`} onClick={plus}><Plus /></button>
         </span>
       ) : (

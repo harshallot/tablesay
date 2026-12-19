@@ -14,6 +14,8 @@ import { getTable, hydrateTable, onNotice, useTable, type Prep } from "@/lib/tab
 import { showToast } from "@/lib/toast";
 import { asksForItems } from "@/lib/orderText";
 import { readAsk, routeFor } from "@/lib/ask/decide";
+import { isItemsOnly, isMixed, readRequest } from "@/lib/request";
+import { watchHostOverlay } from "@/lib/hostOverlay";
 import { buildIndex, EMPTY_GUIDE, normalize } from "@/lib/guide/state";
 import { DISH_BY_ID, MENU } from "@/data/menu";
 import { planStore } from "@/lib/stores";
@@ -28,16 +30,18 @@ const Planner = dynamic(() => import("@/components/Planner"), { ssr: false, load
 const AskSheet = dynamic(() => import("@/components/AskSheet"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const SweetsSheet = dynamic(() => import("@/components/SweetsSheet"), { ssr: false });
 const DietHold = dynamic(() => import("@/components/DietHold").then((m) => m.DietHold), { ssr: false });
+const ProposalSheet = dynamic(() => import("@/components/ProposalSheet"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
 const KuchBhi = dynamic(() => import("@/components/KuchBhi"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
 
 type Overlay =
   | { kind: "none" }
-  | { kind: "dish"; id: string; prep?: Prep | null; back?: "guide" | "ask" }
+  | { kind: "dish"; id: string; prep?: Prep | null; back?: "guide" | "ask" | "proposal" }
   | { kind: "guide"; text?: string }
   | { kind: "order"; server?: boolean }
   | { kind: "ask"; text: string }
   | { kind: "planner"; text: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number }
   | { kind: "kuchbhi" }
+  | { kind: "proposal"; text: string }
   | { kind: "sweets"; dishIds?: string[] };
 
 export default function TablePage() {
@@ -46,10 +50,12 @@ export default function TablePage() {
   // What the guide was opened with, kept while a dish sheet sits over it.
   const [guideText, setGuideText] = useState<string | undefined>(undefined);
   const [askText, setAskText] = useState("");
+  const [proposalText, setProposalText] = useState("");
   const [dishSaved, setDishSaved] = useState<DishSaved | null>(null);
   useEffect(() => {
     if (overlay.kind === "guide" && overlay.text !== undefined) setGuideText(overlay.text);
     if (overlay.kind === "ask") setAskText(overlay.text);
+    if (overlay.kind === "proposal") setProposalText(overlay.text);
     if (overlay.kind !== "guide" && overlay.kind !== "dish") setDishSaved(null);
   }, [overlay]);
   const openDish = useCallback((d: Dish, prep?: Prep | null) => setOverlay({ kind: "dish", id: d.id, prep }), []);
@@ -58,11 +64,24 @@ export default function TablePage() {
   // Sheets belong to one meal: a new table, here or in another tab, starts them fresh.
   const meal = useTable().session;
   useEffect(() => planStore.set({}), [meal]);
-  /** Dishes asked for by name, a change to the list waiting for Add, or "already ordered": one editable list. */
-  const routeText = useCallback((text = "") => {
+  /**
+   * One router for typing, voice and the home examples. Dishes named with a request for ideas, dishes named on
+   * their own, a craving, or a protein request get one proposal with both parts; a group asking for a plan goes
+   * to the planner; questions, service and allergies get the decision sheet.
+   */
+  const routeText = useCallback((text = "", voice?: VoiceIntent, voiceMs?: number) => {
     const tb = getTable();
     const pending = Boolean(tb.proposal && tb.proposal.meal === tb.session);
     if (!text) return setOverlay({ kind: "planner", text: "" });
+    const req = readRequest(text, tb.party);
+    const placed = /\b(ordered|already|pehle se|le liya|mangwa liya)\b/i.test(text);
+    const proteinAsk = req.protein && !req.noProtein && req.protein.kind !== "fact";
+    if (!pending && !placed && !req.read.more && !req.read.service && !req.read.allergyAsk && !req.read.fact && !req.read.choosing) {
+      if (isMixed(req) || isItemsOnly(req) || proteinAsk || (req.advice && !req.items.length && req.read.craving.length > 0 && !req.read.budget)) {
+        return setOverlay({ kind: "proposal", text });
+      }
+    }
+    if (voice && asksForItems(text, pending)) return setOverlay({ kind: "planner", text, voice, voiceMs });
     // Dishes asked for by name, a change to the list waiting for Add, or a group asking for a plan: the planner.
     if (asksForItems(text, pending)) return setOverlay({ kind: "planner", text });
     const read = readAsk(text, tb.party);
@@ -71,13 +90,18 @@ export default function TablePage() {
       const last = tb.rounds.at(-1);
       if (last && last.adds.length === 1) return setOverlay({ kind: "planner", text: `one ${DISH_BY_ID[last.adds[0].dishId]?.name ?? ""}` });
     }
-    if (routeFor(read) === "planner") return setOverlay({ kind: "planner", text });
+    if (routeFor(read) === "planner") return setOverlay({ kind: "planner", text, voice, voiceMs });
     // A visitor's first-taste question or "what is this dish": the guide's richer dish views.
     const g = normalize(text, EMPTY_GUIDE, GUIDE_INDEX);
     if (g.unsupported || g.goal === "tasting" || (g.goal === "identify" && read.dishes.length === 1 && !read.fact && !read.choosing)) return setOverlay({ kind: "guide", text });
     setOverlay({ kind: "ask", text });
   }, []);
 
+  // Keep fixed actions above any hosting badge or toolbar that covers the bottom of the screen.
+  useEffect(() => {
+    const app = document.querySelector("main.app") as HTMLElement | null;
+    return app ? watchHostOverlay(app) : undefined;
+  }, []);
   useEffect(() => {
     hydrateTable(RESTAURANT.defaultTable);
     // An edit from another tab that won, a change made for an earlier meal, or a save the phone refused.
@@ -107,7 +131,7 @@ export default function TablePage() {
       </header>
       <HelpBand
         onType={routeText}
-        onVoice={(voice, voiceMs) => setOverlay({ kind: "planner", text: voice.transcript, voice, voiceMs })}
+        onVoice={(voice, voiceMs) => routeText(voice.transcript, voice, voiceMs)}
         onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
         onSweets={() => setOverlay({ kind: "sweets" })}
         onOrder={() => setOverlay({ kind: "order" })}
@@ -145,11 +169,22 @@ export default function TablePage() {
           }}
         />
       )}
+      {(overlay.kind === "proposal" || (overlay.kind === "dish" && overlay.back === "proposal")) && (
+        <ProposalSheet
+          key={`${meal}-${overlay.kind === "proposal" ? overlay.text : proposalText}`}
+          text={overlay.kind === "proposal" ? overlay.text : proposalText}
+          onClose={close}
+          onReview={() => setOverlay({ kind: "order" })}
+          onMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })}
+          onMenu={() => { close(); setTimeout(() => document.getElementById("menu")?.scrollIntoView({ block: "start" }), 50); }}
+          onDish={(id) => setOverlay({ kind: "dish", id, back: "proposal" })}
+        />
+      )}
       {overlay.kind === "dish" && (
         <DishSheet
           dishId={overlay.id}
           prep={overlay.prep}
-          onClose={overlay.back === "guide" ? () => setOverlay({ kind: "guide", text: guideText }) : overlay.back === "ask" ? () => setOverlay({ kind: "ask", text: askText }) : close}
+          onClose={overlay.back === "guide" ? () => setOverlay({ kind: "guide", text: guideText }) : overlay.back === "ask" ? () => setOverlay({ kind: "ask", text: askText }) : overlay.back === "proposal" ? () => setOverlay({ kind: "proposal", text: proposalText }) : close}
           onSaved={overlay.back === "guide" ? setDishSaved : undefined}
         />
       )}

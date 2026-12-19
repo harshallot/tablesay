@@ -57,7 +57,7 @@ const NUMS: Record<string, number> = { one: 1, ek: 1, two: 2, do: 2, three: 3, t
 const NUM = `(\\d{1,2}|${Object.keys(NUMS).join("|")})`;
 /** "for four", "4 of us", "chaar log": a head count said without the word "people". Never a price, plate or piece count. */
 function headcountIn(t: string): number | null {
-  const m = t.match(new RegExp(`\\b(?:for|hum)\\s+${NUM}\\b(?!\\s*(?:₹|rs\\b|rupees?|k\\b|pieces?|pcs|plates?|bowls?|glass(?:es)?|minutes?|mins?))|\\b${NUM}\\s+(?:of us|log|jan[ae]?|logon)\\b`));
+  const m = t.match(new RegExp(`\\b(?:for|hum)\\s+(?:all\\s+)?${NUM}\\b(?!\\s*(?:₹|rs\\b|rupees?|k\\b|pieces?|pcs|plates?|bowls?|glass(?:es)?|minutes?|mins?))|\\b${NUM}\\s+(?:of us|log|jan[ae]?|logon)\\b`));
   const w = m?.[1] ?? m?.[2];
   if (!w) return null;
   const n = /^\d+$/.test(w) ? Number(w) : NUMS[w];
@@ -239,7 +239,7 @@ function rankFor(d: Dish, r: Read): number {
   return s - d.price / 1000;
 }
 
-export interface DecideContext { party: Party; subtotal: number; lastDishIds?: string[]; seen?: string[] }
+export interface DecideContext { party: Party; subtotal: number; lastDishIds?: string[]; seen?: string[]; /** Countable starter pieces already in this meal, for "one more starter?". */ startersNow?: number }
 
 /** The one decision for a request routed here. Deterministic: same words and table, same result. */
 export function decide(r: Read, ctx: DecideContext): Decision {
@@ -260,7 +260,8 @@ export function decide(r: Read, ctx: DecideContext): Decision {
 
   if (r.protein) {
     const coverage = proteinCoverage();
-    const headline = coverage === "none" ? "Protein amounts aren't on this menu yet" : r.protein.grams ? `About ${r.protein.grams} g of protein` : "How much protein do you want from this meal?";
+    const factAsk = /\b(how much|kitna|kitni)\b/.test(fold(r.said));
+    const headline = coverage === "none" ? (factAsk ? "We don't have protein amounts for this dish yet" : "We don't have verified high-protein options yet") : r.protein.grams ? `About ${r.protein.grams} g of protein` : "How much protein do you want from this meal?";
     return { ...base, kind: "goal", headline, goal: { grams: r.protein.grams, coverage } };
   }
 
@@ -339,6 +340,15 @@ export function decide(r: Read, ctx: DecideContext): Decision {
     if (r.craving.includes("light") || r.subject.includes("paneer")) refine.push("smaller");
     if (ranked.length > 3) refine.push("more");
     const filters = [...r.craving, ...(r.mild ? ["mild"] : []), ...(r.veg ? ["veg"] : []), ...(r.course ? [r.course] : [])];
+    // "Aur ek starter le kya?": count what the table already has before offering more. Nothing is added.
+    const have = r.more && (r.course === "starter" || !r.course) ? ctx.startersNow ?? 0 : 0;
+    const ppl = r.people ?? (headcount(ctx.party) || null);
+    if (have && ppl) {
+      const each = Math.floor(have / ppl);
+      const extra = have - each * ppl;
+      const headline = `You have ${have} pieces, ${each} each${extra ? ` + ${extra} extra` : ""}. Having mains? This could be enough.`;
+      return { ...base, kind: "shortlist", headline, allowed: ranked.slice(0, 6).map((d) => d.id), shortlist: { items, filters, more: Math.max(0, ranked.length - 3) }, refine: refine.slice(0, 3) };
+    }
     return { ...base, kind: "shortlist", headline: r.craving.includes("crispy") ? "Something crispy" : "A few to choose from", allowed: ranked.slice(0, 6).map((d) => d.id), shortlist: { items, filters, more: Math.max(0, ranked.length - 3) }, refine: refine.slice(0, 3) };
   }
 

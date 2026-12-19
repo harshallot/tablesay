@@ -693,17 +693,15 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
         )}
 
         {/* Named dishes go straight to Add, so there is nothing to plan beside them. */}
-        {items.length === 0 && (
+        {items.length === 0 && !roundSaved && (
           <div className="plan-start">
             {/* Once a plan is on screen, its Add is the main action and planning again is the quieter one. */}
             <button type="button" className={response ? "secondary wide" : "primary wide"} disabled={!canPlan || streaming} onClick={plan}>
               {streaming ? "Planning…" : response ? `Plan ${course} again` : `Plan ${course}`}
             </button>
-            {!roundSaved && (
-              <button type="button" className="link wide" onClick={() => settle({ ...party, kuchBhi: true })}>
-                Kuch bhi? You decide.
-              </button>
-            )}
+            <button type="button" className="link wide" onClick={() => settle({ ...party, kuchBhi: true })}>
+              You decide
+            </button>
           </div>
         )}
 
