@@ -577,8 +577,8 @@ select { font: inherit; min-height: 40px; border-radius: var(--r-control); borde
 .qty-slot .stepper button { color: var(--brand); font-size: 1.35rem; font-weight: 700; touch-action: manipulation; }
 .qty-slot .stepper button:disabled { opacity: 0.35; }
 .qty-slot .num { display: inline-block; min-width: 2.2ch; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
-.pick { border: 1.5px solid var(--brand); border-radius: 30px; min-height: 46px; width: 100%; padding: 0 14px; font-weight: 700; color: var(--brand); background: #fff; touch-action: manipulation; }
-.pick[aria-pressed="true"] { background: #fff3dd; }
+.qty-pick { border: 1.5px solid var(--brand); border-radius: 30px; min-height: 46px; width: 100%; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; color: var(--brand); background: #fff; touch-action: manipulation; }
+.qty-pick[aria-pressed="true"] { background: #fff3dd; }
 .ms-glyph { display: inline-block; pointer-events: none; }
 .chip.on { background: #fff3dd; border-color: var(--brand); color: var(--deep); }
 
@@ -601,18 +601,18 @@ select { font: inherit; min-height: 40px; border-radius: var(--r-control); borde
 /* ---------- Press and selection feedback: 70 ms press, 130 ms release, 160 ms selection ---------- */
 .app button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: no-preference) {
-  .qty-slot button, .pick, .chip, .talk-pill, .home-example, .menu-row, .btn-talk, .btn-type, .send-btn, .card-add, .card-stepper button {
+  .qty-slot button, .qty-pick, .chip, .talk-pill, .home-example, .menu-row, .btn-talk, .btn-type, .send-btn, .card-add, .card-stepper button {
     transition-property: background-color, border-color, color, opacity; transition-duration: 130ms; transition-timing-function: cubic-bezier(.2,.8,.2,1);
   }
   .ms-glyph, .card-add svg, .card-stepper svg { transition: transform 130ms cubic-bezier(.2,.8,.2,1); }
-  .pair-card, .dish-card, .chip, .pick[aria-pressed] { transition: background-color 160ms cubic-bezier(.2,.8,.2,1), border-color 160ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms cubic-bezier(.2,.8,.2,1); }
-  :is(.qty-slot button, .pick, .chip, .talk-pill, .home-example, .menu-row, .btn-talk, .btn-type, .send-btn, .card-add, .card-stepper button):active:enabled { transition-duration: 70ms; }
+  .pair-card, .dish-card, .chip, .qty-pick[aria-pressed] { transition: background-color 160ms cubic-bezier(.2,.8,.2,1), border-color 160ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms cubic-bezier(.2,.8,.2,1); }
+  :is(.qty-slot button, .qty-pick, .chip, .talk-pill, .home-example, .menu-row, .btn-talk, .btn-type, .send-btn, .card-add, .card-stepper button):active:enabled { transition-duration: 70ms; }
   :is(.qty-slot button, .card-add, .card-stepper button):active:enabled :is(.ms-glyph, svg) { transform: scale(.89); transition-duration: 70ms; }
 }
-.qty-slot .stepper button:active:enabled, .pick:active:enabled, .chip:active:enabled, .home-example:active, .menu-row:active, .btn-type:active:enabled { background-color: #ffe3cc; }
+.qty-slot .stepper button:active:enabled, .qty-pick:active:enabled, .chip:active:enabled, .home-example:active, .menu-row:active, .btn-type:active:enabled { background-color: #ffe3cc; }
 .talk-pill:active:enabled, .btn-talk:active:enabled, .send-btn:active:enabled { background-color: #872611; }
 @media (prefers-reduced-motion: reduce) {
-  .qty-slot button, .pick, .chip, .ms-glyph, .pair-card, .ms-fill, .talk-pill { transition: none !important; }
+  .qty-slot button, .qty-pick, .chip, .ms-glyph, .pair-card, .ms-fill, .talk-pill { transition: none !important; }
 }
 /* The editable party summary keeps its own row and a 12 px gap before planning (ORDERING.md §4). */
 .summary-line { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }

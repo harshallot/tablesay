@@ -141,6 +141,10 @@ export default function ProposalSheet({ text, onClose, onReview, onMains, onMenu
   const setLine = (n: number, q: number) => setItems((xs) => xs.map((x, k) => (k === n ? { ...x, qty: q } : x)));
   const setPick = (id: string, q: number) => setSel((s) => ({ ...s, [id]: q }));
 
+  // The band under "You asked for" counts only what they named; ideas are counted in the button.
+  const namedDrinks = named.filter((i) => DISH_BY_ID[i.dishId!].course === "drink").reduce((t, i) => t + i.qty, 0);
+  const namedPlates = named.reduce((t, i) => t + i.qty, 0) - namedDrinks;
+  const namedLabel = [namedDrinks ? plural(namedDrinks, "drink") : null, namedPlates ? plural(namedPlates, "plate") : null].filter(Boolean).join(" + ");
   const label = [drinks ? plural(drinks, "drink") : null, plates ? plural(plates, "plate") : null].filter(Boolean).join(" + ");
   const blocked = missing.length > 0 || held.length > 0;
 
@@ -281,7 +285,7 @@ export default function ProposalSheet({ text, onClose, onReview, onMains, onMenu
               </div>
             ))}
             {asked.length > 0 && <p className="tiny muted" role="status">Your server will see: {asked.map((u) => `Do you have ${u}?`).join(" ")}</p>}
-            {named.length > 0 && <p className="asked-sum"><span>{label || "Nothing yet"}</span><b>{money(named.reduce((t, i) => t + DISH_BY_ID[i.dishId!].price * i.qty, 0))}</b></p>}
+            {named.length > 0 && <p className="asked-sum"><span>{namedLabel}</span><b>{money(namedTotal)}</b></p>}
           </section>
         )}
 

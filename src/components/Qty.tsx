@@ -31,7 +31,7 @@ export function Qty({ value, onChange, label, min = 0, max = 20, addLabel = "Cho
   return (
     <span className="qty-slot" ref={slot}>
       {showAdd ? (
-        <button type="button" className="pick" onClick={() => onChange(Math.max(1, min))} aria-label={`${addLabel} ${label}`}>
+        <button type="button" className="qty-pick" onClick={() => onChange(Math.max(1, min))} aria-label={`${addLabel} ${label}`}>
           <span className="ms-glyph" aria-hidden="true">+</span> {addLabel}
         </button>
       ) : (
