@@ -572,7 +572,8 @@ select { font: inherit; min-height: 40px; border-radius: var(--r-control); borde
 /* ---------- Quantity: Add and its stepper share one slot (INTERACTIONS.md) ---------- */
 .qty-slot { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; flex-shrink: 0; }
 .pair-card .qty-slot { width: 100%; }
-.pair-card .qty-slot > * { width: 100%; justify-content: space-between; }
+.pair-card .qty-slot > * { width: 100%; }
+.pair-card .qty-slot > .stepper { justify-content: space-between; }
 .qty-slot .stepper { min-width: 116px; justify-content: space-between; background: var(--ms-paper); border-color: #c98833; }
 .qty-slot .stepper button { color: var(--brand); font-size: 1.35rem; font-weight: 700; touch-action: manipulation; }
 .qty-slot .stepper button:disabled { opacity: 0.35; }
