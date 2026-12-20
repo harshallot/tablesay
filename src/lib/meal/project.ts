@@ -117,7 +117,7 @@ export function foldedSummary(m: Meal, turnId: string): string {
 function viewRefs(t: Meal["turns"][number]): string[] {
   const out: string[] = [];
   for (const a of Object.values(t.actionMap)) {
-    const ids = a.kind === "op" && a.op.kind === "stage" ? a.op.lines.map((l) => l.dishId) : a.kind === "intent" ? a.dishIds ?? [] : [];
+    const ids = a.kind === "op" && a.op.kind === "stage" ? a.op.lines.map((l) => l.dishId) : a.kind === "intent" && "dishIds" in a ? a.dishIds ?? [] : [];
     for (const id of ids) if (!out.includes(id)) out.push(id);
   }
   return out;

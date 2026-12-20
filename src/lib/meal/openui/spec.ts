@@ -1,9 +1,13 @@
-// The tablesay@1 library's contract, shared by the phone's renderer and the server's prompt and parser.
+// The tablesay@2 library's contract, shared by the phone's renderer and the server's prompt and parser.
 // Model-facing props are references and choices only: task ids, dish ids, variants, reasons and host option
 // ids. Names, prices, counts, diet marks and photos are resolved on the phone from the meal and the menu.
 // Positional props are append-only; bump REGISTRY_VERSION on any signature change.
 import { action } from "@openuidev/lang-core";
 import { z } from "zod/v4";
+
+/** Text a program may write: short, no digits or rupees, and no allergy, health, safety or kitchen-status words. */
+const BANNED = /\d|₹|rs\.?\s|rupee|allerg|safe|health|medical|kitchen|chef|cook|ready|minute|wait|stock|sold out|popular|bestsell|best-sell|trending|confirm|server|paid|payment|calorie|protein|gluten|nut-free|guarantee/i;
+export const lintText = (s: unknown) => typeof s === "string" && s.trim().length > 0 && s.length <= 140 && !BANNED.test(s);
 
 export const NOTE_REASONS = ["added", "refused", "missing", "conflict", "unclear", "no_speech", "error", "ran_out", "nothing", "kept"] as const;
 
@@ -15,6 +19,12 @@ export const WaiterVoiceProps = z.object({
 export const ChoiceChipsProps = z.object({
   questionId: z.string().describe("A question id from QUESTIONS"),
   optionIds: z.array(z.string()).describe("That question's option ids, in the order given"),
+});
+export const OpenTasksProps = z.object({
+  items: z.array(z.object({
+    label: z.string().describe("Copy the summary label from openTasks exactly"),
+    actionId: action().describe("@Do with the corresponding focus action id"),
+  })),
 });
 export const DishCardProps = z.object({
   taskId: z.string().describe("The task this card belongs to"),
@@ -42,7 +52,7 @@ export const OrderTrayProps = z.object({
 export const TurnProps = (section: z.core.$ZodType) =>
   z.object({
     line: z.string().describe("One short friendly sentence, under 140 characters, no digits, prices, or health, safety or kitchen claims"),
-    sections: z.array(section).describe("Holds first, then notes, questions, one section per task, explainers, then the tray"),
+    sections: z.array(section).describe("Holds first, then one waiter note, one question, OpenTasks, the focused task, explainers and the tray"),
   });
 
 export const TABLESAY_DESCRIPTIONS = {
@@ -50,6 +60,7 @@ export const TABLESAY_DESCRIPTIONS = {
   StatusNotice: "A hold on part of the order (an allergy or a conflict), with what happens next.",
   WaiterVoice: "A short note from the waiter: something left out, not found, or not caught.",
   ChoiceChips: "A question with the host's options as buttons.",
+  OpenTasks: "Summary chips for the remaining tasks and questions. Use only the host's labels and actions.",
   DietMix: "One task's section: who it's for, its dish cards and its own options.",
   DishCard: "One dish with its name, price, diet marks and an Add button.",
   DishCompare: "Two dishes side by side, each with its own Add.",
@@ -59,4 +70,4 @@ export const TABLESAY_DESCRIPTIONS = {
 
 export const DO_ACTION = { name: "Do", description: "Runs one host option by its id." } as const;
 export const DoParams = z.object({ actionId: z.string() });
-export const ENABLED = ["Turn", "StatusNotice", "WaiterVoice", "ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OrderTray"] as const;
+export const ENABLED = ["Turn", "StatusNotice", "WaiterVoice", "ChoiceChips", "OpenTasks", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OrderTray"] as const;

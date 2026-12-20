@@ -14,6 +14,9 @@
   "ChoiceChips": {
    "$ref": "#/$defs/ChoiceChips"
   },
+  "OpenTasks": {
+   "$ref": "#/$defs/OpenTasks"
+  },
   "DietMix": {
    "$ref": "#/$defs/DietMix"
   },
@@ -35,6 +38,7 @@
   "StatusNotice",
   "WaiterVoice",
   "ChoiceChips",
+  "OpenTasks",
   "DietMix",
   "DishCompare",
   "DishExplainer",
@@ -61,6 +65,9 @@
        },
        {
         "$ref": "#/$defs/ChoiceChips"
+       },
+       {
+        "$ref": "#/$defs/OpenTasks"
        },
        {
         "$ref": "#/$defs/DietMix"
@@ -147,61 +154,34 @@
    "additionalProperties": false,
    "description": "A question with the host's options as buttons."
   },
-  "DietMix": {
+  "OpenTasks": {
    "type": "object",
    "properties": {
-    "taskId": {
-     "type": "string"
-    },
-    "cards": {
+    "items": {
      "type": "array",
      "items": {
-      "$ref": "#/$defs/DishCard"
-     }
-    },
-    "optionIds": {
-     "type": "array",
-     "items": {
-      "type": "string"
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "actionId": {
+        "$ref": "#/$defs/ActionExpression"
+       }
+      },
+      "required": [
+       "label",
+       "actionId"
+      ],
+      "additionalProperties": false
      }
     }
    },
    "required": [
-    "taskId",
-    "cards",
-    "optionIds"
+    "items"
    ],
    "additionalProperties": false,
-   "description": "One task's section: who it's for, its dish cards and its own options."
-  },
-  "DishCard": {
-   "type": "object",
-   "properties": {
-    "taskId": {
-     "type": "string"
-    },
-    "dishId": {
-     "type": "string"
-    },
-    "variant": {
-     "type": "string",
-     "enum": [
-      "full",
-      "compact"
-     ]
-    },
-    "choose": {
-     "$ref": "#/$defs/ActionExpression"
-    }
-   },
-   "required": [
-    "taskId",
-    "dishId",
-    "variant",
-    "choose"
-   ],
-   "additionalProperties": false,
-   "description": "One dish with its name, price, diet marks and an Add button."
+   "description": "Summary chips for the remaining tasks and questions. Use only the host's labels and actions."
   },
   "ActionExpression": {
    "anyOf": [
@@ -258,6 +238,62 @@
      "additionalProperties": false
     }
    ]
+  },
+  "DietMix": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "cards": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/DishCard"
+     }
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "taskId",
+    "cards",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "One task's section: who it's for, its dish cards and its own options."
+  },
+  "DishCard": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "dishId": {
+     "type": "string"
+    },
+    "variant": {
+     "type": "string",
+     "enum": [
+      "full",
+      "compact"
+     ]
+    },
+    "choose": {
+     "$ref": "#/$defs/ActionExpression"
+    }
+   },
+   "required": [
+    "taskId",
+    "dishId",
+    "variant",
+    "choose"
+   ],
+   "additionalProperties": false,
+   "description": "One dish with its name, price, diet marks and an Add button."
   },
   "DishCompare": {
    "type": "object",

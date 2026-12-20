@@ -45,6 +45,8 @@ test("the six-person session, typed, composer arm, on the phase 2 recordings", a
     return "error" in served ? { error: served.error } : served.body;
   });
   const rec = await runSession(SESSION_BY_KEY.six, "a+composer", "typed", () => null);
+  assert.match(rec.steps.at(-2)?.prog ?? "", /OpenTasks.*@Do\("f_/);
+  assert.doesNotMatch(rec.steps.at(-1)?.prog ?? "", /OpenTasks/);
   const facts = checkFacts(SESSION_BY_KEY.six.expect, rec.facts);
   assert.deepEqual(facts.filter((f) => !f.ok), [], JSON.stringify(rec.facts));
   assert.equal(rec.escapes, 0);

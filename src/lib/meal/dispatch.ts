@@ -135,14 +135,14 @@ async function writeModelTurn(
     const task = getMeal().tasks.find((y) => y.id === t.taskId);
     const ids = shows.get(t.taskId);
     if (!task || !ids) continue;
-    commit(opFor({ kind: "openTask", task: { ...task, shown: [...task.shown, ...ids.filter((d) => !task.shown.includes(d))], visible: { page: task.page, ids } } }));
+    commit(opFor({ kind: "showTask", taskId: task.id, page: task.page, ids }));
   }
   const again = buildView({ ...x, meal: getMeal(), turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
   const second = validateProgram(spliced, again.brief);
   if (!second.ok) return fallback(`rebrief_${second.why}`);
-  inputs.set(turnId, x);
+  inputs.set(turnId, { ...x, focus: again.brief.focus ?? undefined });
   const sofar = [...(getMeal().turns.find((t) => t.turnId === turnId)?.did ?? []), ...did].slice(-12);
-  commit(opFor({ kind: "turn", turn: { turnId, input, program: second.program, actionMap: again.actionMap, status: "active", generated: "model", facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
+  commit(opFor({ kind: "turn", turn: { turnId, input, focus: again.brief.focus, program: second.program, actionMap: again.actionMap, status: "active", generated: "model", facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
   return { source: "model", program: got.program };
 }
 
@@ -201,7 +201,7 @@ function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "mea
   m = getMeal();
   // Task bookkeeping changed what is visible: build once more against the meal as now written.
   const again = view.taskWrites.length ? buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) }) : view;
-  inputs.set(turnId, x);
+  inputs.set(turnId, { ...x, focus: again.brief.focus ?? undefined });
   for (const k of [...inputs.keys()].slice(0, -20)) inputs.delete(k);
   commit(opFor(turnFor(again, turnId, input, sofar)));
 }
@@ -370,7 +370,7 @@ export function tap(actionId: string): Outcome {
   if (!t || !a) return { ok: false, problem: "stale", changed: [] };
   const x = inputs.get(t.turnId) ?? {};
   const pending = before.pending.find((q) => actionId.startsWith(`q_${sid(q.id)}_`));
-  const rest = { ...x, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
+  const rest = { ...x, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
   if (pending && (a.kind === "shell" || a.kind === "intent")) {
     const result = commit(opFor({ kind: "resolvePending", id: pending.id }));
     if (!result.ok) return { ok: false, problem: result.problem, changed: [] };
@@ -397,10 +397,16 @@ export function tap(actionId: string): Outcome {
       if (!last.ok) return { ok: false, problem: last.problem, changed: [] };
       const kind = ops.at(-1)!.kind;
       const did = kind === "stage" ? "added" : kind === "replace" || kind === "setQty" || kind === "step" || kind === "remove" ? "changed" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : null;
-      writeTurn(t.turnId, t.input, { ...rest, did }, done);
+      const browse = ops.find((op) => op.kind === "browse");
+      writeTurn(t.turnId, t.input, { ...rest, ...(browse ? { focus: browse.taskId } : {}), did }, done);
       return { ok: true, label: last.label, changed: changedLines(before, after) };
     }
     case "intent": {
+      if (a.intent === "focus" || a.intent === "focusQuestion") {
+        const selected = a.intent === "focus" ? { focus: a.taskId } : { questionId: a.questionId };
+        writeTurn(t.turnId, t.input, { ...rest, ...selected, did: null });
+        return { ok: true, changed: [] };
+      }
       if (a.intent === "explain" && a.dishIds?.length) {
         writeTurn(`turn_${uuid()}`, { kind: "tap" }, { explain: a.dishIds });
         return { ok: true, changed: [] };

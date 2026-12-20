@@ -111,12 +111,17 @@ test("§07 typed: four turns, a tap, a correction, a reload, an undo and a doubl
   m = getMeal();
   const sub = m.audiences.find((a) => a.count === 1 && a.rules.includes("vegan") && a.relation.kind !== "root" && a.relation.kind !== "partition" && a.relation.of.includes(jainAud().id));
   assert.ok(sub, "a vegan one inside the Jain pair");
-  const jt = m.tasks.find((t) => t.audienceIds.includes(jainAud().id))!;
+  const jainId = m.tasks.find((t) => t.audienceIds.includes(jainAud().id))!.id;
+  // Expand each request before inspecting its cards. Hidden offers aren't shown or actionable.
+  if (activeTurn(m)?.focus !== jainId) assert.ok(tap(`f_${jainId}`).ok);
+  m = getMeal();
+  const jt = m.tasks.find((t) => t.id === jainId)!;
   assert.equal(jt.status, "open");
   for (const d of jt.visible!.ids) assert.ok(["jain-kothimbir-vadi"].includes(d) || (await import("../src/data/menu")).DISH_BY_ID[d].vegan !== "no", `${d} suits the vegan Jain guest`);
   assert.equal(lolli()[0].qty, 2, "the order is untouched");
 
   // Turn 3: neither of those for the vegans, show something different.
+  assert.ok(tap(`f_${veganTask().id}`).ok);
   const before3 = veganTask().visible!.ids;
   await say("six-turn-3");
   m = getMeal();
@@ -137,6 +142,7 @@ test("§07 typed: four turns, a tap, a correction, a reload, an undo and a doubl
   assert.deepEqual(activeTurn(getMeal())!.did, ["Chicken Lollipop: 3"]);
 
   // A tap on an idea for the Jain pair: one plate for them, and that task is done.
+  if (activeTurn(getMeal())?.focus !== jt.id) assert.ok(tap(`f_${jt.id}`).ok);
   const t = activeTurn(getMeal())!;
   const choose = Object.keys(t.actionMap).find((k) => k.startsWith("c_") && k.includes(sidOf(jt.id)));
   assert.ok(choose, "a choose option for the Jain task");
