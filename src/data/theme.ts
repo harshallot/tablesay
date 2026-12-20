@@ -4,8 +4,8 @@ export const RESTAURANT = {
   tagline: "Just say it at the table.",
   city: "Mumbai",
   defaultTable: "7",
-  // Demo only: show the Wikimedia Commons reference photos, labelled and credited.
-  // A real restaurant sets this to false and supplies its own approved photos.
+  // Demo only: show the Wikimedia Commons reference photos, labelled "Reference photo", with no credits.
+  // Generated images will replace them through src/lib/photo.ts.
   referencePhotos: true,
   storagePrefix: "tablesay",
 } as const;

@@ -233,7 +233,6 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
             <span><span className="diet-mark veg" aria-hidden="true"><span /></span> Veg</span>
             <span><span className="diet-mark nonveg" aria-hidden="true"><span /></span> Non-veg (egg counts here)</span>
             <span>Allergens: please ask the kitchen</span>
-            <span>Reference photos from Wikimedia Commons, credited on each dish.</span>
           </div>
         </>
       )}
