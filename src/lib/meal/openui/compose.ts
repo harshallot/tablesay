@@ -21,6 +21,10 @@ export function hostParts(b: Brief): { before: string[]; after: string[]; statem
     out.push(`${name} = WaiterVoice(${q(n.id)}, ${q(n.reason)})`);
     before.push(name);
   }
+  if (b.dietMix) {
+    out.push(`diet_mix = DietMix(${q(`dietmix:${b.dietMix.questionId}`)}, [], ${list(b.dietMix.options.map(q))})`);
+    before.push("diet_mix");
+  }
   for (const x of b.questions) {
     const name = `a_${sid(x.id)}`;
     out.push(`${name} = ChoiceChips(${q(x.id)}, ${list(x.options.map(q))})`);

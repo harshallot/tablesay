@@ -390,3 +390,125 @@ test("protein line hides under 2 g on cards, compare and explainer; compact alte
   assert.doesNotMatch(explainer, /g protein/);
   assert.match(explainer, /Serves 1\./);
 });
+
+import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "../src/lib/meal/openui/StatusDietMix";
+import type { Hold } from "../src/lib/meal/types";
+
+test("StatusNotice: canvas allergy and conflict looks, same copy meaning, no buttons, released renders nothing", () => {
+  const allergy: Hold = { id: "h1", scope: "table", reason: "allergy", constraintId: "c1" };
+  const html = renderToStaticMarkup(
+    <StatusNoticeFace hold={allergy} who="the table" allergen="peanut" heldDishes={["Sev Puri"]} />,
+  );
+  assert.match(html, /class="sn-notice sn-in sn-allergy" role="status"/);
+  assert.match(html, /sn-icon sn-pulse/);
+  assert.match(html, /<h3[^>]*>Peanut check before we cook<\/h3>/);
+  assert.match(html, /Dishes for the table are on hold until your server checks the allergy with you\. Nothing on hold is counted or sent\./);
+  assert.match(html, /On hold: Sev Puri/);
+  assert.doesNotMatch(html, /<button|Okay, thanks|Swap the dish/);
+  const noAllergen = renderToStaticMarkup(<StatusNoticeFace hold={allergy} who="the Jain pair" />);
+  assert.match(noAllergen, /Allergy check before we cook/);
+  assert.match(noAllergen, /Dishes for the Jain pair are on hold/);
+  const conflict: Hold = { id: "h2", scope: { audienceIds: ["a1"] }, reason: "conflict" };
+  const cHtml = renderToStaticMarkup(<StatusNoticeFace hold={conflict} who="the vegans" />);
+  assert.match(cHtml, /sn-notice sn-in sn-conflict" role="status"/);
+  assert.match(cHtml, /sn-icon sn-pop/);
+  assert.match(cHtml, /<h3[^>]*>Some dishes are on hold<\/h3>/);
+  assert.match(cHtml, /Some dishes for the vegans no longer fit what you told me\. They&#x27;re on hold, not removed\./);
+  assert.doesNotMatch(cHtml, /<button/);
+  assert.equal(renderToStaticMarkup(<StatusNoticeFace hold={{ ...allergy, releasedAt: 1 }} who="the table" />), "");
+});
+
+test("DietMix: canvas heading, diet marks and allergy line; task-less alternatives keep compact cards", () => {
+  assert.deepEqual(dietMarksFor(["jain", "veg"]), ["jain"]);
+  assert.deepEqual(dietMarksFor(["veg", "nonveg_ok"]), ["veg", "nonveg"]);
+  assert.equal(dietLineFor(["jain", "veg"]), "Jain · no onion, garlic or root veg");
+  assert.equal(dietLineFor([]), "");
+  const fired: string[] = [];
+  const html = renderToStaticMarkup(
+    <DietMixFace
+      heading="Starters for the Jain pair"
+      ariaLabel="starters for the Jain pair"
+      marks={dietMarksFor(["jain", "veg"])}
+      dietLine={dietLineFor(["jain", "veg"])}
+      allergyLine="Allergy: peanut"
+      cards={<DishCardFace dish={DISH_BY_ID["jain-kothimbir-vadi"]} variant="full" onAdd={() => fired.push("add")} />}
+      options={<div className="v4-chips"><button type="button" className="v4-chip" onClick={() => fired.push("x_t")}>More ideas</button></div>}
+    />,
+  );
+  assert.match(html, /class="dm-mix ms-rise" aria-label="starters for the Jain pair"/);
+  assert.match(html, /dm-mark dm-mark-jain" role="img" aria-label="Jain"/);
+  assert.match(html, /<h3 class="dm-heading">.*Starters for the Jain pair<\/h3>/);
+  assert.match(html, /Jain · no onion, garlic or root veg/);
+  assert.match(html, /class="dm-allergy">Allergy: peanut/);
+  assert.match(html, /Jain Kothimbir Vadi/);
+  for (const b of buttonNames(html)) assert.match(b, /aria-label="[^"]+"|class="v4-chip"/); // chip text is its accessible name
+  assert.match(html, /<button type="button" class="v4-chip">More ideas<\/button>/);
+  const missing = renderToStaticMarkup(
+    <DietMixFace
+      ariaLabel="Closest on the menu"
+      cards={<DishCardFace dish={DISH_BY_ID["aam-panna"]} variant="compact" why="Closest to a mango lassi: sweet-sour and fruity." onAdd={noop} />}
+    />,
+  );
+  assert.match(missing, /aria-label="Closest on the menu"/);
+  assert.doesNotMatch(missing, /dm-heading|g protein/);
+  assert.match(missing, /aria-label="Add Aam Panna, ₹135"/);
+  assert.match(missing, /Closest to a mango lassi: sweet-sour and fruity\./);
+});
+
+test("StatusNotice and DietMix: canvas keyframes copied, reduced motion stops them, css imported", () => {
+  const css = readFileSync("src/app/v4/_shell/status-dietmix.css", "utf8");
+  for (const name of ["sn-in", "sn-pulse", "sn-pop", "dm-leaf", "dm-sub", "ms-rise", "dm-popA", "dm-popB", "dm-cheer", "ms-pop", "ms-draw"]) {
+    assert.match(css, new RegExp(`@keyframes ${name}\\b`));
+  }
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.sn-in, \.sn-pulse, \.sn-pop, \.dm-leaf, \.dm-sub, \.ms-rise \{ animation: none !important; \}/);
+  assert.match(css, /\.dm-popA, \.dm-popB, \.dm-cheer, \.ms-pop, \.ms-draw \{ animation: none !important; \}/);
+  const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
+  assert.match(shell, /import "\.\/status-dietmix\.css";/);
+});
+
+test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, confirmed summary", () => {
+  const ids = Object.fromEntries(
+    ["veg_dec", "veg_inc", "jain_dec", "jain_inc", "nonveg_dec", "nonveg_inc", "allergy_peanut", "avoid_mushroom", "avoid_paneer", "skip", "done", "change"].map((k) => [k, `dm_q_${k}`]),
+  );
+  const allergy = [{ id: "con_allergy_peanut", subject: "meal", type: "allergy", value: "peanut", strength: "restriction", confirmed: true, source: { kind: "guest" } }] as never;
+  const editor = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 3, jain: 1, vegan: 0, nonveg: 1 }} total={4} rows={["jain"]}
+      constraints={allergy} actionIds={ids} onAction={noop} />,
+  );
+  assert.match(editor, /Who eats what\?/);
+  assert.match(editor, /Everyone is sorted/);
+  assert.match(editor, /of the veg/);
+  assert.match(editor, /No onion, garlic or root veg/);
+  assert.match(editor, /aria-label="One more Jain"/);
+  assert.match(editor, />Skip, just show me ideas<\/button>/);
+  assert.match(editor, /Anything to avoid\?/);
+  assert.match(editor, />No mushroom<\/button>/);
+  assert.match(editor, />No paneer<\/button>/);
+  assert.match(editor, /Any allergies\?/);
+  assert.match(editor, /aria-pressed="true"[^>]*>.*Peanut/s);
+  assert.match(editor, /class="dm-done">Done<\/button>/);
+  const over = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 6, jain: 0, vegan: 0, nonveg: 3 }} total={8} rows={[]}
+      constraints={[]} actionIds={ids} onAction={noop} />,
+  );
+  assert.match(over, /dm-status-over[^>]*>9 set, but the table is 8/);
+  assert.match(over, /class="dm-done" disabled="">Done<\/button>/);
+  assert.doesNotMatch(over, /of the veg/, "default state is veg and non-veg only");
+  const confirmed = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 3, jain: 1, vegan: 0, nonveg: 1 }} total={4} rows={["jain"]}
+      constraints={allergy} confirmed actionIds={ids} onAction={noop} />,
+  );
+  assert.match(confirmed, /Who eats what/);
+  assert.match(confirmed, /3 veg \(1 Jain\) · 1 non-veg/);
+  assert.match(confirmed, /class="dm-allergy">Allergy: Peanut/);
+  assert.match(confirmed, />Change<\/button>/);
+  const locked = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 3, jain: 1, vegan: 0, nonveg: 1 }} total={4} rows={["jain"]}
+      constraints={allergy} lockedAllergies={["peanut"]} actionIds={ids} onAction={noop} />,
+  );
+  assert.match(locked, /disabled="" aria-label="Peanut allergy, on hold until your server checks"/);
+  assert.match(locked, /dm-allergy-locked-note[^>]*>Peanut is on hold until your server checks the allergy/);
+  assert.match(locked, /Tapped by mistake\? Ask your server to remove it/);
+  assert.doesNotMatch(editor, /Tapped by mistake/);
+  assert.doesNotMatch(editor, /dm-allergy-locked/, "unlocked chips show no lock note");
+});

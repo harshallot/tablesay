@@ -22,12 +22,13 @@ export const STAGE_A_FIELDS = `Field notes:
 - changes.op: order, set_qty, step, remove, replace, restrict, relax, suggest, decline, defer, more ("something different"), neither ("neither of those").
 - changes.for: audience ids or refs the change is for. Empty only when nobody said.
 - "for the others", "the rest" and "everyone else" mean the remaining audience. Reuse its id or include it in audiences as a new partition of the table with no invented rules. Set changes.for to that id or ref, never leave it empty or use the whole table. Apply this to both orders and suggestions, only for the request those words describe.
-- A kind of dish asked for without naming one ("spicy starters", "something light", "ideas for the Jain pair") is op suggest, with course and taste. A taste is not a restriction.
+- A kind of dish asked for without naming one ("spicy starters", "something light", "ideas for the Jain pair") is op suggest, with course and taste. Use a singular course (starter, snack, main, bread, side, drink or dessert). A taste is not a restriction.
 - "something with paneer" is op suggest with ingredient "paneer". Keep every taste and ingredient word the diner said.
 - "Neither of those", "not those", "anything else?" about suggestions already shown is op neither (or more), with targetRef set to that task's id from CONTEXT. Do not use suggest for it.
 - targetRef only when the diner's words say which line or task; otherwise leave it null.
 - A question about a dish ("what is the paneer tikka?") or a comparison: intents explain or compare, with each dish's words in unresolved.
 - "A or B?", "should I have A or B", "difference between A and B" are intent compare with both dishes in unresolved; not op suggest.
+- When CONTEXT.dietMix is present and not confirmed, the host has asked who eats what: return partyTotal and one audience per diet group the diner names (veg, non-veg as nonveg_ok, Jain and vegan as subsets of the veg group), with counts exactly as said, and any allergy as a restrict change. Do not invent a split they did not say.
 - If the diner is not speaking English, return status unclear and no changes.
 - If there is no speech, return status no_speech.`;
 

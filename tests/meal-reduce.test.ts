@@ -143,6 +143,20 @@ test("an allergy hold blocks saveRound for its scope; only releaseHold from the 
   assert.deepEqual(m.lines.map((l) => l.status), ["saved", "saved"]);
 });
 
+test("an allergy declaration with no line in scope raises no hold and can be removed; a stale hold heals", () => {
+  const allergy: Constraint = { id: "al", subject: "meal", type: "allergy", value: "peanut", strength: "restriction", confirmed: true, source: guest };
+  let m = run(meal(), { kind: "constraint", constraint: allergy });
+  assert.equal(m.holds.length, 0, "nothing to hold yet");
+  m = run(m, { kind: "constraint", constraint: allergy, remove: true });
+  assert.equal(m.constraints.length, 0, "deselect is free");
+  // A meal saved before that rule: a hold with no line in scope. Removing the declaration prunes it.
+  const stale = { ...run(meal(), { kind: "constraint", constraint: allergy }),
+    holds: [{ id: "hold_al", scope: "table" as const, reason: "allergy" as const, constraintId: "al" }] };
+  const healed = run(stale, { kind: "constraint", constraint: allergy, remove: true });
+  assert.equal(healed.constraints.length, 0);
+  assert.equal(healed.holds.length, 0);
+});
+
 test("a hold for one audience leaves another audience's round free to save", () => {
   let m = sixPartition();
   m = run(m, stage("r1", [{ dishId: "chicken-lollipop", qty: 1, audienceIds: ["N"] }]));

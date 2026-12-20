@@ -1,0 +1,429 @@
+// DietMix elicitation: who eats what, asked before group suggestions when the mix is unknown.
+// Typed turns go through the real stage A projection with the model's reply written here.
+import "./setup";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { __setPost, sendTurn, setComposeMode, tap, undo, welcome } from "../src/lib/meal/dispatch";
+import { buildView } from "../src/lib/meal/openui/brief";
+import { compose } from "../src/lib/meal/openui/compose";
+import { modelBrief } from "../src/lib/meal/openui/modelbrief";
+import { validateProgram } from "../src/lib/meal/openui/validate";
+import { dietCounts } from "../src/lib/meal/dietmix";
+import { candidates } from "../src/lib/meal/project";
+import { freshMeal } from "../src/lib/meal/fresh";
+import { reduce } from "../src/lib/meal/reduce";
+import { __resetMealStore, adoptMeal, getMeal, hydrateMeal } from "../src/lib/meal/store";
+import { activeTurn } from "../src/lib/meal/turnlog";
+import type { StageAChange, StageAReply } from "../src/lib/meal/turn/schema";
+import { serveTurn, type TurnResponse } from "../src/lib/meal/turn/serve";
+import type { Meal, OpBody } from "../src/lib/meal/types";
+
+const g = { kind: "guest" } as const;
+function build(...bodies: OpBody[]): Meal {
+  let m = freshMeal("7", "meal_dietmix");
+  bodies.forEach((b, i) => {
+    const r = reduce(m, { ...b, opId: `o${i}`, mealId: m.mealId, baseRev: m.rev } as never);
+    if (!r.ok) throw new Error(`${b.kind}: ${r.problem}`);
+    m = r.next;
+  });
+  return m;
+}
+function start(m: Meal = freshMeal("7", "meal_dietmix")) {
+  localStorage.clear();
+  __resetMealStore();
+  hydrateMeal("7");
+  assert.ok(adoptMeal(m));
+  setComposeMode("a+composer");
+  welcome();
+}
+const active = () => activeTurn(getMeal())!;
+const program = () => active().program!;
+const dietPending = () => getMeal().pending.find((q) => q.kind === "diet_mix");
+const counts = () => dietCounts(getMeal().audiences);
+const action = (suffix: string) => {
+  const id = Object.keys(active().actionMap).find((x) => x.startsWith("dm_") && x.endsWith(`_${suffix}`));
+  assert.ok(id, `no dm action ${suffix} in ${Object.keys(active().actionMap)}`);
+  return id;
+};
+const tapDm = (suffix: string, times = 1) => {
+  for (let i = 0; i < times; i++) assert.ok(tap(action(suffix)).ok, suffix);
+};
+
+const change = (c: Partial<StageAChange>): StageAChange => ({
+  ref: "c1", op: "suggest", for: [], phrase: null, qty: null, unit: null, course: null, taste: null,
+  ingredient: null, targetRef: null, constraintType: null, value: null, strength: null, dependsOn: [],
+  evidence: "", ...c,
+});
+const aud = (ref: string, count: number, rules: string[], relation = "partition", of = ["aud_table"]) =>
+  ({ ref, count, rules, relation, of, evidence: ref }) as StageAReply["audiences"][number];
+
+async function say(text: string, extra: Partial<StageAReply> = {}): Promise<TurnResponse> {
+  __setPost(async ({ json }) => {
+    const reply: StageAReply = {
+      status: "ok", transcript: text, ack: null, partyTotal: null, audiences: [], changes: [],
+      intents: [], unresolved: [], conflict: null, next: { focus: null, decision: null }, ...extra,
+    };
+    const served = await serveTurn(json, null, { model: "test", callA: async () => ({ ok: true, raw: JSON.stringify(reply), ms: 1 }) });
+    return "body" in served ? served.body : { error: served.error };
+  });
+  try {
+    const { response } = await sendTurn({ text });
+    assert.ok(response, "no response");
+    return response;
+  } finally {
+    __setPost(null);
+  }
+}
+const suggest = (c: Partial<StageAChange> = {}) => ({ changes: [change({ evidence: "suggest", ...c })] });
+
+test("trigger a: 'we are 8' opens the editor with the total preset, no suggestions", async () => {
+  start();
+  const r = await say("We are 8", { partyTotal: 8 });
+  assert.equal(r.questions[0]?.kind, "diet_mix");
+  assert.equal(getMeal().party.total, 8);
+  assert.deepEqual(counts(), { veg: 0, jain: 0, vegan: 0, nonveg: 0 });
+  assert.match(program(), /diet_mix = DietMix\("dietmix:/);
+  assert.doesNotMatch(program(), /DishCard/);
+  assert.equal(getMeal().tasks.length, 0);
+  // Every editor action is host-issued and checked; a made-up id or a dropped editor fails.
+  const view = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => `ln_${k}` });
+  const composed = compose(view.brief);
+  assert.equal(validateProgram(composed, view.brief).ok, true, composed);
+  assert.deepEqual(modelBrief(view.brief, getMeal()).dietMix, { options: view.brief.dietMix!.options });
+  assert.equal(validateProgram(composed.replace(/dm_[A-Za-z0-9_]+_done/, "dm_made_up_done"), view.brief).ok, false);
+  assert.equal(validateProgram(composed.replace(/\[diet_mix\]|, diet_mix\]/, (m) => m.startsWith("[") ? "[]" : "]"), view.brief).ok, false);
+});
+
+test("steppers dispatch audience ops immediately and are undoable; Done confirms, Change reopens", async () => {
+  start();
+  await say("We are 8", { partyTotal: 8 });
+  tapDm("veg_inc", 5);
+  tapDm("nonveg_inc", 3);
+  assert.deepEqual(counts(), { veg: 5, jain: 0, vegan: 0, nonveg: 3 });
+  assert.ok(undo().ok);
+  assert.equal(counts().nonveg, 2);
+  tapDm("nonveg_inc");
+  tapDm("done");
+  const q = dietPending();
+  assert.ok(q && q.payload.kind === "diet_mix" && q.payload.confirmed, "confirmed summary stays");
+  assert.equal(getMeal().tasks.length, 0, "number-only opens no suggestions");
+  tapDm("change");
+  const reopened = dietPending();
+  assert.ok(reopened && reopened.payload.kind === "diet_mix" && !reopened.payload.confirmed);
+  tapDm("done");
+  assert.ok(dietPending()?.payload.kind === "diet_mix" && (dietPending()!.payload as { confirmed?: boolean }).confirmed);
+});
+
+test("too many: veg + non-veg past the table size blocks Done", async () => {
+  start();
+  await say("Table for 8", { partyTotal: 8 });
+  tapDm("veg_inc", 6);
+  tapDm("nonveg_inc", 3);
+  assert.deepEqual([counts().veg, counts().nonveg], [6, 3]);
+  tapDm("done");
+  const q = dietPending();
+  assert.ok(q && q.payload.kind === "diet_mix" && !q.payload.confirmed, "still editing");
+  tapDm("nonveg_dec");
+  tapDm("done");
+  assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
+});
+
+test("trigger b: 'we want starters' asks first, then opens a task per side", async () => {
+  start();
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.ok(dietPending(), "editor first");
+  assert.equal(getMeal().tasks.length, 0, "no suggestions before Done");
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().party.total, 4, "Done sets the table size from the split");
+  const tasks = getMeal().tasks.filter((t) => t.status === "open");
+  assert.deepEqual(tasks.map((t) => [t.audienceIds, t.course]).sort(), [
+    [["aud_nonveg"], "starter"],
+    [["aud_veg"], "starter"],
+  ]);
+  assert.match(program(), /diet_mix = DietMix\("dietmix:/, "confirmed summary above suggestions");
+  assert.match(program(), /DishCard/);
+});
+
+test("trigger b: 'something for everyone, some Jain' shows the Jain row, capped by veg", async () => {
+  start();
+  await say("Something for everyone, some Jain", suggest({ evidence: "something for everyone, some Jain" }));
+  const q = dietPending();
+  assert.ok(q && q.payload.kind === "diet_mix" && q.payload.rows.includes("jain"));
+  tapDm("veg_inc", 2);
+  tapDm("jain_inc", 3);
+  assert.equal(counts().jain, 2, "Jain cannot pass the veg count");
+  tapDm("veg_dec");
+  assert.deepEqual([counts().veg, counts().jain], [1, 1], "shrinking veg shrinks its subset");
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().tasks.filter((t) => t.status === "open").length, 2);
+  const vegTask = getMeal().tasks.find((t) => t.audienceIds.includes("aud_veg"))!;
+  assert.ok(vegTask);
+});
+
+test("trigger c: 'we want to eat spicy' asks the mix, then the spice level, then suggestions", async () => {
+  start();
+  await say("We want to eat spicy", suggest({ taste: "spicy", evidence: "we want to eat spicy" }));
+  assert.ok(dietPending(), "editor first");
+  assert.equal(getMeal().tasks.length, 0);
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().tasks.length, 0, "spice level before suggestions");
+  const spice = getMeal().pending.find((q) => q.kind === "spice_level");
+  assert.ok(spice, "spice question pending");
+  assert.match(program(), /ChoiceChips/);
+  const medium = Object.keys(active().actionMap).find((id) => id.startsWith("q_") && id.endsWith("_1"));
+  assert.ok(medium, JSON.stringify(Object.keys(active().actionMap)));
+  assert.ok(tap(medium).ok);
+  assert.equal(getMeal().pending.some((q) => q.kind === "spice_level"), false);
+  const heat = getMeal().constraints.find((c) => c.type === "heat");
+  assert.equal(heat?.value, "medium");
+  const tasks = getMeal().tasks.filter((t) => t.status === "open");
+  assert.equal(tasks.length, 2);
+  assert.ok(tasks.every((t) => t.prefs.taste === "spicy"));
+});
+
+test("trigger c: a specific level ('very spicy') skips the spice question", async () => {
+  start();
+  await say("We want something very spicy", suggest({ taste: "spicy", evidence: "very spicy" }));
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 1);
+  tapDm("done");
+  assert.equal(getMeal().pending.some((q) => q.kind === "spice_level"), false);
+  assert.equal(getMeal().constraints.find((c) => c.type === "heat")?.value, "hot");
+  assert.equal(getMeal().tasks.filter((t) => t.status === "open").length, 2);
+});
+
+test("no trigger: single person, known mix, and a direct order", async () => {
+  start();
+  await say("I want something spicy", suggest({ taste: "spicy", evidence: "I want something spicy" }));
+  assert.equal(dietPending(), undefined);
+  assert.equal(getMeal().tasks.filter((t) => t.status === "open").length, 1);
+
+  start(build(
+    { kind: "party", total: 4, source: g },
+    { kind: "audience", audience: { id: "aud_veg", count: 2, relation: { kind: "partition", of: "aud_table" }, rules: ["veg"], source: g } },
+    { kind: "audience", audience: { id: "aud_nonveg", count: 2, relation: { kind: "partition", of: "aud_table" }, rules: ["nonveg_ok"], source: g } },
+  ));
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.equal(dietPending(), undefined);
+  assert.ok(getMeal().tasks.some((t) => t.status === "open"));
+
+  start();
+  await say("We want paneer tikka", { changes: [change({ op: "order", phrase: "paneer tikka", qty: 1, evidence: "paneer tikka" })] });
+  assert.equal(dietPending(), undefined);
+  assert.equal(getMeal().lines.length, 1);
+});
+
+test("typed answer while the editor is open resolves the mix and advances", async () => {
+  start();
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.ok(dietPending());
+  await say("Four of us, two veg, one Jain, no peanuts", {
+    partyTotal: 4,
+    audiences: [aud("new_veg", 2, ["veg"]), aud("new_jain", 1, ["veg", "jain"], "subset", ["new_veg"])],
+    changes: [change({ op: "restrict", constraintType: "allergy", value: "peanut", evidence: "no peanuts" })],
+  });
+  assert.deepEqual(counts(), { veg: 2, jain: 1, vegan: 0, nonveg: 2 });
+  assert.equal(getMeal().party.total, 4);
+  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
+  assert.equal(getMeal().tasks.filter((t) => t.status === "open" && t.course === "starter").length, 2);
+});
+
+test("an inconsistent answer re-asks and does not corrupt the counts", async () => {
+  start();
+  await say("We are 8", { partyTotal: 8 });
+  tapDm("veg_inc", 3);
+  await say("Five veg, five non-veg", {
+    audiences: [aud("new_veg", 5, ["veg"]), aud("new_nonveg", 5, ["nonveg_ok"])],
+  });
+  const q = dietPending();
+  assert.ok(q && q.payload.kind === "diet_mix" && !q.payload.confirmed && q.payload.note, "re-asks with a status note");
+  assert.deepEqual(counts(), { veg: 3, jain: 0, vegan: 0, nonveg: 0 }, "stepper counts untouched");
+  await say("Three veg, five non-veg", {
+    audiences: [aud("new_veg", 3, ["veg"]), aud("new_nonveg", 5, ["nonveg_ok"])],
+  });
+  assert.deepEqual(counts(), { veg: 3, jain: 0, vegan: 0, nonveg: 5 });
+  assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
+});
+
+test("allergy chips are a multi-select toggle in the editor: no holds, no notices, undo works", async () => {
+  start();
+  await say("We are 4", { partyTotal: 4 });
+  tapDm("allergy_peanut");
+  tapDm("allergy_milk");
+  const values = () => getMeal().constraints.filter((c) => c.type === "allergy").map((c) => c.value).sort();
+  assert.deepEqual(values(), ["milk", "peanut"], "both selected");
+  assert.equal(getMeal().holds.length, 0, "a declaration in the editor raises no hold");
+  assert.doesNotMatch(program(), /StatusNotice/, "and no notice above the DietMix card");
+  tapDm("allergy_peanut");
+  assert.deepEqual(values(), ["milk"], "tap again deselects, the other stays");
+  assert.equal(getMeal().holds.length, 0);
+  assert.ok(undo().ok, "undoing a chip toggle works");
+  assert.deepEqual(values(), ["milk", "peanut"]);
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
+  assert.deepEqual(values(), ["milk", "peanut"], "allergies survive into the confirmed summary");
+  assert.equal(getMeal().holds.length, 0, "Done with no lines to hold raises no hold");
+  assert.doesNotMatch(program(), /StatusNotice/);
+  tapDm("change");
+  tapDm("allergy_peanut");
+  assert.deepEqual(values(), ["milk"], "after Change, deselect is free while nothing is held");
+  assert.equal(getMeal().holds.length, 0);
+});
+
+test("Done with an affected staged line raises exactly one hold and locks the chip", async () => {
+  start(build({
+    kind: "stage", roundId: "r1", source: g,
+    lines: [{ lineId: "L1", dishId: "sabudana-vada", qty: 1, audienceIds: [], prep: null }],
+  }));
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.ok(dietPending(), "editor opens over the staged line");
+  tapDm("allergy_peanut");
+  assert.equal(getMeal().holds.length, 0, "selecting in the unconfirmed editor still raises no hold");
+  assert.doesNotMatch(program(), /StatusNotice/);
+  tapDm("allergy_peanut");
+  assert.equal(getMeal().constraints.filter((c) => c.type === "allergy").length, 0, "and deselect is free before Done");
+  tapDm("allergy_peanut");
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().holds.filter((h) => !h.releasedAt).length, 1, "Done raises one hold for the covered line");
+  assert.equal(program().match(/StatusNotice/g)?.length, 1, "exactly one notice");
+  tapDm("change");
+  assert.equal(tap(action("allergy_peanut")).ok, false, "a real hold locks the chip: server view releases it");
+  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.equal(getMeal().holds.filter((h) => !h.releasedAt).length, 1);
+});
+
+test("a spoken allergy in the editor shows no notice and the chip can correct it", async () => {
+  start();
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.ok(dietPending());
+  await say("No peanuts", {
+    changes: [change({ op: "restrict", constraintType: "allergy", value: "peanut", evidence: "no peanuts" })],
+  });
+  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.equal(getMeal().holds.length, 0);
+  assert.doesNotMatch(program(), /StatusNotice/);
+  tapDm("allergy_peanut");
+  assert.equal(getMeal().constraints.filter((c) => c.type === "allergy").length, 0,
+    "the chip removes the spoken declaration, whatever id it was created under");
+});
+
+test("staging after an allergy declaration materialises the hold; undoing the staging takes it back", async () => {
+  start();
+  await say("We are 4", { partyTotal: 4 });
+  tapDm("allergy_peanut");
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().holds.length, 0);
+  const staged = reduce(getMeal(), {
+    kind: "stage", roundId: "r1", source: g, opId: "stage-after-allergy", mealId: getMeal().mealId, baseRev: getMeal().rev,
+    lines: [{ lineId: "L9", dishId: "chapati", qty: 2, audienceIds: [], prep: null }],
+  } as never);
+  assert.ok(staged.ok);
+  assert.equal(staged.next.holds.filter((h) => !h.releasedAt).length, 1, "now there is a line to hold");
+  const undone = reduce(staged.next, {
+    kind: "undo", opId: "undo-stage", mealId: staged.next.mealId, baseRev: staged.next.rev,
+  } as never);
+  assert.ok(undone.ok, "undoing the staging is not blocked by the hold it raised");
+  assert.equal(undone.next.lines.length, 0);
+  assert.equal(undone.next.holds.filter((h) => !h.releasedAt).length, 0);
+});
+
+test("Skip starts table ideas without inventing a diet or split, preserving the course and prefs", async () => {
+  start();
+  await say("We want smoky starters", suggest({ course: "starter", taste: "smoky", evidence: "we want smoky starters" }));
+  const view = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => "ln_" + k });
+  for (const key of ["skip", "avoid_mushroom", "avoid_paneer"]) {
+    const id = action(key);
+    assert.equal(validateProgram(compose(view.brief).replace(id, "forged"), view.brief).ok, false);
+  }
+  tapDm("skip");
+  assert.equal(dietPending(), undefined);
+  const [t] = getMeal().tasks;
+  assert.deepEqual(t.audienceIds, ["aud_table"]);
+  assert.equal(t.course, "starter");
+  assert.equal(t.prefs.taste, "smoky");
+  assert.equal(getMeal().party.total, null);
+  assert.ok(candidates(getMeal(), t.id).includes("chicken-lollipop"));
+  assert.match(program(), /DishCard/);
+  assert.ok(undo().ok);
+  assert.ok(dietPending());
+  assert.equal(getMeal().tasks.length, 0);
+});
+
+test("avoid chips independently filter suggestions without holding or removing a named order", async () => {
+  start(build({ kind: "stage", roundId: "r1", source: g, lines: [
+    { lineId: "L1", dishId: "mushroom-tikka", qty: 1, audienceIds: [], prep: null },
+  ] }));
+  const prior = getMeal().lines;
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  const { brief } = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => "ln_" + k });
+  const swapped = compose(brief).replace('"tray")', JSON.stringify(action("skip")) + ")");
+  assert.equal(validateProgram(swapped, brief).ok, false, "a valid Skip cannot stand in for View round");
+  tapDm("avoid_mushroom");
+  tapDm("avoid_paneer", 2);
+  assert.equal(getMeal().constraints.length, 1);
+  tapDm("skip");
+  const m = getMeal();
+  assert.deepEqual(m.lines, prior);
+  assert.deepEqual(m.holds, []);
+  assert.doesNotMatch(program(), /StatusNotice/);
+  const ids = candidates(m, m.tasks[0].id);
+  assert.ok(!ids.includes("mushroom-tikka"));
+  assert.ok(ids.includes("paneer-tikka"));
+  assert.ok(undo().ok);
+  tapDm("avoid_mushroom");
+  tapDm("skip");
+  assert.ok(candidates(getMeal(), getMeal().tasks[0].id).includes("mushroom-tikka"));
+});
+
+test("Skip still protects existing lines under a declared allergy", async () => {
+  start(build({ kind: "stage", roundId: "r1", source: g,
+    lines: [{ lineId: "L1", dishId: "sabudana-vada", qty: 1, audienceIds: [], prep: null }] }));
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  tapDm("allergy_peanut");
+  tapDm("skip");
+  assert.equal(getMeal().holds.filter((h) => !h.releasedAt && h.reason === "allergy").length, 1);
+  assert.match(program(), /StatusNotice/);
+  assert.equal(undo().ok, false);
+  assert.equal(getMeal().holds[0].releasedAt, undefined);
+});
+
+test("headcount-only Skip opens ideas, and Skip after Change keeps existing tasks", async () => {
+  start();
+  await say("We are 8", { partyTotal: 8 });
+  tapDm("skip");
+  assert.equal(getMeal().party.total, 8);
+  assert.match(program(), /DishCard/);
+  start();
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  tapDm("veg_inc", 2);
+  tapDm("done");
+  const tasks = getMeal().tasks.map(t => t.id);
+  tapDm("change");
+  tapDm("skip");
+  assert.deepEqual(getMeal().tasks.map(t => t.id), tasks);
+});
+
+test("plural starters survive No mushroom and Skip with four guests and no ordered dish", async () => {
+  start();
+  await say("We are four, suggest some starters for us.", {
+    ...suggest({ course: "starters", evidence: "suggest some starters for us" }), partyTotal: 4,
+  });
+  tapDm("avoid_mushroom");
+  assert.doesNotMatch(program(), /in your round/);
+  tapDm("skip");
+  assert.match(program(), /DishCard/);
+  assert.ok(!program().includes("mushroom-tikka"));
+  assert.deepEqual(getMeal().lines, []);
+});

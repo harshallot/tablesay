@@ -4,11 +4,12 @@
 import { DISH_BY_ID, MENU } from "../../../data/menu";
 import { lintText } from "./spec";
 import { candidates } from "../project";
-import { alternativeWhy, audienceRules, checkQty, eligible, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
+import { alternativeWhy, audienceRules, checkQty, eligible, holdCovers, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
 import type { Audience, BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
+import { ALLERGY_OPTIONS, AVOID_OPTIONS, avoidOp, avoids, suggestionFor, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
 
 /** Statement and option ids must be plain identifiers. */
 export const sid = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -53,6 +54,8 @@ export interface Brief {
   /** Asked about a dish that is not on the menu: the closest real alternatives (at most two) and their Add option ids. */
   notOnMenu: { phrase: string; dishIds: string[]; options: string[]; why: string[] } | null;
   explain: string[];
+  /** The DietMix editor or confirmed summary, host-written: its exact option ids in order. */
+  dietMix: { questionId: string; confirmed: boolean; options: string[] } | null;
   roundId: string | null;
   /** Every option id the host issued for this turn. */
   options: string[];
@@ -327,6 +330,20 @@ export function buildView(x: ViewInput): View {
         ]);
         break;
       }
+      case "diet_mix":
+        break; // Its own host section below, never ChoiceChips.
+      case "spice_level": {
+        const counts = dietCounts(m.audiences);
+        ask(qid, "How spicy should it be?", (["mild", "medium", "hot"] as const).map((level, i) => [
+          `${qid}_${i}`,
+          {
+            kind: "ops",
+            ops: [heatOp(level, guest), ...dietTaskOps(counts, { ...q.next, spice: level }, `task_dietmix_${sid(q.id)}`)],
+            label: level[0].toUpperCase() + level.slice(1),
+          } as BoundAction,
+        ]), "How spicy should it be?");
+        break;
+      }
       case "coverage":
         ask(qid, `I want to be sure about “${q.terms.slice(0, 3).join(", ")}”. Could you say it another way, or tell your server?`, [[`${qid}_edit`, { kind: "shell", control: "edit", label: "Say it another way" }]], "Clarify your request");
         break;
@@ -425,7 +442,7 @@ export function buildView(x: ViewInput): View {
   // cards whose Add stages for the whole table, exactly like a task-less compare pick.
   let notOnMenu: Brief["notOnMenu"] = null;
   if (x.notOnMenu) {
-    const dishIds = [...new Set(x.notOnMenu.alternatives)].filter((d) => DISH_BY_ID[d]).slice(0, 2);
+    const dishIds = [...new Set(x.notOnMenu.alternatives)].filter((d) => DISH_BY_ID[d] && !avoids(m.constraints, DISH_BY_ID[d].ingredient)).slice(0, 2);
     const options = dishIds.map((d) => stageForTable(d, `c_alt_${sid(d)}`, `alt_${sid(x.turnId)}_${sid(d)}`));
     // The why line is host-written from catalogue fields; a diet is named only when an audience lives by it.
     const rules = audienceRules(m, []);
@@ -436,8 +453,88 @@ export function buildView(x: ViewInput): View {
     note("missing", notOnMenuLine(x.notOnMenu.phrase, dishIds.length > 0));
   }
 
+  // ---------- DietMix elicitation ----------
+  // The editor (or its confirmed summary) is a host section: every stepper, allergy chip, Done
+  // and Change id is issued here from the meal as it is, and validateProgram checks them exactly.
+  let dietMix: Brief["dietMix"] = null;
+  const dietPending = pending.find((q) => q.payload.kind === "diet_mix");
+  if (dietPending && dietPending.payload.kind === "diet_mix") {
+    const q = dietPending.payload;
+    const counts = dietCounts(m.audiences);
+    const prefix = `dm_${sid(q.id)}`;
+    const options: string[] = [];
+    if (q.confirmed) {
+      const reopen: OpBody[] = [
+        { kind: "resolvePending", id: q.id },
+        { kind: "askPending", question: { id: q.id, kind: "diet_mix", payload: { ...q, confirmed: false, note: undefined }, askedTurnId: x.turnId, createdAt: dietPending.createdAt } },
+      ];
+      options.push(issue(`${prefix}_change`, { kind: "ops", ops: reopen, label: "Change" }));
+    } else {
+      const rows: DietRowKey[] = ["veg", ...q.rows, "nonveg"];
+      for (const key of rows) {
+        for (const [suffix, delta] of [["dec", -1], ["inc", 1]] as const) {
+          const ops = stepperOps(counts, key, delta, guest);
+          options.push(issue(`${prefix}_${key}_${suffix}`, {
+            kind: "ops",
+            ops: ops.length ? ops : [{ kind: "audience", audience: m.audiences.find((a) => a.id === `aud_${key === "nonveg" ? "nonveg" : key}`) ?? { id: `aud_${key}`, count: 0, relation: key === "jain" || key === "vegan" ? { kind: "subset", of: ["aud_veg"] } : { kind: "partition", of: "aud_table" }, rules: key === "veg" ? ["veg"] : key === "jain" ? ["veg", "jain"] : key === "vegan" ? ["veg", "vegan"] : ["nonveg_ok"], source: guest } }],
+            label: `${delta < 0 ? "One fewer" : "One more"} ${key}`,
+          }));
+        }
+      }
+      for (const opt of ALLERGY_OPTIONS)
+        options.push(issue(`${prefix}_allergy_${opt.value}`, {
+          kind: "ops",
+          ops: allergyToggleOps(opt.value, m.constraints, guest),
+          label: opt.label,
+        }));
+      for (const value of AVOID_OPTIONS) {
+        options.push(issue(`${prefix}_avoid_${value}`, {
+          kind: "op", op: avoidOp(value, m.constraints, guest), label: `No ${value}`,
+        }));
+      }
+      // Skip never completes a partial split or guesses headcounts. Preserve
+      // stated restrictions, and do not duplicate ideas after Change.
+      const skip: OpBody[] = [];
+      if (q.next.spice && q.next.spice !== "ask" && !q.advanced) skip.push(heatOp(q.next.spice, guest));
+      if (q.advanced && open.length) {
+        skip.push({ kind: "resolvePending", id: q.id });
+      } else {
+        const root = m.audiences.find((a) => a.relation.kind === "root")!.id;
+        skip.push({ ...suggestionFor(q.next, `task_skip_${sid(q.id)}`, root), resolves: [q.id] });
+      }
+      options.push(issue(`${prefix}_skip`, { kind: "ops", ops: skip, label: "Skip, just show me ideas" }));
+      const status = dietStatus(counts, m.party.total, q.note);
+      if (status.ok) {
+        const doneOps: OpBody[] = [];
+        if (m.party.total === null) doneOps.push({ kind: "party", total: status.sum, source: guest });
+        doneOps.push(
+          { kind: "resolvePending", id: q.id },
+          { kind: "askPending", question: { id: q.id, kind: "diet_mix", payload: { ...q, confirmed: true, advanced: true, note: undefined }, askedTurnId: x.turnId, createdAt: dietPending.createdAt } },
+        );
+        if (!q.advanced && q.next.spice === "ask") {
+          const spiceId = `q_spice_${q.id}`;
+          if (!m.pending.some((p) => p.id === spiceId))
+            doneOps.push({ kind: "askPending", question: { id: spiceId, kind: "spice_level", payload: { id: spiceId, kind: "spice_level", next: q.next }, askedTurnId: x.turnId, createdAt: dietPending.createdAt + 1 } });
+        } else if (!q.advanced && q.next.suggest) {
+          if (q.next.spice && q.next.spice !== "ask") doneOps.push(heatOp(q.next.spice, guest));
+          doneOps.push(...dietTaskOps(counts, q.next, `task_dietmix_${sid(q.id)}`));
+        }
+        options.push(issue(`${prefix}_done`, { kind: "ops", ops: doneOps, label: "Done" }));
+      } else {
+        // Done is shown but blocked until the counts add up; the status line says why.
+        options.push(issue(`${prefix}_done`, { kind: "shell", control: "dismiss", label: "Done" }));
+      }
+    }
+    dietMix = { questionId: q.id, confirmed: !!q.confirmed, options };
+  }
+
+
   // ---------- holds, the round ----------
-  const holds = m.holds.filter((h) => !h.releasedAt).map((h) => h.id);
+  // A notice only for a hold that holds something: an active hold with a line in scope. A bare
+  // allergy declaration (or a stale hold saved before that rule) shows inside DietMix, not above it.
+  const holds = m.holds
+    .filter((h) => !h.releasedAt && m.lines.some((l) => holdCovers(h, m.audiences, l)))
+    .map((h) => h.id);
   const live = m.lines.filter((l) => l.roundId === draft);
   if (draft && live.length) issue("tray", { kind: "shell", control: "order", label: "Review the round" });
   for (const d of x.explain ?? []) if (DISH_BY_ID[d]) issue(`e_${sid(d)}`, { kind: "intent", intent: "explain", dishIds: [d], label: "What is this?" });
@@ -448,7 +545,7 @@ export function buildView(x: ViewInput): View {
   }
   const line = waiterLine(x, tasks, questions.length, notes);
   return {
-    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
+    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), dietMix, roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
     actionMap,
     facts,
     taskWrites,
@@ -477,7 +574,8 @@ function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes:
   if (x.did === "browsed") return "Here are some different ones.";
   if (x.did === "noted") return tasks.some((t) => !t.pending) ? "Got it. Here's what's still open." : "Got it.";
   if (tasks.some((t) => !t.pending)) return tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.";
-  if ((x.response?.changes.length ?? 0) > 0) return "Got it. It's in your round.";
+  if (x.response?.changes.some(({ op }) => op.kind === "stage")) return "Got it. It's in your round.";
+  if (x.meal.pending.some((q) => q.kind === "diet_mix") || x.response?.changes.length) return "Got it.";
   return "What would you like?";
 }
 

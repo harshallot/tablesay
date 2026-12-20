@@ -71,6 +71,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   let summaries = false;
   let shownCompare = false;
   let shownMissing = false;
+  let shownDietMix = false;
   let voice = false;
   const shownTasks = new Set<string>();
   const shownQuestions = new Set<string>();
@@ -112,6 +113,16 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "DietMix": {
+        if (typeof p.taskId === "string" && p.taskId.startsWith("dietmix:")) {
+          // The elicitation editor/summary: exactly the host's question, no cards, its exact options.
+          const dm = brief.dietMix;
+          if (!dm || shownDietMix || n.statementId !== "diet_mix" || p.taskId !== `dietmix:${dm.questionId}`) return { ok: false, why: "ref" };
+          if (!Array.isArray(p.cards) || p.cards.length) return { ok: false, why: "dish" };
+          if (!Array.isArray(p.optionIds) || p.optionIds.length !== dm.options.length || p.optionIds.some((id, i) => id !== dm.options[i]))
+            return { ok: false, why: "option" };
+          shownDietMix = true;
+          break;
+        }
         if (p.taskId === "") {
           // Not-on-menu alternatives: exactly the host's closest dishes, in order, named "missing", no options.
           const alt = brief.notOnMenu;
@@ -181,7 +192,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         if (!brief.explain.includes(String(p.dishId)) && !brief.tasks.some((t) => t.offer.includes(String(p.dishId)))) return { ok: false, why: "dish" };
         break;
       case "OrderTray":
-        if (!brief.roundId || p.roundId !== brief.roundId || !options.has(String(p.optionId))) return { ok: false, why: "ref" };
+        if (!brief.roundId || p.roundId !== brief.roundId || p.optionId !== "tray" || !options.has(p.optionId)) return { ok: false, why: "ref" };
         break;
     }
   }
@@ -191,6 +202,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   if ((brief.compare || brief.tasks.some((t) => t.compare)) && !shownCompare) return { ok: false, why: "host_missing", detail: "compare" };
   // The closest alternatives to a dish we don't have are never left off the screen either.
   if (brief.notOnMenu?.dishIds.length && !shownMissing) return { ok: false, why: "host_missing", detail: "notOnMenu" };
+  if (brief.dietMix && !shownDietMix) return { ok: false, why: "host_missing", detail: "dietMix" };
   // A question the guest has to answer, or a hold on the order, is never left off the screen.
   for (const x of brief.questions) if (!shownQuestions.has(x.id)) return { ok: false, why: "host_missing", detail: x.id };
   for (const h of brief.holds) if (!shownHolds.has(h)) return { ok: false, why: "host_missing", detail: h };
