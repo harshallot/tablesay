@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C9 states · OrderTray</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 2094px; height: 652px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Empty</div><div style="font-size: 12px; color: #5a3f30">A bare plate, not a blank box</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="OrderTray" status="empty" fit="{{ v8_0.fit }}" hint-size="390px,260px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Draft</div><div style="font-size: 12px; color: #5a3f30">Ready to send</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="OrderTray"  hint-size="390px,560px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Sending</div><div style="font-size: 12px; color: #5a3f30">Ticket runs to the kitchen</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="OrderTray" status="sending" hint-size="390px,560px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Sent</div><div style="font-size: 12px; color: #5a3f30">Bell rings, Order up!</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="OrderTray" status="sent" hint-size="390px,560px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Mini</div><div style="font-size: 12px; color: #5a3f30">Docked bar while exploring</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="OrderTray" status="mini" fit="{{ v8_4.fit }}" hint-size="390px,80px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 2094, "height": 652}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"v8_0": {"fit": true}, "v8_4": {"fit": true}};
+  }
+}
+</script>
+</body>
+</html>

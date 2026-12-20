@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 · Explore above, round docked below</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+      <button aria-label="Talk to Tablesay" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </span>
+  </header>
+  <div style="display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px 4px">
+    <span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #f6b23e; color: #2b1a12; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 9V7M10 7h4"/></svg></span>
+    <p style="margin: 0; padding-top: 5px; font-size: 15px; line-height: 1.4">Torn between two? Here is how they stack up. Your round is safe below.</p>
+  </div>
+  <dc-import name="DishCompare" fit="{{ a_fit }}" hint-size="390px,580px"></dc-import>
+  <div style="position: absolute; left: 0; right: 0; bottom: 8px">
+  <dc-import name="OrderTray" status="mini" fit="{{ b_fit }}" items="{{ b_items }}" hint-size="390px,76px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"a_fit": true, "b_fit": true, "b_items": [{"id": "pav-bhaji", "name": "Pav Bhaji", "qty": 2, "price": 220, "diet": "veg"}, {"id": "vada", "name": "Vada Pav", "qty": 2, "price": 85, "diet": "veg"}]};
+  }
+}
+</script>
+</body>
+</html>

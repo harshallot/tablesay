@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía, primer bocado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Capriola&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&text=0123456789&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#103e33}a:hover{color:#3d5c53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; background: #fffaf0; font-family: system-ui, -apple-system, sans-serif; color: #103e33; display: flex; flex-direction: column">
+  <header style="padding: 10px 17px 10px; border-bottom: 1px solid #e9e1cf">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button style="height: 44px; padding: 0 10px 0 4px; border: 0; background: transparent; color: #103e33; font: 600 15px system-ui; display: flex; align-items: center; gap: 4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Volver</button>
+      <span style="font-size: 14px; font-weight: 600">Mesa 7</span>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #3d5c53">Primera vez · Quiere probar algo de Bombay</p>
+  </header>
+
+  <div style="padding: 18px 17px 0; display: flex; flex-direction: column; gap: 14px; flex: 1">
+    <h1 style="margin: 0; font-family: 'Varela Round', Capriola, sans-serif; font-size: 24px; line-height: 1.2; font-weight: 400">Empieza por el bocado más querido de Bombay</h1>
+    <div style="border-radius: 18px; overflow: hidden; background: #fff; border: 1px solid #e9e1cf">
+      <div data-picture-slot style="width: 100%; height: 170px; background: #fff1cc; color: #3d5c53; font-size: 13px; display: flex; align-items: center; justify-content: center">Foto del Dahi Batata Puri</div>
+      <div style="padding: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><strong style="font-size: 17px">Dahi Batata Puri</strong><strong>₹155</strong></div>
+        <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: #3d5c53">Bolitas crujientes con patata, yogur dulce y tamarindo. Frescas y suaves, sin picante.</p>
+        <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap">
+          <span style="font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #fff1cc">Suave</span>
+          <span style="font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #fff1cc">6 piezas</span>
+          <span style="font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #fff1cc">Lleva lácteos y trigo</span>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #fff1cc; font-size: 14px; line-height: 1.4"><strong style="flex: none">Consejo</strong><span>Cómelas de un solo bocado, antes de que se ablanden.</span></div>
+    <div style="display: flex; gap: 8px">
+      <button style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #e9e1cf; background: #fff; color: #103e33; font: 600 13px system-ui">¿Qué es el sev?</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #e9e1cf; background: #fff; color: #103e33; font: 600 13px system-ui">Comparar con Sev Puri</button>
+    </div>
+  </div>
+
+  <div style="padding: 10px 17px 22px; border-top: 1px solid #e9e1cf; display: flex; gap: 8px">
+    <button style="flex: 1; height: 52px; border: 1.5px solid #103e33; border-radius: 14px; background: transparent; color: #103e33; font: 600 15px system-ui">Ver otro plato</button>
+    <button style="flex: 1.4; height: 52px; border: 0; border-radius: 14px; background: #103e33; color: #fffaf0; font: 600 15px system-ui">Añadir · ₹155</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C3 states · PartySize</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 1680px; height: 492px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Default</div><div style="font-size: 12px; color: #5a3f30">New people hop in, number bumps</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="PartySize"  hint-size="390px,400px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Table for two</div><div style="font-size: 12px; color: #5a3f30">A different line for every size</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="PartySize" count="{{ v2_1.count }}" kids="{{ v2_1.kids }}" show-kids="{{ v2_1.show_kids }}" hint-size="390px,400px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Big group</div><div style="font-size: 12px; color: #5a3f30">10+ suggests joining tables</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="PartySize" count="{{ v2_2.count }}" kids="{{ v2_2.kids }}" hint-size="390px,400px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Confirmed</div><div style="font-size: 12px; color: #5a3f30">Summary row</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="PartySize" status="confirmed" fit="{{ v2_3.fit }}" hint-size="390px,90px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1680, "height": 492}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"v2_1": {"count": 2, "kids": 0, "show_kids": false}, "v2_2": {"count": 12, "kids": 2}, "v2_3": {"fit": true}};
+  }
+}
+</script>
+</body>
+</html>

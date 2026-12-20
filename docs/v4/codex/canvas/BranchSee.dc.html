@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branch · See before you choose</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes br-in{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes br-flash{0%{background:#ffe9a8}100%{background:#fff8e3}}
+@keyframes br-toast{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes br-sheet{from{transform:translateY(100%)}to{transform:none}}
+.br-in{animation:br-in .42s cubic-bezier(.2,.9,.3,1)}
+.br-flash{animation:br-flash 1.2s ease-out}
+.br-toast{animation:br-toast .3s ease-out}
+.br-sheet{animation:br-sheet .36s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion: reduce){.br-in,.br-flash,.br-toast,.br-sheet{animation:none !important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <button onClick="{{ openMenu }}" style="height: 36px; padding: 0 12px; border: 1.5px solid #2b1a12; border-radius: 999px; background: #fff7ef; color: #2b1a12; font: 700 13px system-ui, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6C10.2 5.1 7.6 4.6 3.5 4.6v13.8c4.1 0 6.7.5 8.5 2 1.8-1.5 4.4-2 8.5-2V4.6c-4.1 0-6.7.5-8.5 2z"/><path d="M12 6.6v13.8"/></svg>Menu</button>
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+    </span>
+  </header>
+  <div style="flex: 1; min-height: 0; overflow: hidden; padding: 8px 16px 96px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 14px; background: #e3f1e6; flex: none"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: #1e7a3c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span style="flex: 1; font-size: 14px; font-weight: 600; color: #14532d">3 veg (1 Jain) · 1 non-veg</span></div>
+    <div class="" style="display: flex; gap: 10px; align-items: flex-start"><span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #f6b23e; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 9V7M10 7h4"/></svg></span><p style="margin: 0; padding-top: 5px; font-size: 15px; line-height: 1.4">Starters that work for all four. Tap one to see it.</p></div>
+    <section aria-label="Starters for 4" style="flex: none; background: #fff; border: 1px solid #e5ceb4; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font: 400 19px 'Varela Round', sans-serif">Starters for 4</h2><span style="font-size: 12px; color: #5a3f30">Round 1</span></div>
+      <sc-for list="{{ lines }}" as="l" hint-placeholder-count="4">
+        <div style="border-top: {{ l.divider }}; padding-top: {{ l.padTop }}">
+          <button onClick="{{ l.toggle }}" aria-expanded="{{ l.open }}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 4px 0; border: 0; background: transparent; color: #2b1a12; text-align: left; font: inherit">
+            <span role="img" aria-label="Photo of {{ l.name }}" style="flex: none; width: 52px; height: 52px; border-radius: 12px; background: {{ l.tile }}"></span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 6px"><span aria-label="{{ l.dietLabel }}" style="flex: none; width: 14px; height: 14px; border: 1.5px solid {{ l.dietColor }}; border-radius: 3px; display: flex; align-items: center; justify-content: center"><sc-if value="{{ l.isNon }}" hint-placeholder-val="{{ false }}"><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 8H1z" fill="#a5281b"/></svg></sc-if><sc-if value="{{ l.isVeg }}" hint-placeholder-val="{{ true }}"><span style="width: 6px; height: 6px; border-radius: 50%; background: #1e7a3c"></span></sc-if></span><span style="font-size: 15px; font-weight: 600">{{ l.name }}</span></span><span style="font-size: 12px; color: #5a3f30">{{ l.words }}</span></span>
+            <span style="font-size: 14px; font-weight: 600">{{ l.price }}</span>
+          </button>
+          <sc-if value="{{ l.open }}" hint-placeholder-val="{{ false }}">
+            <div class="br-in" style="margin: 4px 0 8px; display: flex; flex-direction: column; gap: 10px">
+              <div role="img" aria-label="Large photo of {{ l.name }}" style="position: relative; height: 120px; border-radius: 14px; background: {{ l.tile }}"><span style="position: absolute; right: 8px; bottom: 8px; font-size: 11px; font-weight: 700; color: #5a3f30; background: rgba(255,247,239,.92); padding: 3px 8px; border-radius: 6px">Real photo from the restaurant</span></div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <sc-for list="{{ l.tags }}" as="t" hint-placeholder-count="3"><span style="height: 28px; padding: 0 10px; border-radius: 999px; background: #fde3c8; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{ t }}</span></sc-for>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+                <div style="padding: 8px 10px; border-radius: 12px; background: #fff7ef"><div style="font-size: 11px; font-weight: 700; color: #5a3f30">PORTION</div><div style="font-size: 14px; font-weight: 600">{{ l.portion }}</div></div>
+                <div style="padding: 8px 10px; border-radius: 12px; background: #fff7ef"><div style="font-size: 11px; font-weight: 700; color: #5a3f30">WHY THIS ONE</div><div style="font-size: 14px; font-weight: 600">{{ l.why }}</div></div>
+              </div>
+              <div style="display: flex; gap: 8px">
+                <button style="flex: 1; height: 44px; border-radius: 12px; border: 1.5px solid #2b1a12; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">Show me others</button>
+                <button onClick="{{ l.toggle }}" style="flex: 1; height: 44px; border: 0; border-radius: 12px; background: #2b1a12; color: #fff7ef; font: 700 14px system-ui, sans-serif">Keep it</button>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+      <div style="border-top: 1.5px dashed #e5ceb4; padding-top: 8px; display: flex; justify-content: space-between; align-items: baseline"><strong style="font-size: 15px">Total</strong><span style="font: 400 22px 'Varela Round', sans-serif">₹1,400</span></div>
+    </section>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; padding: 0 16px; display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, rgba(255,247,239,0), #fff7ef 30%)">
+    <span style="flex: 1; height: 52px; border-radius: 26px; background: #fff; border: 1px solid #e5ceb4; display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: #5a3f30">Say anything, or tap</span>
+    <button aria-label="Talk to Tablesay" style="flex: none; width: 52px; height: 52px; border: 0; border-radius: 50%; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+
+  _fmt(n) { return '₹' + n.toLocaleString('en-IN'); }
+  _diet(d) { return { isNon: d === 'non', isVeg: d !== 'non', dietColor: d === 'non' ? '#a5281b' : '#1e7a3c', dietLabel: d === 'non' ? 'Non-veg' : (d === 'jain' ? 'Jain' : 'Veg') }; }
+  renderVals() {
+    const open = this.state.open === undefined ? 'cl' : this.state.open;
+    const rows = [
+      { id: 'jpt', name: 'Jain Paneer Tikka', words: 'Smoky · soft · medium', price: 420, d: 'jain', tile: 'linear-gradient(135deg,#f6b23e,#c0391f)', tags: ['Smoky', 'Soft paneer', 'Medium heat'], portion: '6 pieces', why: 'The Jain guest' },
+      { id: 'vsr', name: 'Veg Spring Roll', words: 'Crisp · light · mild', price: 275, d: 'veg', tile: 'linear-gradient(135deg,#f3d08a,#b9772c)', tags: ['Crisp', 'Light', 'Mild'], portion: '8 pieces', why: 'Easy to share' },
+      { id: 'ccb', name: 'Cheese Corn Balls', words: 'Crunchy · cheesy · mild', price: 325, d: 'veg', tile: 'linear-gradient(135deg,#f7e08f,#d09a2a)', tags: ['Crunchy', 'Cheesy', 'Mild'], portion: '8 pieces', why: 'Safe for everyone' },
+      { id: 'cl', name: 'Chicken Lollipop', words: 'Sticky · crisp · hot', price: 380, d: 'non', tile: 'linear-gradient(135deg,#e5733a,#9c2a16)', tags: ['Sticky glaze', 'Crisp', 'Hot'], portion: '6 pieces, for 1', why: 'The one non-veg guest' }
+    ];
+    return {
+      openMenu: () => {},
+      lines: rows.map((r, i) => ({ ...r, ...this._diet(r.d), price: this._fmt(r.price), divider: i ? '1px solid #f3e4d0' : '0', padTop: i ? '4px' : '0', open: open === r.id, toggle: () => this.setState({ open: open === r.id ? null : r.id }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

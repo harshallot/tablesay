@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu home, minimal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#7a5a48}
+@keyframes ms-drift{from{background-position:0% 50%}to{background-position:100% 50%}}
+@media (prefers-reduced-motion: reduce){.ms-drift{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0">
+    <h1 style="margin: 0; font: 400 20px 'Varela Round', sans-serif; display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #c0391f"></span>Tablesay</h1>
+    <div style="display: flex; align-items: center; gap: 14px; font: 600 13px system-ui; color: #7a5a48">
+      <span>Table 7</span>
+      <button style="height: 32px; padding: 0 4px; border: 0; background: transparent; color: #2b1a12; font: inherit">EN / ES</button>
+    </div>
+  </header>
+
+  <section style="padding: 34px 20px 22px">
+    <h2 style="margin: 0; font: 400 30px/1.15 'Varela Round', sans-serif; letter-spacing: -.01em">What are you<br>in the mood for?</h2>
+    <div class="ms-drift" style="margin-top: 20px; display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 6px 0 18px; border-radius: 30px; background: linear-gradient(110deg, #fde3c8 0%, #ffe9d2 40%, #f9d3b0 70%, #fde3c8 100%); background-size: 260% 100%; background-position: 30% 50%; animation: ms-drift 12s ease-in-out infinite alternate">
+      <span style="flex: 1; font-size: 15px; color: #7a5a48">Ask Tablesay anything</span>
+      <button aria-label="Hold to speak" style="flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #c0391f; color: #fff7ef; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+    <button style="margin-top: 10px; height: 44px; padding: 0; border: 0; background: transparent; color: #2b1a12; font: 600 14px system-ui; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #e5ceb4">Planning for a group?</button>
+  </section>
+
+  <nav aria-label="Filters" style="display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid #f0dfcc">
+    <button aria-pressed="true" style="height: 44px; padding: 0; border: 0; border-bottom: 2px solid #2b1a12; background: transparent; color: #2b1a12; font: 600 14px system-ui">All</button>
+    <button aria-pressed="false" style="height: 44px; padding: 0; border: 0; background: transparent; color: #7a5a48; font: 600 14px system-ui">Veg</button>
+    <button aria-pressed="false" style="height: 44px; padding: 0; border: 0; background: transparent; color: #7a5a48; font: 600 14px system-ui">Jain</button>
+    <button aria-pressed="false" style="height: 44px; padding: 0; border: 0; background: transparent; color: #7a5a48; font: 600 14px system-ui">Mild</button>
+    <button aria-pressed="false" style="height: 44px; padding: 0; border: 0; background: transparent; color: #7a5a48; font: 600 14px system-ui">Under ₹200</button>
+  </nav>
+
+  <div style="padding: 18px 20px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px">
+    <div>
+      <div data-picture-slot style="width: 100%; height: 168px; border-radius: 18px; background: #fde3c8; color: #7a5a48; font-size: 12px; display: flex; align-items: center; justify-content: center">Vada Pav</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px">
+        <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Vada Pav</span><span style="font: 400 14px 'Varela Round', sans-serif; color: #7a5a48">₹85</span></span>
+        <button aria-label="Add Vada Pav" style="width: 40px; height: 40px; border: 0; border-radius: 50%; background: #2b1a12; color: #fff7ef; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <div>
+      <div data-picture-slot style="width: 100%; height: 168px; border-radius: 18px; background: #fde3c8; color: #7a5a48; font-size: 12px; display: flex; align-items: center; justify-content: center">Sev Puri</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px">
+        <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Sev Puri</span><span style="font: 400 14px 'Varela Round', sans-serif; color: #7a5a48">₹125</span></span>
+        <span style="display: flex; align-items: center; height: 40px; border-radius: 999px; background: #c0391f; color: #fff7ef; font: 600 14px 'Varela Round', sans-serif"><button aria-label="Remove one" style="width: 30px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 17px">−</button>1<button aria-label="Add one" style="width: 30px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 17px">+</button></span>
+      </div>
+    </div>
+    <div>
+      <div data-picture-slot style="width: 100%; height: 168px; border-radius: 18px; background: #fde3c8; color: #7a5a48; font-size: 12px; display: flex; align-items: center; justify-content: center">Dahi Batata Puri</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px">
+        <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Dahi Batata Puri</span><span style="font: 400 14px 'Varela Round', sans-serif; color: #7a5a48">₹155 · mild</span></span>
+        <button aria-label="Add Dahi Batata Puri" style="width: 40px; height: 40px; border: 0; border-radius: 50%; background: #2b1a12; color: #fff7ef; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <div>
+      <div data-picture-slot style="width: 100%; height: 168px; border-radius: 18px; background: #fde3c8; color: #7a5a48; font-size: 12px; display: flex; align-items: center; justify-content: center">Pav Bhaji</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px">
+        <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Pav Bhaji</span><span style="font: 400 14px 'Varela Round', sans-serif; color: #7a5a48">₹220</span></span>
+        <button aria-label="Add Pav Bhaji" style="width: 40px; height: 40px; border: 0; border-radius: 50%; background: #2b1a12; color: #fff7ef; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 18px; height: 56px; border-radius: 28px; background: #2b1a12; color: #fff7ef; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 22px">
+    <span style="font-size: 14px"><strong>1 item</strong> · <span style="font-family: 'Varela Round', sans-serif">₹125</span></span>
+    <button style="height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #fff7ef; color: #2b1a12; font: 600 14px system-ui">View order</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

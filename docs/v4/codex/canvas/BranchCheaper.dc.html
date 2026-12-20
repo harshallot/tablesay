@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branch · A bit cheaper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes br-in{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes br-flash{0%{background:#ffe9a8}100%{background:#fff8e3}}
+@keyframes br-toast{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes br-sheet{from{transform:translateY(100%)}to{transform:none}}
+.br-in{animation:br-in .42s cubic-bezier(.2,.9,.3,1)}
+.br-flash{animation:br-flash 1.2s ease-out}
+.br-toast{animation:br-toast .3s ease-out}
+.br-sheet{animation:br-sheet .36s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion: reduce){.br-in,.br-flash,.br-toast,.br-sheet{animation:none !important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <button onClick="{{ openMenu }}" style="height: 36px; padding: 0 12px; border: 1.5px solid #2b1a12; border-radius: 999px; background: #fff7ef; color: #2b1a12; font: 700 13px system-ui, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6C10.2 5.1 7.6 4.6 3.5 4.6v13.8c4.1 0 6.7.5 8.5 2 1.8-1.5 4.4-2 8.5-2V4.6c-4.1 0-6.7.5-8.5 2z"/><path d="M12 6.6v13.8"/></svg>Menu</button>
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+    </span>
+  </header>
+  <div style="flex: 1; min-height: 0; overflow: hidden; padding: 8px 16px 96px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 14px; background: #e3f1e6; flex: none"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: #1e7a3c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span style="flex: 1; font-size: 14px; font-weight: 600; color: #14532d">3 veg (1 Jain) · 1 non-veg</span></div>
+    <span style="align-self: flex-end; height: 36px; padding: 0 14px; border-radius: 18px 18px 4px 18px; background: #2b1a12; color: #fff7ef; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; flex: none">A bit cheaper</span>
+    <div class="" style="display: flex; gap: 10px; align-items: flex-start"><span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #f6b23e; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 9V7M10 7h4"/></svg></span><p style="margin: 0; padding-top: 5px; font-size: 15px; line-height: 1.4">{{ line }}</p></div>
+    <sc-if value="{{ choosing }}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Ways to save" class="br-in" style="flex: none; display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{ ways }}" as="w" hint-placeholder-count="3">
+          <button onClick="{{ w.pick }}" style="display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 14px; border-radius: 16px; border: 1px solid #e5ceb4; background: #fff; color: #2b1a12; text-align: left; font: inherit; box-shadow: 0 3px 0 #e5ceb4">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 700">{{ w.title }}</span><span style="font-size: 13px; color: #5a3f30">{{ w.detail }}</span></span>
+            <span style="flex: none; display: flex; flex-direction: column; align-items: flex-end"><span style="font-size: 15px; font-weight: 800; color: #1e7a3c">{{ w.save }}</span><span style="font-size: 12px; color: #5a3f30">{{ w.newTotal }}</span></span>
+          </button>
+        </sc-for>
+        <button style="height: 44px; border: 0; background: transparent; color: #2b1a12; font: 600 14px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Set an exact budget instead</button>
+      </section>
+    </sc-if>
+    <sc-if value="{{ applied }}" hint-placeholder-val="{{ false }}">
+      <section aria-label="Starters for 4" class="br-in" style="flex: none; background: #fff; border: 1px solid #e5ceb4; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font: 400 19px 'Varela Round', sans-serif">Starters for 4</h2><span style="font-size: 12px; color: #5a3f30">Round 1</span></div>
+        <sc-for list="{{ lines }}" as="l" hint-placeholder-count="4">
+          <div class="{{ l.cls }}" style="display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 6px; margin: 0 -6px; border-radius: 10px; border-top: {{ l.divider }}; background: {{ l.bg }}; opacity: {{ l.opacity }}">
+            <span aria-label="{{ l.dietLabel }}" style="flex: none; width: 14px; height: 14px; border: 1.5px solid {{ l.dietColor }}; border-radius: 3px; display: flex; align-items: center; justify-content: center"><sc-if value="{{ l.isNon }}" hint-placeholder-val="{{ false }}"><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 8H1z" fill="#a5281b"/></svg></sc-if><sc-if value="{{ l.isVeg }}" hint-placeholder-val="{{ true }}"><span style="width: 6px; height: 6px; border-radius: 50%; background: #1e7a3c"></span></sc-if></span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; text-decoration: {{ l.strike }}">{{ l.name }}</span><span style="font-size: 12px; color: #5a3f30">{{ l.note }}</span></span>
+            <span style="font-size: 14px; font-weight: 600; text-decoration: {{ l.strike }}">{{ l.price }}</span>
+          </div>
+        </sc-for>
+        <div style="border-top: 1.5px dashed #e5ceb4; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline"><strong style="font-size: 15px">Total</strong><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 14px; color: #5a3f30; text-decoration: line-through">₹1,400</span><span style="font: 400 22px 'Varela Round', sans-serif">{{ total }}</span></span></div>
+        <button style="height: 54px; border: 0; border-radius: 16px; background: #2b1a12; color: #fff7ef; font: 700 16px system-ui, sans-serif; box-shadow: 0 4px 0 #000">Send to kitchen</button>
+      </section>
+    </sc-if>
+  </div>
+  <sc-if value="{{ showToast }}" hint-placeholder-val="{{ true }}">
+    <div role="status" class="br-toast" style="position: absolute; left: 16px; right: 16px; bottom: 88px; z-index: 3; min-height: 52px; padding: 0 6px 0 16px; border-radius: 14px; background: #2b1a12; color: #fff7ef; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 24px rgba(43,26,18,.28)">
+      <span style="flex: 1; font-size: 14px">{{ toastText }}</span>
+      <button onClick="{{ undo }}" style="height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: #f6b23e; color: #2b1a12; font: 700 14px system-ui, sans-serif">Undo</button>
+    </div>
+  </sc-if>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; padding: 0 16px; display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, rgba(255,247,239,0), #fff7ef 30%)">
+    <span style="flex: 1; height: 52px; border-radius: 26px; background: #fff; border: 1px solid #e5ceb4; display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: #5a3f30">Say anything, or tap</span>
+    <button aria-label="Talk to Tablesay" style="flex: none; width: 52px; height: 52px; border: 0; border-radius: 50%; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+
+  _fmt(n) { return '₹' + n.toLocaleString('en-IN'); }
+  _diet(d) { return { isNon: d === 'non', isVeg: d !== 'non', dietColor: d === 'non' ? '#a5281b' : '#1e7a3c', dietLabel: d === 'non' ? 'Non-veg' : (d === 'jain' ? 'Jain' : 'Veg') }; }
+  renderVals() {
+    const way = this.state.way ?? null;
+    const base = [
+      { name: 'Jain Paneer Tikka', note: 'Made Jain-style, for 1', price: 420, d: 'jain' },
+      { name: 'Veg Spring Roll', note: 'Shared, crisp', price: 275, d: 'veg' },
+      { name: 'Cheese Corn Balls', note: 'Mild, kid-friendly', price: 325, d: 'veg' },
+      { name: 'Chicken Lollipop', note: 'Non-veg, for 1, plated apart', price: 380, d: 'non' }
+    ];
+    let rows = base, total = 1400, toast = '';
+    if (way === 'swap') { rows = base.map((r, i) => i === 0 ? { name: 'Jain Hara Bhara Kebab', note: 'Was Jain Paneer Tikka · still Jain', price: 290, d: 'jain', changed: true } : r); total = 1270; toast = 'Saved ₹130 with one swap'; }
+    if (way === 'drop') { rows = base.map((r, i) => i === 2 ? { ...r, note: 'Removed · the others still fill four', removed: true } : r); total = 1075; toast = 'Removed Cheese Corn Balls · saved ₹325'; }
+    if (way === 'half') { rows = base.map((r, i) => i === 1 ? { ...r, name: 'Veg Spring Roll · half', note: 'Half plate, 4 pieces', price: 160, changed: true } : r); total = 1285; toast = 'Half plate · saved ₹115'; }
+    const f = (n) => this._fmt(n);
+    const ways = [
+      { k: 'swap', title: 'Swap the Jain starter', detail: 'Jain Hara Bhara Kebab instead of Paneer Tikka', save: '−₹130', newTotal: 'New total ' + f(1270) },
+      { k: 'half', title: 'Half plate of spring rolls', detail: '4 pieces instead of 8', save: '−₹115', newTotal: 'New total ' + f(1285) },
+      { k: 'drop', title: 'Skip the corn balls', detail: 'Three plates still fill four for starters', save: '−₹325', newTotal: 'New total ' + f(1075) }
+    ].map((w) => ({ ...w, pick: () => this.setState({ way: w.k }) }));
+    return {
+      openMenu: () => {},
+      choosing: !way, applied: !!way, ways,
+      line: way ? 'Done. Diets are still covered.' : 'Three ways to save, from today\'s menu prices. Pick one:',
+      lines: rows.map((r, i) => ({ ...r, ...this._diet(r.d), price: f(r.price), divider: i ? '1px solid #f3e4d0' : '0', bg: r.changed ? '#fff8e3' : 'transparent', cls: r.changed ? 'br-flash' : '', strike: r.removed ? 'line-through' : 'none', opacity: r.removed ? '.55' : '1' })),
+      total: f(total),
+      showToast: !!way, toastText: toast,
+      undo: () => this.setState({ way: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

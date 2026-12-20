@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu home, street sign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1d2b8f}
+@keyframes ms-drift{from{background-position:0% 50%}to{background-position:100% 50%}}
+@media (prefers-reduced-motion: reduce){.ms-drift{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #fffdf5; color: #1d2b8f; font-family: Mukta, system-ui, sans-serif; box-sizing: border-box">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 17px 10px; background: #1d2b8f; color: #ffe14d">
+    <h1 style="margin: 0; font: 800 26px/1 'Baloo 2', sans-serif; letter-spacing: 0">Tablesay</h1>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <div style="display: flex; border: 1.5px solid #ffe14d; border-radius: 999px; padding: 3px">
+        <button style="min-width: 40px; height: 32px; border: 0; border-radius: 999px; background: #ffe14d; color: #1d2b8f; font: 700 13px Mukta, system-ui, sans-serif">EN</button>
+        <button style="min-width: 40px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: #ffe14d; font: 600 13px Mukta, system-ui, sans-serif">ES</button>
+      </div>
+      <span style="height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1.5px solid #ffe14d; font: 600 13px Mukta, system-ui, sans-serif"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10h16M6 10v9M18 10v9M8 6h8"/></svg>Table 7</span>
+    </div>
+  </header>
+
+  <section style="background: #1d2b8f; color: #fff; padding: 4px 17px 16px">
+    <h2 style="margin: 0 0 12px; font: 800 26px/1.1 'Baloo 2', sans-serif">Not sure what to order?</h2>
+    <div class="ms-drift" style="display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 8px 0 18px; border-radius: 14px; background: linear-gradient(110deg, #c2006a 0%, #e4007c 30%, #5b1fa8 65%, #c2006a 100%); background-size: 260% 100%; background-position: 30% 50%; animation: ms-drift 9s ease-in-out infinite alternate; border: 2px solid #ffe14d; box-shadow: 4px 4px 0 #ffe14d">
+      <span style="flex: 1; color: #fff; font-size: 15px; line-height: 1.3">Ask or type a dish, a budget, who's eating…</span>
+      <button aria-label="Hold to speak" style="flex: none; width: 52px; height: 52px; border: 2px solid #1d2b8f; border-radius: 50%; background: #ffe14d; color: #1d2b8f; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px">
+      <button style="height: 44px; padding: 0 16px; border: 2px solid #ffe14d; border-radius: 10px; background: transparent; color: #ffe14d; font: 700 14px Mukta, system-ui, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>Plan a round</button>
+      <span style="font-size: 13px">Or browse below</span>
+    </div>
+  </section>
+  <div aria-hidden="true" style="height: 14px; background: repeating-linear-gradient(135deg, #ffe14d 0 12px, #1d2b8f 12px 24px)"></div>
+
+  <div style="padding: 12px 17px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 8px"><button style="height: 36px; padding: 0 12px; border-radius: 10px; border: 2px solid #1d2b8f; background: #1d2b8f; color: #ffe14d; font: 600 13px Mukta, system-ui, sans-serif; display: flex; align-items: center; gap: 6px">Veg</button><button style="height: 36px; padding: 0 12px; border-radius: 10px; border: 2px solid #1d2b8f; background: #fff; color: #1d2b8f; font: 600 13px Mukta, system-ui, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20c0-9 5-15 15-16-1 10-7 15-15 16zM5 20l8-8"/></svg>Jain</button><button style="height: 36px; padding: 0 12px; border-radius: 10px; border: 2px solid #1d2b8f; background: #fff; color: #1d2b8f; font: 600 13px Mukta, system-ui, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 3 3 4 0-3-1-5 0-8z"/><path d="M4 4l16 16"/></svg>Mild</button><button style="height: 36px; padding: 0 12px; border-radius: 10px; border: 2px solid #1d2b8f; background: #fff; color: #1d2b8f; font: 600 13px Mukta, system-ui, sans-serif; display: flex; align-items: center; gap: 6px">Under ₹200</button></div>
+    <h3 style="margin: 2px 0 0; font: 800 19px 'Baloo 2', sans-serif">Mumbai favourites</h3>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #fff; border: 2px solid #1d2b8f; border-radius: 14px; overflow: hidden; box-shadow: 4px 4px 0 #1d2b8f">
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 132px; background: #ffe14d; color: #1d2b8f; font-size: 12px; display: flex; align-items: center; justify-content: center">Vada Pav</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; background: #fff; border: 1.5px solid #1e7a3c; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1e7a3c"></span></span>
+          
+        </div>
+        <div style="padding: 10px">
+          <strong style="font: 700 15px/1.2 'Baloo 2', sans-serif">Vada Pav</strong>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 800 17px 'Baloo 2', sans-serif; color: #1d2b8f">₹85</span><button aria-label="Add Vada Pav" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: #e4007c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        </div>
+      </div>
+      <div style="background: #fff; border: 2px solid #1d2b8f; border-radius: 14px; overflow: hidden; box-shadow: 4px 4px 0 #1d2b8f">
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 132px; background: #ffe14d; color: #1d2b8f; font-size: 12px; display: flex; align-items: center; justify-content: center">Sev Puri</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; background: #fff; border: 1.5px solid #1e7a3c; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1e7a3c"></span></span>
+          
+        </div>
+        <div style="padding: 10px">
+          <strong style="font: 700 15px/1.2 'Baloo 2', sans-serif">Sev Puri</strong>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 800 17px 'Baloo 2', sans-serif; color: #1d2b8f">₹125</span><span style="display: flex; align-items: center; height: 40px; border-radius: 10px; background: #e4007c; color: #fff; font: 700 14px Mukta, system-ui, sans-serif"><button aria-label="Remove one" style="width: 30px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 18px">−</button>1<button aria-label="Add one" style="width: 30px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 18px">+</button></span></div>
+        </div>
+      </div>
+      <div style="background: #fff; border: 2px solid #1d2b8f; border-radius: 14px; overflow: hidden; box-shadow: 4px 4px 0 #1d2b8f">
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 132px; background: #ffe14d; color: #1d2b8f; font-size: 12px; display: flex; align-items: center; justify-content: center">Dahi Batata Puri</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; background: #fff; border: 1.5px solid #1e7a3c; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1e7a3c"></span></span>
+          <span style="position: absolute; top: 8px; right: 8px; height: 22px; padding: 0 7px; border-radius: 999px; background: #fff; color: #1a1a1a; font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 3px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 3 3 4 0-3-1-5 0-8z"/><path d="M4 4l16 16"/></svg>Mild</span>
+        </div>
+        <div style="padding: 10px">
+          <strong style="font: 700 15px/1.2 'Baloo 2', sans-serif">Dahi Batata Puri</strong>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 800 17px 'Baloo 2', sans-serif; color: #1d2b8f">₹155</span><button aria-label="Add Dahi Batata Puri" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: #e4007c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        </div>
+      </div>
+      <div style="background: #fff; border: 2px solid #1d2b8f; border-radius: 14px; overflow: hidden; box-shadow: 4px 4px 0 #1d2b8f">
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 132px; background: #ffe14d; color: #1d2b8f; font-size: 12px; display: flex; align-items: center; justify-content: center">Pav Bhaji</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; background: #fff; border: 1.5px solid #1e7a3c; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1e7a3c"></span></span>
+          
+        </div>
+        <div style="padding: 10px">
+          <strong style="font: 700 15px/1.2 'Baloo 2', sans-serif">Pav Bhaji</strong>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 800 17px 'Baloo 2', sans-serif; color: #1d2b8f">₹220</span><button aria-label="Add Pav Bhaji" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: #e4007c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 58px; border-radius: 14px; background: #e4007c; color: #fff; border: 2px solid #1d2b8f; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 18px; box-shadow: 4px 4px 0 #1d2b8f; box-sizing: border-box">
+    <span style="font-size: 14px; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><strong>1 item</strong> · ₹125</span>
+    <button style="height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #ffe14d; color: #1d2b8f; font: 700 14px Mukta, system-ui, sans-serif">View order</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

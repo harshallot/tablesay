@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablesay waiter's pad</title>
+<meta name="claude:search" content="An animated phone mock-up of the Tablesay table-ordering home screen. A red spiral notepad with the Tablesay logo drifts while idle, flips its cover and writes while a guest speaks, then tears the sheet away when the order is sent. Tap the pad or the mic to replay; like a waiter taking an order on a notepad.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Fraunces:opsz,wght@9..144,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--tomato:#C0391F;--deep:#9C2A16;--saffron:#F6B23E;--mango:#FFD06A;--tam:#2B1A12;--soft:#5A3F30;--chai:#FFF7EF;--line:#E5CEB4;--stage:light-dark(#F3E4D0,#1d120c);--note:light-dark(#5A3F30,#e9d6c3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--stage);color:var(--tam);font:16px/1.5 "Varela Round",system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px 12px;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--tam);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{display:grid;gap:14px;justify-items:center;width:100%}
+.phone{width:min(390px,100%);height:812px;max-height:calc(100vh - 90px);min-height:640px;background:var(--chai);border-radius:34px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 60px -20px rgb(43 26 18/.45),0 0 0 8px #2B1A12;position:relative}
+.cap{font-size:13px;color:var(--note);text-align:center;max-width:390px}
+.cap b{color:var(--note)}
+</style>
+<div class="wrap">
+<main class="phone" aria-label="Tablesay home screen mock-up">
+
+<style>
+.top{background:var(--mango);padding:14px 16px 18px;display:flex;align-items:center;justify-content:space-between;position:relative;flex:none}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-11px;height:12px;background:radial-gradient(circle at 13px 0,var(--mango) 12px,transparent 12.5px) 0 0/26px 12px repeat-x}
+.brand{font-family:Fraunces,Georgia,serif;font-size:25px;color:#7E2111;letter-spacing:-.01em}
+.pills{display:flex;gap:8px}
+.pill{border:2px solid var(--tomato);background:#fff;border-radius:999px;padding:6px 14px;font-size:14px;color:var(--tomato);min-height:36px}
+.pill.t{color:var(--tam);border-color:#7E2111}
+</style>
+<header class="top">
+  <span class="brand">Tablesay</span>
+  <span class="pills"><button class="pill">Menu</button><button class="pill t">Table 7</button></span>
+</header>
+
+<style>
+.feed{flex:1;overflow-y:auto;padding:22px 16px 16px;display:flex;flex-direction:column;gap:16px}
+.hero{background:linear-gradient(160deg,#FFE3A6,var(--mango));border-radius:22px;padding:6px 10px 14px;display:grid;justify-items:center;text-align:center}
+.pad{width:100%;max-width:300px;aspect-ratio:280/240;cursor:pointer;background:none;border:0;padding:0}
+.pad svg{width:100%;height:100%;display:block}
+.hero h1{margin:0;font-family:Fraunces,Georgia,serif;font-size:24px;line-height:1.15;color:var(--tam)}
+.hero p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+.heard{min-height:22px;font-size:14px;color:var(--deep);font-style:italic;margin-top:6px;max-width:300px}
+.waiter{display:flex;gap:10px;align-items:flex-start}
+.ava{width:34px;height:34px;flex:none;border-radius:9px;overflow:hidden}
+.who{font-size:12px;color:var(--soft);margin:0 0 3px}
+.bub{background:var(--tam);color:var(--chai);border-radius:4px 16px 16px 16px;padding:10px 14px;font-size:15px;line-height:1.4}
+.hints{display:flex;flex-wrap:wrap;gap:8px;padding-left:44px}
+.hint{border:1.5px dashed var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;color:var(--tam);min-height:36px}
+.plan{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.go{background:var(--tomato);color:#fff;border:0;border-radius:999px;padding:10px 18px;min-height:44px;font-size:15px}
+.chip{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 13px;min-height:40px;font-size:14px}
+.or{font-size:13px;color:var(--soft);width:100%;margin:2px 0 0}
+</style>
+<section class="feed">
+  <div class="hero">
+    <button class="pad" id="pad" aria-label="Tap to talk to your waiter"></button>
+    <h1>Not sure what to order?</h1>
+    <p>Ask or type a dish, a budget, who's eating…</p>
+    <div class="heard" id="heard" aria-live="polite"></div>
+  </div>
+
+  <div class="waiter">
+    <div class="ava" id="ava"></div>
+    <div>
+      <p class="who">Tablesay, your waiter</p>
+      <div class="bub" id="bub">Hello! I'm Tablesay. Tell me who is eating and what you feel like.</div>
+    </div>
+  </div>
+  <div class="hints">
+    <button class="hint">“Two of us, mild please”</button>
+    <button class="hint">“What is good here?”</button>
+    <button class="hint">“Something under ₹300”</button>
+  </div>
+  <div class="plan">
+    <button class="go">Plan a round</button>
+    <p class="or">Or browse the menu</p>
+    <button class="chip">Veg</button><button class="chip">Jain</button><button class="chip">Mild</button><button class="chip">Under ₹200</button>
+  </div>
+</section>
+
+<style>
+.dock{flex:none;background:var(--chai);border-top:1px solid var(--line)}
+.strip{position:relative;overflow:hidden;height:52px;display:flex;align-items:center;gap:12px;padding:0 14px 0 18px;background:#fff1e4}
+.glow{position:absolute;inset:-40% -20%;pointer-events:none;background:radial-gradient(40% 70% at 30% 60%,rgb(192 57 31/.32),transparent 70%),radial-gradient(35% 60% at 75% 40%,rgb(246 178 62/.35),transparent 70%);animation:drift 9s ease-in-out infinite alternate;transition:opacity .6s}
+.glow.live{opacity:0;animation:driftLive 2.2s ease-in-out infinite alternate;background:radial-gradient(45% 80% at 30% 60%,rgb(192 57 31/.55),transparent 70%),radial-gradient(40% 70% at 75% 40%,rgb(246 178 62/.5),transparent 70%)}
+.on .glow.live{opacity:1}.on .glow.calm{opacity:.35}
+@keyframes drift{from{transform:translate(-3%,1%)}to{transform:translate(3%,-1%)}}
+@keyframes driftLive{from{transform:translate(-12%,6%) scale(1)}to{transform:translate(12%,-6%) scale(1.08)}}
+.say{position:relative;font-size:14px;color:var(--tam);flex:none;width:96px}
+.bars{position:relative;flex:1;display:flex;align-items:center;gap:3px;height:24px}
+.bars i{flex:1;max-width:4px;border-radius:2px;background:var(--tomato);opacity:.35;height:4px;transition:height .12s}
+.mic{position:relative;width:40px;height:40px;border-radius:50%;border:2px solid var(--tomato);background:#fff;display:grid;place-items:center;flex:none}
+.on .mic{background:var(--tomato)}.on #micbody{fill:#fff}.on #micline{stroke:#fff}
+.row{display:flex;gap:10px;padding:10px 14px 16px}
+.in{flex:1;border:1.5px solid var(--line);border-radius:999px;padding:11px 16px;font:inherit;font-size:16px;background:#fff;color:var(--tam)}
+.send{border:0;border-radius:999px;padding:0 20px;background:#E89A8A;color:#fff;min-height:46px;font-size:15px}
+</style>
+<footer class="dock" id="dock">
+  <div class="strip">
+    <span class="glow calm"></span><span class="glow live"></span>
+    <span class="say" id="say">Tap to talk</span>
+    <span class="bars" id="bars" aria-hidden="true"></span>
+    <button class="mic" id="mic" aria-label="Tap to talk"><svg width="18" height="18" viewBox="-16 -16 32 32" aria-hidden="true"><rect x="-6" y="-14" width="12" height="19" rx="6" fill="#C0391F" id="micbody"/><path d="M-10 -2a10 10 0 0 0 20 0M0 8v6M-5 14H5" fill="none" stroke="#C0391F" stroke-width="2.4" stroke-linecap="round" id="micline"/></svg></button>
+  </div>
+  <div class="row"><input class="in" id="type" placeholder="Say anything, or tap" aria-label="Say anything, or tap"><button class="send">Send</button></div>
+</footer>
+</main>
+<p class="cap">The pad drifts while idle, flips its cover and writes while the guest speaks, then tears the sheet away when the note is sent. <b>Tap the pad or the mic to replay.</b> Speech here is simulated.</p>
+</div>
+
+<script src="pad.js"></script>
+<script>
+{
+const padEl=document.getElementById('pad'),dock=document.getElementById('dock'),say=document.getElementById('say'),heard=document.getElementById('heard'),bub=document.getElementById('bub'),barsEl=document.getElementById('bars');
+const pad=createTablesayPad();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const LINE="We're four. Two of us are vegan. Get two masala chaas…";
+const GREET="Hello! I'm Tablesay. Tell me who is eating and what you feel like.";
+const REPLY="Got it: four of you, two vegan. Here are smoky vegan starters.";
+// Waiter avatar: the logo, small.
+document.getElementById('ava').innerHTML='<svg viewBox="0 0 104 104" width="34" height="34">'+LOGO_SVG()+'</svg>';
+function LOGO_SVG(){return '<rect width="104" height="104" rx="24" fill="#C0391F"/><path d="M77 24l4-6M83 31l7-3M71 19l1-7" fill="none" stroke="#FFF7EF" stroke-width="3" stroke-linecap="round"/><g transform="matrix(0.990268 -0.139173 0.139173 0.990268 -7.56598 2.80145)"><g fill="#F6B23E"><circle cx="52" cy="31" r="5"/><rect x="49.5" y="33" width="5" height="7"/><path d="M22 69a30 30 0 0 1 60 0z"/><rect x="15" y="67" width="74" height="9" rx="4.5"/><path d="M25 74l-3 17 17-15z" stroke="#F6B23E" stroke-width="2" stroke-linejoin="round"/></g><path d="M33 60a20 20 0 0 1 9-14" fill="none" stroke="#FFF7EF" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/><g fill="#2B1A12"><circle cx="43" cy="59" r="3.2"/><circle cx="52" cy="59" r="3.2"/><circle cx="61" cy="59" r="3.2"/></g></g>'}
+const N=22;barsEl.innerHTML='<i></i>'.repeat(N);const bars=[...barsEl.children];
+
+// Phases: idle (drift) → listen (flip, write) → exit (tear away) → idle. Timings in seconds.
+const IDLE=3.2,LISTEN=4.6,EXIT=0.9;
+let phase='idle',since=performance.now(),last=since,raf=0,lastSvg='';
+function paint(svg){if(svg!==lastSvg){padEl.innerHTML=svg;lastSvg=svg}}
+// Simulated speech: syllable pulses with short pauses between words.
+function energy(t){const word=Math.sin(t*2.3)>-.55?1:0.08;const syl=.5+.5*Math.sin(t*15+Math.sin(t*3)*2);return Math.max(0,Math.min(1,word*(.25+.75*syl*syl)))}
+function setPhase(p){
+  phase=p;since=performance.now();
+  dock.classList.toggle('on',p!=='idle');
+  say.textContent=p==='idle'?'Tap to talk':p==='listen'?'Listening…':'Thinking…';
+  if(p==='listen'){pad.reset();heard.textContent='';bub.textContent=GREET}
+  if(p==='idle'&&lastPhaseWasExit){bub.textContent=REPLY}
+}
+let lastPhaseWasExit=false;
+function frame(now){
+  raf=0;
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  const t=(now-since)/1000;
+  if(phase==='idle'){paint(pad.idle(now/1000));bars.forEach(b=>b.style.height='4px');if(t>IDLE&&auto){lastPhaseWasExit=false;setPhase('listen')}}
+  else if(phase==='listen'){
+    const e=energy(t);paint(pad.listen(t,dt,e));
+    heard.textContent='“'+LINE.slice(0,Math.floor(LINE.length*Math.min(1,t/(LISTEN-.4))))+'”';
+    bars.forEach((b,i)=>{const v=e*(.45+.55*Math.abs(Math.sin(t*9+i*1.7)));b.style.height=(4+v*20).toFixed(1)+'px';b.style.opacity=.4+v*.6});
+    if(t>LISTEN)setPhase('exit');
+  } else {
+    paint(pad.exit(LISTEN,Math.min(.8,t)));bars.forEach(b=>b.style.height='4px');
+    if(t>EXIT){lastPhaseWasExit=true;setPhase('idle');auto=true;since=performance.now()+2500}
+  }
+  schedule();
+}
+let auto=true,visible=true;
+function schedule(){if(!raf&&visible&&!document.hidden&&!reduced.matches)raf=requestAnimationFrame(frame)}
+function still(){cancelAnimationFrame(raf);raf=0;paint(pad.idle(0));heard.textContent=''}
+function start(){if(reduced.matches){still();return}last=performance.now();schedule()}
+function talk(){if(reduced.matches)return;lastPhaseWasExit=false;setPhase('listen');start()}
+padEl.addEventListener('click',talk);
+document.getElementById('mic').addEventListener('click',talk);
+new IntersectionObserver(([e])=>{visible=e.isIntersecting;if(visible)start()}).observe(padEl);
+document.addEventListener('visibilitychange',start);
+reduced.addEventListener?.('change',start);
+paint(pad.idle(0));start();
+}
+</script>
+</body>
+</html>
