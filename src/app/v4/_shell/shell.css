@@ -141,6 +141,7 @@
 .dc-tags span { display: flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; background: #f6eadb; font-size: 12px; font-weight: 600; }
 .dc-reason { background: var(--ts-chai-deep); border-radius: 14px; padding: 10px 12px; font: 400 14px/1.4 system-ui, sans-serif; }
 .dc-reason strong { display: block; font: 700 12px system-ui, sans-serif; margin-bottom: 2px; }
+.dc-reason-compact { margin-top: 6px; padding: 7px 9px; border-radius: 10px; font-size: 12.5px; line-height: 1.35; }
 .dc-actions { display: flex; align-items: center; gap: 8px; }
 .dc-full .dc-actions { padding: 0 16px 16px; }
 .dc-actions > button { min-height: 48px; border-radius: 14px; background: white; font: 600 15px system-ui, sans-serif; border: 1.5px solid; }

@@ -33,7 +33,7 @@ export function modelBrief(b: Brief, m: Meal): ModelBrief {
       };
     }),
     compare: b.compare ? { dishIds: [...b.compare.dishIds], choose: [...b.compare.options] } : null,
-    notOnMenu: b.notOnMenu?.dishIds.length ? { dishIds: [...b.notOnMenu.dishIds], choose: [...b.notOnMenu.options] } : null,
+    notOnMenu: b.notOnMenu?.dishIds.length ? { dishIds: [...b.notOnMenu.dishIds], choose: [...b.notOnMenu.options], why: [...b.notOnMenu.why] } : null,
     explain: b.explain,
   };
 }

@@ -192,9 +192,12 @@ test("not on menu: \"what's mango lassi?\" says so and offers Sweet Lassi and Aa
   const program = active().program!;
   assert.doesNotMatch(program, /DishExplainer|DishCompare/);
   assert.match(program, /missing = DietMix\("", \[d__sweet_lassi, d__aam_panna\], \[\]\)/);
-  assert.match(program, /d__sweet_lassi = DishCard\("", "sweet-lassi", "full", @Do\("c_alt_sweet_lassi"\)\)/);
-  assert.match(program, /d__aam_panna = DishCard\("", "aam-panna", "full", @Do\("c_alt_aam_panna"\)\)/);
-  assert.deepEqual(active().facts?.notOnMenu, { kind: "notOnMenu", phrase: "mango lassi", dishIds: ["sweet-lassi", "aam-panna"] });
+  assert.match(program, /d__sweet_lassi = DishCard\("", "sweet-lassi", "compact", @Do\("c_alt_sweet_lassi"\)\)/);
+  assert.match(program, /d__aam_panna = DishCard\("", "aam-panna", "compact", @Do\("c_alt_aam_panna"\)\)/);
+  assert.deepEqual(active().facts?.notOnMenu, {
+    kind: "notOnMenu", phrase: "mango lassi", dishIds: ["sweet-lassi", "aam-panna"],
+    why: ["Closest to a mango lassi: sweet and creamy.", "Closest to a mango lassi: sweet-sour and fruity."],
+  });
   const note = Object.values(active().facts ?? {}).find((f) => f.kind === "note");
   assert.equal(note?.kind === "note" ? note.text : null, "Mango lassi isn't on our menu. Closest we have:");
   // Every action id passes validateProgram; dropping or inventing a card does not.
@@ -206,7 +209,10 @@ test("not on menu: \"what's mango lassi?\" says so and offers Sweet Lassi and Aa
   assert.deepEqual(modelBrief(view.brief, getMeal()).notOnMenu, {
     dishIds: ["sweet-lassi", "aam-panna"],
     choose: ["c_alt_sweet_lassi", "c_alt_aam_panna"],
+    why: ["Closest to a mango lassi: sweet and creamy.", "Closest to a mango lassi: sweet-sour and fruity."],
   });
+  // No Jain or vegan audience at this table, so neither diet is mentioned in the why lines.
+  for (const why of view.brief.notOnMenu!.why) assert.doesNotMatch(why, /jain|vegan/i);
   // The Add stages the alternative for the whole table.
   assert.ok(tap("c_alt_sweet_lassi").ok);
   const line = getMeal().lines.find((l) => l.dishId === "sweet-lassi");
@@ -237,6 +243,13 @@ test("not-on-menu alternative that doesn't suit someone asks who it's for", asyn
   start(m);
   const r = await say("what's paneer lassi?", { intents: ["explain"], unresolved: ["paneer lassi"], ack: null });
   assert.deepEqual(r.notOnMenu?.alternatives, ["paneer-tikka", "jain-paneer-tikka"]);
+  // A Jain audience is at the table: Jain is mentioned only for the dish that truly is Jain.
+  const jainFact = active().facts?.notOnMenu;
+  assert.equal(jainFact?.kind, "notOnMenu");
+  if (jainFact?.kind === "notOnMenu") {
+    assert.doesNotMatch(jainFact.why[0], /jain/i);
+    assert.match(jainFact.why[1], /Jain too\./);
+  }
   // Paneer Tikka is not on the Jain menu, so its Add asks instead of staging for the table.
   assert.ok(tap("c_alt_paneer_tikka").ok);
   assert.equal(getMeal().lines.length, 0);
@@ -248,4 +261,18 @@ test("not-on-menu alternative that doesn't suit someone asks who it's for", asyn
   const line = getMeal().lines.find((l) => l.dishId === "paneer-tikka");
   assert.ok(line, "answer staged the dish");
   assert.deepEqual(line.audienceIds, ["aud_rest"]);
+});
+
+test("not-on-menu why lines mention vegan only with a vegan audience, and only where truthful", async () => {
+  const m = build({ kind: "party", total: 4, source: g }, part("aud_vegan", 2, ["veg", "vegan"]), part("aud_rest", 2, ["nonveg_ok"]));
+  start(m);
+  const r = await say("what's mango lassi?");
+  assert.deepEqual(r.notOnMenu?.alternatives, ["sweet-lassi", "aam-panna"]);
+  const fact = active().facts?.notOnMenu;
+  assert.equal(fact?.kind, "notOnMenu");
+  if (fact?.kind === "notOnMenu") {
+    assert.doesNotMatch(fact.why[0], /vegan/i, "Sweet Lassi is not vegan");
+    assert.match(fact.why[1], /Vegan too\./, "Aam Panna is vegan");
+    assert.doesNotMatch(fact.why.join(" "), /jain/i, "no Jain audience, no Jain mention");
+  }
 });

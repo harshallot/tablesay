@@ -155,7 +155,10 @@ const DishCard = defineComponent({
     const task = useMeal((m) => m.tasks.find((task) => task.id === props.taskId));
     const d = DISH_BY_ID[props.dishId];
     if (!d) return null;
-    return <DishCardFace dish={d} variant={props.variant} task={task} {...cardActions(d, props.taskId, props.choose, t?.turn, trigger)} />;
+    // A not-on-menu alternative: the why line comes from the host's turn fact, never the program.
+    const fact = t?.turn.facts?.notOnMenu;
+    const why = !props.taskId && fact?.kind === "notOnMenu" ? fact.why[fact.dishIds.indexOf(d.id)] : undefined;
+    return <DishCardFace dish={d} variant={props.variant} task={task} why={why} {...cardActions(d, props.taskId, props.choose, t?.turn, trigger)} />;
   },
 });
 

@@ -4,7 +4,7 @@
 import { DISH_BY_ID, MENU } from "../../../data/menu";
 import { lintText } from "./spec";
 import { candidates } from "../project";
-import { audienceRules, checkQty, eligible, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
+import { alternativeWhy, audienceRules, checkQty, eligible, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
@@ -51,7 +51,7 @@ export interface Brief {
   /** A compare with no task behind it (asked by speech or typing): exactly these two, the host's Best-match index (-1 for none), and the pick option ids. */
   compare: { dishIds: [string, string]; best: number; options: [string, string] } | null;
   /** Asked about a dish that is not on the menu: the closest real alternatives (at most two) and their Add option ids. */
-  notOnMenu: { phrase: string; dishIds: string[]; options: string[] } | null;
+  notOnMenu: { phrase: string; dishIds: string[]; options: string[]; why: string[] } | null;
   explain: string[];
   roundId: string | null;
   /** Every option id the host issued for this turn. */
@@ -427,8 +427,11 @@ export function buildView(x: ViewInput): View {
   if (x.notOnMenu) {
     const dishIds = [...new Set(x.notOnMenu.alternatives)].filter((d) => DISH_BY_ID[d]).slice(0, 2);
     const options = dishIds.map((d) => stageForTable(d, `c_alt_${sid(d)}`, `alt_${sid(x.turnId)}_${sid(d)}`));
-    notOnMenu = { phrase: x.notOnMenu.phrase, dishIds, options };
-    facts.notOnMenu = { kind: "notOnMenu", phrase: x.notOnMenu.phrase, dishIds: [...dishIds] };
+    // The why line is host-written from catalogue fields; a diet is named only when an audience lives by it.
+    const rules = audienceRules(m, []);
+    const why = dishIds.map((d) => alternativeWhy(x.notOnMenu!.phrase, DISH_BY_ID[d], { jain: rules.has("jain"), vegan: rules.has("vegan") }));
+    notOnMenu = { phrase: x.notOnMenu.phrase, dishIds, options, why };
+    facts.notOnMenu = { kind: "notOnMenu", phrase: x.notOnMenu.phrase, dishIds: [...dishIds], why: [...why] };
     if (r?.ack) messages.delete(r.ack.trim());
     note("missing", notOnMenuLine(x.notOnMenu.phrase, dishIds.length > 0));
   }

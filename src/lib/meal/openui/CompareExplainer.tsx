@@ -78,7 +78,10 @@ function compareRows(a: Dish, b: Dish, task?: Task, prefs?: { taste?: string; in
     const hit = (d: Dish) => (taste ? d.textures.some((t) => t.toLowerCase().includes(taste)) : false);
     rows.push({ label: "Feels like", values: [feels(a), feels(b)], better: hit(a) !== hit(b) ? (hit(a) ? 0 : 1) : -1 });
   }
-  rows.push({ label: "Protein", values: [`About ${a.macros.protein} g`, `About ${b.macros.protein} g`], better: -1 });
+  if (a.macros.protein >= 2 || b.macros.protein >= 2) {
+    const grams = (d: Dish) => (d.macros.protein >= 2 ? `About ${d.macros.protein} g` : "—");
+    rows.push({ label: "Protein", values: [grams(a), grams(b)], better: -1 });
+  }
   const jain = (d: Dish) => (jainOk(d) ? "Yes" : "Not on the Jain menu");
   rows.push({ label: "Jain option", values: [jain(a), jain(b)], better: jainOk(a) !== jainOk(b) ? (jainOk(a) ? 0 : 1) : -1 });
   return rows;
@@ -197,7 +200,7 @@ export function DishExplainerFace({ dish: d, inRound }: { dish: Dish; inRound?: 
   const serves = d.servesMin === d.servesMax ? `Serves ${d.servesMin}` : `Serves ${d.servesMin} to ${d.servesMax}`;
   const diet = [jainOk(d) ? "On the Jain menu" : null, d.vegan === "yes" ? "Vegan" : d.vegan === "on_request" ? "Vegan on request" : null].filter(Boolean).join(" · ");
   const facts = [
-    `About ${d.macros.protein} g protein per order. ${serves}.`,
+    d.macros.protein >= 2 ? `About ${d.macros.protein} g protein per order. ${serves}.` : `${serves}.`,
     diet || (SPICE_LABEL[d.spice] ? `Heat: ${SPICE_LABEL[d.spice].toLowerCase()}.` : null),
     "Allergens: please ask your server.",
   ].filter((x): x is string => !!x);

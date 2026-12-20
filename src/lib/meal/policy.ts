@@ -236,6 +236,27 @@ export function notOnMenuLine(phrase: string, hasAlternatives: boolean): string 
   return hasAlternatives ? `${said} isn't on our menu. Closest we have:` : `${said} isn't on our menu.`;
 }
 
+/**
+ * Why an alternative is close to what was asked, in host words from catalogue fields only: the shared
+ * word (name, alias or ingredient), then the dish's own textures. A diet is mentioned only when an
+ * audience at the table lives by that rule and the dish truly meets it (Jain only when jain = yes).
+ */
+export function alternativeWhy(phrase: string, d: Dish, diets: { jain: boolean; vegan: boolean }): string {
+  const clean = phrase.trim().replace(/\s+/g, " ").toLowerCase();
+  const asked = /^[a-z][a-z -]{1,38}$/.test(clean) ? clean : "that";
+  const words = [...new Set(foodWords(spell(phrase)).map(stem))].filter((w) => !GENERIC.has(w));
+  const name = tokensOf([d.name, ...d.aliases].join(" "));
+  const ingredient = tokensOf(d.ingredient);
+  const shared = words.filter((w) => name.has(w) || ingredient.has(w));
+  const traits = d.textures.map((t) => t.toLowerCase()).filter((t) => t !== "chilled").slice(0, 2);
+  const closeness = traits.length ? traits.join(" and ") : shared.length ? `the ${shared.join(" and ")} side of it` : d.category.toLowerCase();
+  const diet = [
+    diets.jain && jainOk(d) ? "Jain" : null,
+    diets.vegan && d.vegan === "yes" ? "vegan" : null,
+  ].filter(Boolean).join(" and ");
+  return `Closest to a ${asked}: ${closeness}.${diet ? ` ${diet[0].toUpperCase() + diet.slice(1)} too.` : ""}`;
+}
+
 // ---------- price and quantity ----------
 
 /** The catalogue price, in paise, or null for a dish we don't have. */

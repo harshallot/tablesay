@@ -25,7 +25,7 @@ export const STAGE_B_RULES = [
 export const STAGE_B_FIELDS = [
   "The JSON brief has at most one task. Use its exact section name, the first two ranked offers when available and its options as literal optionIds. Use no cards if pending. Compare only the pair in compare.",
   "When the brief's compare is not null, also write compare = DishCompare(\"\", [dishIds as given], @Do(choose[0]), @Do(choose[1])) and include compare in the root sections.",
-  "When the brief's notOnMenu is not null, the guest asked about a dish that is not on the menu: also write missing = DietMix(\"\", [one DishCard(\"\", dishId, \"full\", @Do(choose[i])) per dishId as given, named d__<dishId with every - written as _>], []) and include missing in the root sections. The host writes the not-on-menu note itself.",
+  "When the brief's notOnMenu is not null, the guest asked about a dish that is not on the menu: also write missing = DietMix(\"\", [one DishCard(\"\", dishId, \"compact\", @Do(choose[i])) per dishId as given, named d__<dishId with every - written as _>], []) and include missing in the root sections. The host writes the not-on-menu note itself.",
   "For each offer use card as the statement name, dishId as supplied and @Do with the choose id. Never wrap @Do in Action or an object.",
   "Write only the root, the focused section, its cards and a DishExplainer for each id in explain. The host adds the question, OpenTasks, holds, notes and tray.",
   "Example format (replace all ids from the brief):",
@@ -62,7 +62,7 @@ export const ModelBrief = z.object({
     )
     .max(1),
   compare: z.object({ dishIds: z.array(id).length(2), choose: z.array(id).length(2) }).nullable(),
-  notOnMenu: z.object({ dishIds: z.array(id).min(1).max(2), choose: z.array(id).min(1).max(2) }).nullable(),
+  notOnMenu: z.object({ dishIds: z.array(id).min(1).max(2), choose: z.array(id).min(1).max(2), why: z.array(z.string().max(160)).min(1).max(2) }).nullable(),
   explain: z.array(id).max(4),
 });
 export type ModelBrief = z.infer<typeof ModelBrief>;

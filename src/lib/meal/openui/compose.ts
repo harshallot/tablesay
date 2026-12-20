@@ -64,7 +64,7 @@ export function compose(b: Brief): string {
   }
   if (b.notOnMenu?.dishIds.length) {
     const cards = b.notOnMenu.dishIds.map((d, i) => {
-      out.push(`${cardName("", d)} = DishCard("", ${q(d)}, "full", @Do(${q(b.notOnMenu!.options[i])}))`);
+      out.push(`${cardName("", d)} = DishCard("", ${q(d)}, "compact", @Do(${q(b.notOnMenu!.options[i])}))`);
       return cardName("", d);
     });
     out.push(`missing = DietMix("", ${list(cards)}, [])`);

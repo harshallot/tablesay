@@ -117,7 +117,7 @@ export type TurnFact =
   /** A task-less compare the guest asked for by speech or typing: the host's Best-match verdict (-1 for none) and the turn's prefs it scored against. */
   | { kind: "compare"; dishIds: string[]; best: number; prefs?: { taste?: string; ingredient?: string } }
   /** The guest asked about a dish that is not on the menu: their phrase and the closest real alternatives shown. */
-  | { kind: "notOnMenu"; phrase: string; dishIds: string[] }
+  | { kind: "notOnMenu"; phrase: string; dishIds: string[]; why: string[] }
   | { kind: "question"; prompt: string }
   | { kind: "note"; text: string }
   | { kind: "heard"; transcript: string; items: string[]; source: "voice" | "text" };

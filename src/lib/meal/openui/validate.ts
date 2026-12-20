@@ -120,7 +120,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
           if (!Array.isArray(p.optionIds) || p.optionIds.length) return { ok: false, why: "option" };
           if (cards.length !== alt.dishIds.length) return { ok: false, why: "dish" };
           for (const [i, c] of cards.entries()) {
-            if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== "" || c.props.dishId !== alt.dishIds[i] || c.props.variant !== "full") return { ok: false, why: "dish" };
+            if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== "" || c.props.dishId !== alt.dishIds[i] || c.props.variant !== "compact") return { ok: false, why: "dish" };
           }
           shownMissing = true;
           break;
