@@ -51,9 +51,9 @@ function DietBadge({ d, className }: { d: Dish; className: string }) {
   );
 }
 
-function Plate() {
+function Plate({ className = "cp-plate" }: { className?: string }) {
   return (
-    <svg className="cp-plate" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+    <svg className={className} width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="13" r="8" /><circle cx="12" cy="13" r="4.5" /><path d="M3 4v5M5 4v5M4 9v11M20 4c-2 1-2 4-2 6h2v10" />
     </svg>
   );
@@ -201,18 +201,22 @@ export function DishExplainerFace({ dish: d, inRound }: { dish: Dish; inRound?: 
   const cols = pieces <= 4 ? pieces : pieces <= 6 ? 3 : 4;
   return (
     <section className="de-explain" aria-label={`About ${d.name}`}>
+      <div className="de-photo">
+        {d.hasPhoto ? <Photo key={d.id} dishId={d.id} name={d.name} eager fallback={<Plate className="de-plate" />} /> : <Plate className="de-plate" />}
+        <DietBadge d={d} className="de-diet" />
+      </div>
       <div className="de-head">
         <div>
           <div className="de-eyebrow">New to this?</div>
           <h2 className="de-name">{d.name}</h2>
         </div>
-        <span className="de-price"><DietBadge d={d} className="de-diet" />{price(d)}</span>
+        <span className="de-price">{price(d)}</span>
       </div>
 
       <section aria-label="What is in it">
         <div className="de-section-title">What is in it</div>
         <div className="de-chips">
-          <span className="de-chip" style={{ animationDelay: "0s" }}>
+          <span className="de-chip" style={{ animationDelay: "0.25s" }}>
             <span aria-hidden="true" className="de-chip-dot" style={{ background: CHIP_COLORS[0] }} />
             {capital(d.ingredient)}
           </span>
@@ -226,7 +230,7 @@ export function DishExplainerFace({ dish: d, inRound }: { dish: Dish; inRound?: 
             <div key={t.label} className="de-taste-row">
               <span className="de-taste-label">{t.label}</span>
               <span aria-hidden="true" className="de-bar-track">
-                <span className="de-grow" style={{ width: `${t.pct}%`, background: t.color, animationDelay: `${0.1 + i * 0.1}s` }} />
+                <span className="de-grow" style={{ width: `${t.pct}%`, background: t.color, animationDelay: `${0.35 + i * 0.1}s` }} />
               </span>
               <span className="de-taste-word" style={{ background: t.tint }}>{t.word}</span>
             </div>
@@ -271,7 +275,7 @@ export function DishExplainerFace({ dish: d, inRound }: { dish: Dish; inRound?: 
         </div>
         <ol className="de-steps">
           {facts.map((text, i) => (
-            <li key={i} className="de-step" style={{ animationDelay: `${0.3 + i * 0.12}s` }}>
+            <li key={i} className="de-step" style={{ animationDelay: `${0.55 + i * 0.12}s` }}>
               <span aria-hidden="true" className="de-step-n">{i + 1}</span>
               {text}
             </li>

@@ -10,6 +10,7 @@
 @keyframes de-chomp { 0%,100% { transform: scale(1); } 20% { transform: scale(.9) rotate(-6deg); } 40% { transform: scale(1.04) rotate(4deg); } }
 @keyframes de-step { from { transform: translateX(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ms-pop { 0% { transform: scale(.7); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes de-photo { from { opacity: 0; } to { opacity: 1; } }
 
 .cp-compare, .de-explain {
   box-sizing: border-box;
@@ -118,6 +119,24 @@
 
 /* DishExplainer */
 .de-explain { gap: 14px; }
+/* Header photo, same crop and diet mark as DishCard's image; 140px keeps the explanation in view. */
+.de-photo {
+  height: 140px;
+  flex: none;
+  background: var(--ts-chai-deep, #fde3c8);
+  color: #b98a2a;
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  animation: de-photo .45s ease-out both;
+}
+.de-photo .photo { position: absolute; inset: 0; margin: 0; border-radius: 0; aspect-ratio: auto; }
+.de-photo .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.de-photo .ref { display: none; }
+.de-photo .de-diet { position: absolute; top: 10px; left: 10px; width: 18px; height: 18px; }
+.de-plate { width: 64px; height: 64px; }
 .de-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .de-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b4a2e; }
 .de-name { margin: 2px 0 0; font: 400 23px/1.2 var(--ts-varela, "Varela Round"), sans-serif; }
@@ -155,7 +174,7 @@
 .de-portion-sub { font-size: 13px; color: var(--ts-tamarind-soft, #5a3f30); }
 .de-facts { background: var(--ts-chai-deep, #fde3c8); border-radius: 16px; padding: 12px 14px; }
 .de-facts-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
-.de-chomp { transform-box: fill-box; transform-origin: center; animation: de-chomp .5s ease-in-out; }
+.de-chomp { transform-box: fill-box; transform-origin: center; animation: de-chomp .5s ease-in-out .55s; }
 .de-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .de-step { display: flex; gap: 10px; font-size: 14px; line-height: 1.4; animation: de-step .35s ease-out both; }
 .de-step-n {
@@ -177,6 +196,6 @@
 .de-explain .ms-pop { animation: ms-pop .35s cubic-bezier(.3,1.4,.5,1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp-stamp, .cp-nudge, .de-grow, .de-chip, .de-chomp, .de-step, .de-explain .ms-pop { animation: none !important; }
+  .cp-stamp, .cp-nudge, .de-photo, .de-grow, .de-chip, .de-chomp, .de-step, .de-explain .ms-pop { animation: none !important; }
   .cp-col { transition: none; }
 }

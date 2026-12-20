@@ -317,6 +317,8 @@ test("DishCompare: chosen stamp, other card steps back, Added and Swap keep the 
 test("DishExplainer: real ingredient chip, derived taste bars, portion and protein; no invented steps or buttons", () => {
   const html = renderToStaticMarkup(<DishExplainerFace dish={dahi} />);
   assert.match(html, /New to this\?/);
+  assert.match(html, /class="de-photo"><div class="photo"><img[^>]*alt="Reference photo of Dahi Batata Puri"/);
+  assert.match(html, /de-diet diet-veg" role="img" aria-label="Veg"/);
   assert.match(html, /<h2[^>]*>Dahi Batata Puri<\/h2>/);
   assert.match(html, /₹155/);
   assert.match(html, /aria-label="What is in it"/);
@@ -341,15 +343,20 @@ test("DishExplainer: real ingredient chip, derived taste bars, portion and prote
   assert.match(hot, /8 pieces a plate/);
   assert.match(hot, /About 38 g protein per order/);
   assert.match(hot, /role="status" class="de-added ms-pop">In your round</);
+  const noPhoto = renderToStaticMarkup(<DishExplainerFace dish={DISH_BY_ID["mutton-rassa"]} />);
+  assert.match(noPhoto, /class="de-photo"><svg class="de-plate"/);
+  assert.match(noPhoto, /de-diet diet-non-veg" role="img" aria-label="Non-veg"/);
+  assert.doesNotMatch(noPhoto, /<img/);
   assert.deepEqual(tasteBars(dahi).map((t) => [t.label, t.word]), [["Tangy", "Tangy"], ["Sweet", "Sweet"], ["Spicy", "Mild"], ["Crunchy", "Very crunchy"]]);
 });
 
 test("DishCompare and DishExplainer: canvas keyframes are copied and stop under reduced motion", () => {
   const css = readFileSync("src/app/v4/_shell/compare-explainer.css", "utf8");
-  for (const name of ["cp-nudge", "cp-stamp", "de-chip", "de-grow", "de-step", "de-chomp", "ms-pop"]) {
+  for (const name of ["cp-nudge", "cp-stamp", "de-photo", "de-chip", "de-grow", "de-step", "de-chomp", "ms-pop"]) {
     assert.match(css, new RegExp(`@keyframes ${name}\\b`));
   }
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.cp-stamp, \.cp-nudge, \.de-grow, \.de-chip, \.de-chomp, \.de-step, \.de-explain \.ms-pop \{ animation: none !important; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.cp-stamp, \.cp-nudge, \.de-photo, \.de-grow, \.de-chip, \.de-chomp, \.de-step, \.de-explain \.ms-pop \{ animation: none !important; \}/);
+  assert.match(css, /\.de-photo \{[^}]*height: 140px;[^}]*animation: de-photo \.45s ease-out both;/);
   const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
   assert.match(shell, /import "\.\/compare-explainer\.css";/);
 });
