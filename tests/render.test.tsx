@@ -13,7 +13,7 @@ import { bestMatch, cardReason, DishCardFace } from "../src/lib/meal/openui/Dish
 import { freshMeal } from "../src/lib/meal/fresh";
 import { MiniTray, OrderReceipt, type TrayMode } from "../src/lib/meal/openui/OrderTray";
 import { cardActions, trayAction } from "../src/lib/meal/openui/registry";
-import type { Meal, Task, Turn } from "../src/lib/meal/types";
+import type { Line, Meal, Task, Turn } from "../src/lib/meal/types";
 import { EMPTY_PARTY, parseNote } from "../src/lib/party";
 
 const noop = () => {};
@@ -246,4 +246,118 @@ test("OrderTray: the ticket loops while waiting and stops under reduced motion",
   const css = readFileSync("src/app/v4/_shell/shell.css", "utf8");
   assert.match(css, /\.ot-ticket\s*\{[^}]*animation:\s*ot-ticket\s+\.8s ease-in-out infinite/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^{]*\.ot-ticket\b[^{]*\{[^}]*animation:\s*none/);
+});
+
+import { bestCompareIndex, chosenCompareIndex, compareChoose, DishCompareFace, DishExplainerFace, tasteBars } from "../src/lib/meal/openui/CompareExplainer";
+
+const sev = DISH_BY_ID["sev-puri"];
+const dahi = DISH_BY_ID["dahi-puri"];
+const compareTask = (prefs: Task["prefs"] = {}, status: Task["status"] = "open"): Task => ({
+  id: "t", audienceIds: ["aud_table"], purpose: "compare", status, page: 0, shown: [sev.id, dahi.id], rejected: [],
+  course: "starter", visible: { page: 0, ids: [sev.id, dahi.id] }, prefs,
+});
+const buttonNames = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+
+test("DishCompare: canvas layout, Best match only on the strictly higher score, named buttons, original @Do ids", () => {
+  const task = compareTask({ ingredient: "potato" });
+  assert.equal(bestCompareIndex([sev, dahi], task), 1);
+  assert.equal(bestCompareIndex([sev, dahi], compareTask()), -1);
+  assert.equal(bestCompareIndex([sev, dahi], compareTask({ taste: "crunchy" })), -1);
+  const chooseA = { steps: [{ type: "custom_action", name: "Do", params: { actionId: "c_t_sev_puri" } }] };
+  const chooseB = { steps: [{ type: "custom_action", name: "Do", params: { actionId: "c_t_dahi_puri" } }] };
+  const fired: unknown[] = [];
+  const trigger = (_: string, __: undefined, action: never) => { fired.push(action); };
+  const onChoose: [() => void, () => void] = [compareChoose(sev, chooseA, trigger), compareChoose(dahi, chooseB, trigger)];
+  onChoose[1]();
+  assert.deepEqual(fired, [chooseB]);
+  const html = renderToStaticMarkup(<DishCompareFace dishes={[sev, dahi]} task={task} chosen={-1} onChoose={onChoose} />);
+  assert.match(html, /<h2[^>]*>Sev Puri or Dahi Batata Puri\?<\/h2>/);
+  assert.equal(html.match(/Best match/g)?.length, 2); // badge plus verdict, both for the same dish
+  assert.match(html, /cp-badge cp-nudge">Best match/);
+  assert.match(html, /₹125/);
+  assert.match(html, /₹155/);
+  assert.match(html, /Spice/);
+  assert.match(html, /Medium/);
+  assert.match(html, /Mild/);
+  assert.match(html, /About 8 g/);
+  assert.match(html, /About 9 g/);
+  assert.match(html, /Jain option/);
+  assert.match(html, /Not on the Jain menu/);
+  assert.doesNotMatch(html, /My pick|Chosen|cp-stamp/);
+  const buttons = buttonNames(html);
+  assert.equal(buttons.length, 2);
+  assert.match(buttons[0], /aria-label="Add Sev Puri, ₹125"/);
+  assert.match(buttons[1], /aria-label="Add Dahi Batata Puri, ₹155"/);
+  assert.match(html, />Go with Sev</);
+  assert.match(html, />Go with Dahi</);
+  const noBadge = renderToStaticMarkup(<DishCompareFace dishes={[sev, dahi]} task={compareTask()} chosen={-1} onChoose={onChoose} />);
+  assert.doesNotMatch(noBadge, /Best match|cp-badge/);
+});
+
+test("DishCompare: chosen stamp, other card steps back, Added and Swap keep the same actions", () => {
+  const task = compareTask({ ingredient: "potato" }, "fulfilled");
+  const line: Line = { lineId: "l", roundId: "r", audienceIds: ["aud_table"], dishId: dahi.id, prep: null, qty: 1, pricePaise: dahi.price * 100, note: null, status: "proposed", ver: 1, source: { kind: "guest" } };
+  assert.equal(chosenCompareIndex([sev, dahi], task, [line]), 1);
+  assert.equal(chosenCompareIndex([sev, dahi], compareTask(), [line]), -1);
+  assert.equal(chosenCompareIndex([sev, dahi], task, [{ ...line, status: "held" }]), -1);
+  const html = renderToStaticMarkup(<DishCompareFace dishes={[sev, dahi]} task={task} chosen={1} onChoose={[noop, noop]} />);
+  assert.match(html, /<h2[^>]*>Settled!<\/h2>/);
+  assert.match(html, /cp-stamp">Chosen</);
+  assert.match(html, /cp-col cp-back" aria-label="Sev Puri"/);
+  assert.match(html, /Dahi Batata Puri is in your round/);
+  assert.doesNotMatch(html, /Best match/);
+  const buttons = buttonNames(html);
+  assert.equal(buttons.length, 2);
+  assert.match(buttons[0], /aria-label="Add Sev Puri, ₹125" aria-pressed="false"/);
+  assert.match(buttons[1], /aria-label="Dahi Batata Puri added" aria-pressed="true"/);
+  assert.match(html, />Swap to Sev</);
+  assert.match(html, />Added</);
+});
+
+test("DishExplainer: real ingredient chip, derived taste bars, portion and protein; no invented steps or buttons", () => {
+  const html = renderToStaticMarkup(<DishExplainerFace dish={dahi} />);
+  assert.match(html, /New to this\?/);
+  assert.match(html, /class="de-photo"><div class="photo"><img[^>]*alt="Reference photo of Dahi Batata Puri"/);
+  assert.match(html, /de-diet diet-veg" role="img" aria-label="Veg"/);
+  assert.match(html, /<h2[^>]*>Dahi Batata Puri<\/h2>/);
+  assert.match(html, /₹155/);
+  assert.match(html, /aria-label="What is in it"/);
+  assert.match(html, /de-chip[^>]*>.*Potato/);
+  assert.match(html, /Hollow puris filled with potato/);
+  assert.match(html, /aria-label="How it tastes"/);
+  assert.match(html, /Tangy/);
+  assert.match(html, /Sweet/);
+  assert.match(html, /Spice/);
+  assert.match(html, />Mild</);
+  assert.match(html, /Estimated taste/);
+  assert.match(html, /de-grow" style="width:40%/);
+  assert.match(html, /6 pieces a plate/);
+  assert.match(html, /About 9 g protein per order\. Serves 1 to 2\./);
+  assert.match(html, /Allergens: please ask your server/);
+  assert.doesNotMatch(html, /How to eat it|Eat it quickly|one bite|Sweet curd|Tamarind chutney|Mint chutney|<button/);
+  const spicy = DISH_BY_ID["paneer-chilli"];
+  const hot = renderToStaticMarkup(<DishExplainerFace dish={spicy} inRound />);
+  assert.match(hot, /<h2[^>]*>Paneer Chilli Dry<\/h2>/);
+  assert.match(hot, />Hot</);
+  assert.match(hot, /de-grow" style="width:80%/);
+  assert.match(hot, /8 pieces a plate/);
+  assert.match(hot, /About 38 g protein per order/);
+  assert.match(hot, /role="status" class="de-added ms-pop">In your round</);
+  const noPhoto = renderToStaticMarkup(<DishExplainerFace dish={DISH_BY_ID["mutton-rassa"]} />);
+  assert.match(noPhoto, /class="de-photo"><svg class="de-plate"/);
+  assert.match(noPhoto, /de-diet diet-non-veg" role="img" aria-label="Non-veg"/);
+  assert.doesNotMatch(noPhoto, /<img/);
+  assert.deepEqual(tasteBars(dahi).map((t) => t.label), ["Tangy", "Sweet", "Smoky", "Rich", "Fresh"]);
+  assert.deepEqual(tasteBars({ ...dahi, desc: "tangy", spice: "hot", textures: [] }), tasteBars(dahi));
+});
+
+test("DishCompare and DishExplainer: canvas keyframes are copied and stop under reduced motion", () => {
+  const css = readFileSync("src/app/v4/_shell/compare-explainer.css", "utf8");
+  for (const name of ["cp-nudge", "cp-stamp", "de-photo", "de-chip", "de-grow", "de-step", "de-chomp", "ms-pop"]) {
+    assert.match(css, new RegExp(`@keyframes ${name}\\b`));
+  }
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.cp-stamp, \.cp-nudge, \.de-photo, \.de-grow, \.de-chip, \.de-chomp, \.de-step, \.de-explain \.ms-pop \{ animation: none !important; \}/);
+  assert.match(css, /\.de-photo \{[^}]*height: 140px;[^}]*animation: de-photo \.45s ease-out both;/);
+  const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
+  assert.match(shell, /import "\.\/compare-explainer\.css";/);
 });

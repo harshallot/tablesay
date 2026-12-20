@@ -6,13 +6,11 @@ import { createLibrary, defineAction, defineComponent, useRenderNode, useTrigger
 import { createContext, Fragment, useContext } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod/v4";
-import { DietMark, Heat } from "@/components/marks";
-import { Photo } from "@/components/Photo";
 import { DISH_BY_ID, type Dish } from "../../../data/menu";
 import { audienceLabel, audiencesLabel, courseWord } from "../labels";
 import { DishCardFace } from "./DishCard";
+import { chosenCompareIndex, compareChoose, DishCompareFace, DishExplainerFace } from "./CompareExplainer";
 import { sid } from "./brief";
-import { formatPaise, toPaise } from "../money";
 import { MiniTray } from "./OrderTray";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
@@ -60,9 +58,6 @@ function OptionButton({ id, primary }: { id: string; primary?: boolean }) {
     </button>
   );
 }
-
-const price = (d: Dish) => formatPaise(toPaise(d.price));
-const marks = (d: Dish) => [d.jain === "yes" ? "Jain" : null, d.vegan === "yes" ? "Vegan" : d.vegan === "on_request" ? "Vegan on request" : null].filter(Boolean).join(" · ");
 
 const StatusNotice = defineComponent({
   name: "StatusNotice",
@@ -136,22 +131,6 @@ const OpenTasks = defineComponent({
   },
 });
 
-function CardBody({ d, variant }: { d: Dish; variant: "full" | "compact" }) {
-  return (
-    <>
-      {variant === "full" && <Photo dishId={d.id} name={d.name} />}
-      <div className="v4-card-title">
-        <span className="v4-name"><DietMark dish={d} /> {d.name}</span>
-        <span className="price">{price(d)}</span>
-      </div>
-      <p className="v4-meta">
-        {[d.pieces ? `${d.pieces} pieces` : d.portion, marks(d)].filter(Boolean).join(" · ")} <Heat dish={d} />
-      </p>
-      {variant === "full" && <p className="v4-desc">{d.desc}</p>}
-    </>
-  );
-}
-
 /** Choose keeps the program's validated @Do. Other buttons can only use actions issued for this task. */
 export function cardActions(d: Dish, taskId: string, choose: unknown, turn: Turn | undefined, trigger: ReturnType<typeof useTriggerAction>) {
   function option(id: string) {
@@ -218,19 +197,18 @@ const DishCompare = defineComponent({
   props: DishCompareProps,
   component: function DishCompareView({ props }) {
     const trigger = useTriggerAction();
+    const task = useMeal((m) => m.tasks.find((t) => t.id === props.taskId));
+    const lines = useMeal((m) => m.lines);
     const ds = props.dishIds.map((id) => DISH_BY_ID[id]).filter(Boolean);
     if (ds.length !== 2) return null;
-    const acts = [props.chooseA, props.chooseB];
+    const dishes = ds as [Dish, Dish];
     return (
-      <section className="v4-compare">
-        {ds.map((d, i) => (
-          <article key={d.id} className="v4-card compact">
-            <CardBody d={d} variant="compact" />
-            <p className="v4-meta">About {d.macros.protein} g protein</p>
-            <button type="button" className="v4-add" onClick={() => trigger(`Add ${d.name}`, undefined, acts[i] as never)}>Add</button>
-          </article>
-        ))}
-      </section>
+      <DishCompareFace
+        dishes={dishes}
+        task={task}
+        chosen={chosenCompareIndex(dishes, task, lines)}
+        onChoose={[compareChoose(dishes[0], props.chooseA, trigger), compareChoose(dishes[1], props.chooseB, trigger)]}
+      />
     );
   },
 });
@@ -240,15 +218,10 @@ const DishExplainer = defineComponent({
   description: D.DishExplainer,
   props: DishExplainerProps,
   component: function DishExplainerView({ props }) {
+    const inRound = useMeal((m) => m.lines.some((l) => l.dishId === props.dishId && l.status !== "held"));
     const d = DISH_BY_ID[props.dishId];
     if (!d) return null;
-    return (
-      <section className="v4-explain">
-        <CardBody d={d} variant="full" />
-        <p className="v4-meta">About {d.macros.protein} g protein per order · serves {d.servesMin === d.servesMax ? d.servesMin : `${d.servesMin} to ${d.servesMax}`}</p>
-        <p className="v4-meta">Allergens: please ask your server.</p>
-      </section>
-    );
+    return <DishExplainerFace dish={d} inRound={inRound} />;
   },
 });
 
