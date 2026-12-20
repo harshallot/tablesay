@@ -7,7 +7,11 @@
 
 # Deploy previews of PRs into v4 build with the V4 flag on, so each phase can be tried before it merges, plus the
 # stage A evaluation page (/v4/eval), which also allows voice turns there. Production (the v4 branch) builds without
-# either until phase 5; its own settings in Netlify are left as they are.
+# the evaluation page; V4 itself is on in production from 20 Dec (below).
 [context.deploy-preview.environment]
   NEXT_PUBLIC_TABLESAY_V4 = "1"
   NEXT_PUBLIC_TABLESAY_EVAL = "1"
+
+# V4 is the default on tablesay.netlify.app (Harshal, 20 Dec). The evaluation page stays off in production.
+[context.production.environment]
+  NEXT_PUBLIC_TABLESAY_V4 = "1"

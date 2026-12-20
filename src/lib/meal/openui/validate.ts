@@ -7,7 +7,7 @@ import { ENABLED } from "./spec";
 import { tablesaySchema } from "./schema";
 
 export type ProgramFail =
-  | "empty" | "parse" | "incomplete" | "state" | "component" | "size" | "root" | "task_missing" | "dish" | "option" | "action" | "name" | "text" | "ref";
+  | "empty" | "parse" | "incomplete" | "state" | "component" | "size" | "root" | "task_missing" | "host_missing" | "dish" | "option" | "action" | "name" | "text" | "ref";
 export type ProgramChecked = { ok: true; program: string } | { ok: false; why: ProgramFail; detail?: string };
 
 const MAX_NODES = 40;
@@ -71,6 +71,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   const questions = new Map(brief.questions.map((q) => [q.id, q]));
   const notes = new Map(brief.notes.map((n) => [n.id, n]));
   const shownTasks = new Set<string>();
+  const shownQuestions = new Set<string>();
+  const shownHolds = new Set<string>();
   const doId = (a: unknown) => (isAst(a) && a.k === "Comp" && a.name === "Do" && a.args?.[0]?.k === "Str" ? String(a.args[0].v) : null);
   for (const { n } of nodes) {
     const p = n.props;
@@ -80,6 +82,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       case "StatusNotice":
         if (!brief.holds.includes(String(p.holdId))) return { ok: false, why: "ref" };
+        shownHolds.add(String(p.holdId));
         break;
       case "WaiterVoice": {
         const note = notes.get(String(p.noteId));
@@ -90,6 +93,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         const qq = questions.get(String(p.questionId));
         const ids = p.optionIds;
         if (!qq || !Array.isArray(ids) || !ids.length || ids.some((id) => !qq.options.includes(String(id)))) return { ok: false, why: "option" };
+        shownQuestions.add(qq.id);
         break;
       }
       case "DietMix": {
@@ -121,7 +125,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "DishExplainer":
-        if (!brief.explain.includes(String(p.dishId)) && !brief.tasks.some((t) => t.visible.includes(String(p.dishId)))) return { ok: false, why: "dish" };
+        if (!brief.explain.includes(String(p.dishId)) && !brief.tasks.some((t) => t.offer.includes(String(p.dishId)))) return { ok: false, why: "dish" };
         break;
       case "OrderTray":
         if (!brief.roundId || p.roundId !== brief.roundId || !options.has(String(p.optionId))) return { ok: false, why: "ref" };
@@ -129,5 +133,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
     }
   }
   for (const t of brief.tasks) if (!shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
+  // A question the guest has to answer, or a hold on the order, is never left off the screen.
+  for (const x of brief.questions) if (!shownQuestions.has(x.id)) return { ok: false, why: "host_missing", detail: x.id };
+  for (const h of brief.holds) if (!shownHolds.has(h)) return { ok: false, why: "host_missing", detail: h };
   return { ok: true, program: src.trim() };
 }

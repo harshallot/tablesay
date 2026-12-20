@@ -27,7 +27,7 @@ parts, total = {}, None
 for s in shots:
     d = cells(s)
     total, part = struct.unpack(">II", d[:8])
-    parts[part] = d[8:8 + 11250]
+    parts[part] = d[8:8 + 11242]
 gz = b"".join(parts[i] for i in sorted(parts))[:total]
 text = gzip.decompress(gz).decode("utf-8")
 open(out, "w").write(text)

@@ -6,7 +6,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DietMark, Heat } from "@/components/marks";
 import { DISH_BY_ID, MENU, RESTAURANT } from "@/data/menu";
-import { addFromMenu, releaseHold, removeLine, send, sendTurn, serverConfirm, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
+import { addFromMenu, composeMode, confirmHeard, releaseHold, removeLine, send, sendTurn, serverConfirm, setComposeMode, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
 import { audienceLabel, audiencesLabel } from "@/lib/meal/labels";
 import { formatPaise, lineAmount, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
@@ -19,7 +19,7 @@ import { useRecorder } from "./useRecorder";
 import "./shell.css";
 
 type Sheet = { kind: "none" } | { kind: "menu"; taskId?: string; all?: boolean } | { kind: "tray" } | { kind: "server" };
-type Wait = { started: number; text: string | null; ctrl: AbortController } | null;
+type Wait = { started: number; text: string | null; ctrl: AbortController; ack?: string | null } | null;
 
 export function Shell() {
   const [sheet, setSheet] = useState<Sheet>({ kind: "none" });
@@ -35,6 +35,11 @@ export function Shell() {
   useEffect(() => {
     hydrateMeal(RESTAURANT.defaultTable);
     welcome();
+    // Which arm composes turns is the site's setting (TABLESAY_COMPOSE_MODE); the composer until it says.
+    fetch("/api/v4/turn")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => b && ["a+b", "a+composer", "single"].includes(b.compose) && setComposeMode(b.compose))
+      .catch(() => {});
   }, []);
 
   const turns = useMeal((m) => m.turns);
@@ -67,7 +72,15 @@ export function Shell() {
 
   const onAction = useCallback((ev: { type: string; params: Record<string, unknown> }) => {
     if (ev.type !== "Do" || typeof ev.params.actionId !== "string") return;
-    after(tap(ev.params.actionId));
+    const id = ev.params.actionId;
+    // "Looks right" on spoken changes is the one tap that may wait on a model, when one composes.
+    if (id === "q_heard_yes" && composeMode() !== "a+composer") {
+      const ctrl = new AbortController();
+      setWait({ started: Date.now(), text: null, ctrl });
+      void confirmHeard(id).then(after).finally(() => setWait(null));
+      return;
+    }
+    after(tap(id));
   }, [after]);
 
   // ---------- language ----------
@@ -79,7 +92,7 @@ export function Shell() {
     setText("");
     setCorrects(undefined);
     try {
-      await sendTurn(said, { signal: ctrl.signal, correctsTurnId: was });
+      await sendTurn(said, { signal: ctrl.signal, correctsTurnId: was, onAck: (ack) => setWait((w) => (w ? { ...w, ack } : w)) });
     } finally {
       setWait(null);
     }
@@ -132,7 +145,7 @@ export function Shell() {
             )}
           </div>
         ))}
-        {wait && <Bridge meal={meal} waited={waited} said={wait.text} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />}
+        {wait && <Bridge meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />}
         {!wait && active?.program && (
           <TurnContext.Provider value={{ turn: active, glow: glow[0] ?? null }}>
             <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
@@ -224,7 +237,7 @@ function TableChip({ table }: { table: string }) {
 
 // ---------- bridge while waiting ----------
 
-function Bridge({ meal, waited, said, onStop, onMenu }: { meal: Meal; waited: number; said: string | null; onStop: () => void; onMenu: () => void }) {
+function Bridge({ meal, waited, said, ack, onStop, onMenu }: { meal: Meal; waited: number; said: string | null; ack: string | null; onStop: () => void; onMenu: () => void }) {
   const checks = useMemo(() => {
     const out: string[] = [];
     if (meal.audiences.some((a) => a.rules.includes("jain"))) out.push("Jain dishes for the Jain guests");
@@ -236,7 +249,7 @@ function Bridge({ meal, waited, said, onStop, onMenu }: { meal: Meal; waited: nu
   return (
     <div className="v4-bridge" aria-live="polite">
       {said && <p className="v4-said">“{said}”</p>}
-      <p className="v4-line">Working on it…</p>
+      <p className="v4-line">{ack ?? "Working on it…"}</p>
       {checks.length > 0 && <ul className="v4-checks">{checks.map((c) => <li key={c}>Checking: {c}</li>)}</ul>}
       {waited >= 6000 && (
         <p className="v4-still">Still working. <button type="button" className="link" onClick={onStop}>Stop</button></p>

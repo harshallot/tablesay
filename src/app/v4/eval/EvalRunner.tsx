@@ -45,7 +45,7 @@ async function runOne(c: EvalCase, mode: "typed" | "voice", seq: number): Promis
   }
 }
 
-const STORE = "tablesay-eval:lines";
+let STORE = "tablesay-eval:lines";
 const saved = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(STORE) ?? "[]");
@@ -55,13 +55,44 @@ const saved = (): string[] => {
 };
 
 /**
+ * Phase 4: runs the scripted sessions as one arm through the real dispatcher and saves one JSON line per session.
+ * ?arms=1&arm=a+b|a+composer|single&mode=typed|voice&from=0&to=40&keys=six,s1&gap=1500
+ */
+async function runArms(p: URLSearchParams, setState: (s: string) => void, setLines: (f: (x: Line[]) => Line[]) => void) {
+  const { SESSIONS } = await import("../../../lib/meal/turn/eval/sessions");
+  const { runSession } = await import("../../../lib/meal/turn/eval/arms");
+  const { hydrateMeal } = await import("../../../lib/meal/store");
+  hydrateMeal("eval");
+  const arm = (["a+b", "a+composer", "single"].includes(p.get("arm") ?? "") ? p.get("arm") : "a+b") as "a+b" | "a+composer" | "single";
+  const mode = p.get("mode") === "voice" ? "voice" : "typed";
+  const keys = p.get("keys")?.split(",");
+  const list = SESSIONS.filter((s) => (mode === "typed" || s.voice) && (!keys || keys.includes(s.key)));
+  const todo = list.slice(Number(p.get("from") ?? 0), Number(p.get("to") ?? list.length));
+  const gap = Math.max(500, Number(p.get("gap") ?? 1500));
+  const clips: Record<string, string> = mode === "voice" ? (await import("../../../lib/meal/turn/eval/audio/sessions.json")).default : {};
+  const clip = (k: string) => (clips[k] ? new Blob([Uint8Array.from(atob(clips[k]), (c) => c.charCodeAt(0))], { type: "audio/wav" }) : null);
+  for (let i = 0; i < todo.length; i++) {
+    setState(`running ${arm} ${mode} ${i + 1}/${todo.length} ${todo[i].key}`);
+    const rec = await runSession(todo[i], arm, mode, clip, gap);
+    localStorage.setItem(STORE, JSON.stringify([...saved(), JSON.stringify(rec)]));
+    setLines((x) => [...x, { k: rec.k, m: mode, h: 200, ms: null, r: { arm, ok: rec.steps.filter((s) => s.ok).length, of: rec.steps.length, fb: rec.steps.map((s) => s.fb ?? s.src ?? s.why ?? "").join(" ") } }]);
+    if (rec.steps.some((s) => /quota/.test(s.why ?? ""))) {
+      setState(`stopped at ${i + 1}/${todo.length}: quota`);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, gap));
+  }
+  setState(`done ${arm} ${mode} ${todo.length}/${todo.length}`);
+}
+
+/**
  * Draws the saved lines, gzipped, as coloured 6 px cells (3 bits each) over the page, so a screenshot carries them
- * out of the browser. Part n holds bytes n × 11250 onwards, after a 4-byte length.
+ * out of the browser. Part n holds bytes n × 11242 onwards, after a 4-byte length.
  */
 async function drawExport(canvas: HTMLCanvasElement, part: number) {
   const text = saved().join("\n");
   const gz = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
-  const per = 11250;
+  const per = 11242; // 30,000 cells × 3 bits, less the 8-byte header
   const chunk = gz.subarray(part * per, (part + 1) * per);
   const bytes = new Uint8Array(8 + chunk.length);
   new DataView(bytes.buffer).setUint32(0, gz.length);
@@ -90,6 +121,7 @@ export default function EvalRunner() {
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
+    if (p.get("store") === "arms" || p.get("arms") === "1") STORE = "tablesay-eval:arms";
     if (p.get("clear") === "1") {
       localStorage.removeItem(STORE);
       setState("cleared");
@@ -97,6 +129,11 @@ export default function EvalRunner() {
     if (p.get("export") !== null) {
       setExporting(true);
       requestAnimationFrame(() => canvas.current && drawExport(canvas.current, Number(p.get("export"))).then((x) => setState(`export ${JSON.stringify(x)}`)));
+      return;
+    }
+    if (p.get("arms") === "1" && !started.current) {
+      started.current = true;
+      void runArms(p, setState, setLines).catch((e) => setState(`failed: ${String((e as Error).message).slice(0, 120)}`));
       return;
     }
     if (p.get("run") !== "1" || started.current) return;

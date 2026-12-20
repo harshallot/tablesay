@@ -6,7 +6,7 @@
 // resolve phrases with policy, mint entity ids into idMap, project the facts into changes, return the response.
 import { createHash } from "node:crypto";
 import { z } from "zod/v4";
-import { DISH_BY_ID, jainOk, jainVersion } from "../../../data/menu";
+import { DISH_BY_ID, MENU, jainOk, jainVersion } from "../../../data/menu";
 import { notEnglish } from "../../language";
 import { checkQty, eligible, resolvePhrase } from "../policy";
 import type { CompactContext } from "../project";
@@ -15,9 +15,14 @@ import { MENU_VERSION, REGISTRY_VERSION } from "../fresh";
 import type { Audience, Constraint, Rule, Source, Task, ViewIntent } from "../types";
 import { coverage, normalizeAllergen } from "./coverage";
 import { STAGE_A_INSTRUCTION, stageAMessage } from "./prompt";
+import { SINGLE_RULES, SINGLE_SYSTEM_TAIL, cleanProgram, rewriteRefs } from "./stageb";
 import { CONSTRAINT_TYPES, INTENTS, RULES, changeProblem, readStageA, type StageAChange, type StageAReply } from "./schema";
 
 // ---------- the envelope ----------
+
+/** The three arms of the phase 4 experiment. */
+export const COMPOSE_MODES = ["a+b", "a+composer", "single"] as const;
+export type ComposeMode = (typeof COMPOSE_MODES)[number];
 
 const id = z.string().min(1).max(80);
 const Relation = z.union([
@@ -70,6 +75,8 @@ export const TurnEnvelope = z.object({
     z.object({ action: z.object({ actionId: id, taskId: id.optional(), dishId: id.optional(), qty: z.number().int().optional() }) }).strict(),
   ]),
   correctsTurnId: id.optional(),
+  /** Which arm composes the turn. Honoured only on evaluation builds; elsewhere TABLESAY_COMPOSE_MODE decides. */
+  compose: z.enum(COMPOSE_MODES).optional(),
   context: Context,
 });
 export type TurnEnvelope = z.infer<typeof TurnEnvelope>;
@@ -108,7 +115,11 @@ export interface TurnResponse {
   reason?: string;
   /** Changes the reply proposed that broke their op's rules and were left out. */
   dropped?: number;
-  provenance: { a: { model: string; ms: number } };
+  provenance: { a: { model: string; ms: number; tokens?: Tokens }; compose?: ComposeMode };
+  /** Dishes the guest asked about or wants compared, resolved from the reply by the catalogue. At most two. */
+  focus?: string[];
+  /** The single arm only: the program written in the same call, its task refs already rewritten to minted ids. Checked on the phone like any other. */
+  program?: string | null;
   /** Evaluation builds only: the provider's error message (never guest data). */
   detail?: string;
   /** Evaluation builds only: the parsed stage A reply, for recordings. Never logged. */
@@ -119,13 +130,21 @@ export interface StageACall {
   system: string;
   user: string;
   audio: Uint8Array | null;
+  /** The single arm: the reply also carries a program, so the provider schema has one more field. */
+  single?: boolean;
 }
-export type StageAResult = { ok: true; raw: string; ms: number } | { ok: false; reason: "timeout" | "provider" | "quota" | "cancelled"; ms: number; detail?: string };
+export interface Tokens {
+  in: number;
+  out: number;
+}
+export type StageAResult = { ok: true; raw: string; ms: number; tokens?: Tokens } | { ok: false; reason: "timeout" | "provider" | "quota" | "cancelled"; ms: number; detail?: string };
 export interface ServeDeps {
   callA: (c: StageACall) => Promise<StageAResult>;
   model: string;
   /** Include the parsed reply in the response (evaluation builds only). */
   debug?: boolean;
+  /** The arm, already decided by the route. */
+  compose?: ComposeMode;
 }
 
 export type Served = { http: number; body: TurnResponse } | { http: number; error: string };
@@ -160,10 +179,17 @@ export async function serveTurn(raw: unknown, audio: Uint8Array | null, deps: Se
   const typed = "text" in env.input ? env.input.text : null;
   if (typed !== null && notEnglish(typed)) return { http: 200, body: { ...baseResponse(env, deps.model, 0), status: "unclear", transcript: typed, reason: "not_english" } };
 
-  const call = await deps.callA({ system: STAGE_A_INSTRUCTION, user: stageAMessage(env.context, typed), audio });
+  const single = deps.compose === "single";
+  const call = await deps.callA(
+    single
+      ? { system: `${STAGE_A_INSTRUCTION}\n\n${SINGLE_RULES}\n\n${SINGLE_SYSTEM_TAIL}`, user: `${stageAMessage(env.context, typed)}\n\nMENU (id|course|diet|heat|textures):\n${MENU_SLICE}`, audio, single: true }
+      : { system: STAGE_A_INSTRUCTION, user: stageAMessage(env.context, typed), audio },
+  );
   if (!call.ok) return { http: call.reason === "cancelled" ? 499 : 200, body: { ...baseResponse(env, deps.model, call.ms), status: "error", reason: call.reason, ...(deps.debug && call.detail ? { detail: call.detail } : {}) } };
   const reply = readStageA(call.raw);
   const out = baseResponse(env, deps.model, call.ms);
+  if (call.tokens) out.provenance.a.tokens = call.tokens;
+  if (deps.compose) out.provenance.compose = deps.compose;
   if (!reply) return { http: 200, body: { ...out, status: "error", reason: "unreadable" } };
   if (deps.debug) out.stageA = reply;
 
@@ -172,7 +198,39 @@ export async function serveTurn(raw: unknown, audio: Uint8Array | null, deps: Se
   if (notEnglish(transcript)) return { http: 200, body: { ...out, status: "unclear", transcript, reason: "not_english" } };
 
   project(env, reply, transcript, out);
+  if (single) out.program = programOf(call.raw, out.idMap);
   return { http: 200, body: out };
+}
+
+/** The single arm's program, read from the same reply: plain text, task refs rewritten, or null. */
+function programOf(raw: string, idMap: Record<string, string>): string | null {
+  try {
+    const p = (JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "")) as { program?: unknown }).program;
+    return typeof p === "string" && p.trim() ? rewriteRefs(cleanProgram(p), idMap).slice(0, 8000) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The whole menu, one compact line a dish, for the single arm: no names, prices or descriptions, only what decides fit. */
+const MENU_SLICE = MENU.filter((d) => d.available && !d.alcohol)
+  .map((d) => `${d.id}|${d.course}|${[d.veg === "yes" ? "veg" : "nonveg", d.jain === "yes" ? "jain" : "", d.vegan === "yes" ? "vegan" : ""].filter(Boolean).join(",")}|${d.spice}|${d.textures.slice(0, 3).join(",")}`)
+  .join("\n");
+
+/**
+ * Whether a language turn gets a model composition (stage B), decided mechanically from what it changed: it opens a
+ * task, changes a task's candidates or pending question, asks to compare or explain, or touches more than one task.
+ * Never for a turn that only changes state (the party, the order, a decline).
+ */
+export function needsStageB(r: Pick<TurnResponse, "status" | "changes" | "questions" | "intents">, openTasks: number): boolean {
+  if (r.status !== "ok") return false;
+  const kinds = r.changes.map((c) => c.op.kind);
+  if (kinds.includes("openTask") || kinds.includes("browse")) return true;
+  if (openTasks > 0 && (kinds.includes("constraint") || kinds.includes("audience"))) return true;
+  if (r.intents.includes("compare") || r.intents.includes("explain")) return true;
+  if (r.questions.some((q) => q.kind === "which_task")) return true;
+  const touched = new Set(r.changes.flatMap((c) => ("taskId" in c.op ? [c.op.taskId] : [])));
+  return touched.size > 1;
 }
 
 // ---------- projection: checked facts → proposed changes ----------
@@ -498,4 +556,14 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     intents.add("clarify");
   }
   out.intents = [...intents];
+  // "What is the paneer tikka?", "how does it compare with the kebab?": the dishes the reply names, by the catalogue.
+  if (intents.has("explain") || intents.has("compare")) {
+    const words = [reply.next.focus, ...reply.unresolved, ...reply.changes.map((c) => c.phrase)].filter((w): w is string => !!w);
+    const ids: string[] = [];
+    for (const w of words) {
+      const r = resolvePhrase(w);
+      if (r.kind === "one" && !ids.includes(r.dishId)) ids.push(r.dishId);
+    }
+    if (ids.length) out.focus = ids.slice(0, 2);
+  }
 }
