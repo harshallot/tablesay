@@ -15,6 +15,7 @@ import { MiniTray } from "./OrderTray";
 import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "./StatusDietMix";
 import { dietCounts } from "../dietmix";
 import { holdCovers } from "../policy";
+import { WaiterVoiceFace, type VoiceControls } from "./WaiterVoice";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -44,7 +45,14 @@ const useScope = () => {
 };
 
 /** The turn being shown: its host facts and bound actions. Set by the shell around <Renderer>. */
-export const TurnContext = createContext<{ turn: Turn; glow: string | null; trayDock?: HTMLElement | null; setQuantity?: (id: string, qty: number, ver: number) => void } | null>(null);
+export const TurnContext = createContext<{
+  turn: Turn;
+  glow: string | null;
+  trayDock?: HTMLElement | null;
+  setQuantity?: (id: string, qty: number, ver: number) => void;
+  voice: VoiceControls;
+  firstTurn: boolean;
+} | null>(null);
 const useTurn = () => useContext(TurnContext);
 
 const plan = (actionId: string) => ({ steps: [{ type: "custom_action" as const, name: "Do", params: { actionId } }] });
@@ -93,8 +101,9 @@ const WaiterVoice = defineComponent({
   component: function WaiterVoiceView({ props }) {
     const t = useTurn();
     const f = t?.turn.facts?.[props.noteId];
-    if (!f || f.kind !== "note") return null;
-    return <p className="v4-note">{f.text}</p>;
+    if (!t || f?.kind !== "note") return null;
+    const missed = props.reason === "no_speech" || props.reason === "unclear" || props.reason === "error";
+    return <WaiterVoiceFace {...t.voice} state={missed ? "missed" : "speaking"} message={f.text} transcript={t.turn.input.text} />;
   },
 });
 
@@ -328,7 +337,8 @@ const TurnView = defineComponent({
   component: function TurnRoot({ props }) {
     const render = useRenderNode();
     const scope = useScope();
-    const facts = useTurn()?.turn.facts;
+    const ctx = useTurn();
+    const facts = ctx?.turn.facts;
     const waiter = facts?.n_waiter;
     const added = facts?.added;
     // Keep host questions and holds first, followed by the chosen card, navigation and tray.
@@ -336,7 +346,11 @@ const TurnView = defineComponent({
     const at = split === -1 ? props.sections.length : split;
     return (
       <div className="v4-turn">
-        {!waiter && <p className="v4-line">{props.line}</p>}
+        {!waiter && ctx && (
+          <WaiterVoiceFace {...ctx.voice} state={ctx.firstTurn ? "idle" : "speaking"}
+            message={ctx.firstTurn ? "Hello! I'm Tablesay. Tell me who is eating and what you feel like." : props.line}
+            transcript={facts?.h_heard?.kind === "heard" ? undefined : ctx.turn.input.text} />
+        )}
         {at > 0 && <Keyed nodes={props.sections.slice(0, at)} render={render} scope={scope} />}
         {added?.kind === "added" && <AddedCard key={added.lineId} taskId={added.taskId} lineId={added.lineId} />}
         <Keyed nodes={props.sections.slice(at)} render={render} scope={scope} />

@@ -17,6 +17,7 @@ function summary(meal: Meal) {
 }
 
 export function MiniTray({ meal, onOpen }: { meal: Meal; onOpen: () => void }) {
+  if (!meal.lines.length) return null;
   const { table, total, each, held } = summary(meal);
   const count = meal.lines.reduce((n, line) => line.status === "held" ? n : n + line.qty, 0);
   return (
@@ -30,7 +31,7 @@ export function MiniTray({ meal, onOpen }: { meal: Meal; onOpen: () => void }) {
         </span>
         <span className="ot-caption" aria-live="polite" aria-atomic="true">
           <strong>{table}</strong>
-          <span>{count} {count === 1 ? "item" : "items"} · {total}{each && <> · <span className="ot-each">≈{each} each</span></>}</span>
+          {count > 0 && <span>{count} {count === 1 ? "item" : "items"} · {total}{each && <> · <span className="ot-each">≈{each} each</span></>}</span>}
           {held && <span>{held}</span>}
         </span>
         <span className="ot-view">View round</span>
