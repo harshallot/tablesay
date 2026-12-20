@@ -296,9 +296,9 @@ test("prep: the server-safe resolvePrep agrees with table.ts on every dish", asy
 
 test("turn schema: the provider form has one type per field, nullable flags and no nulls in enums", () => {
   const s = JSON.stringify(providerSchema());
-  assert.ok(!s.includes('"null"') && !s.includes("null]") && !s.includes("additionalProperties"));
+  assert.ok(!s.includes('"null"') && !s.includes("null]") && !s.includes("additionalProperties") && !s.includes("maxItems") && !s.includes("minimum"));
   const p = providerSchema() as { properties: { ack: { type: string; nullable: boolean; description: string }; changes: { items: { properties: { constraintType: { enum: string[]; nullable: boolean } } } } } };
   assert.deepEqual(p.properties.ack, { type: "string", nullable: true, description: p.properties.ack.description });
   assert.equal(p.properties.changes.items.properties.constraintType.nullable, true);
-  assert.ok(!JSON.stringify(providerSchema(undefined, true)).includes("maxItems"));
+  assert.ok(!JSON.stringify(providerSchema(undefined, true)).includes("description"));
 });

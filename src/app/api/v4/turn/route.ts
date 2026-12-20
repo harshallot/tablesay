@@ -25,7 +25,7 @@ function clientKey(req: Request) {
 }
 
 const schemaFor = (variant: string) =>
-  (variant === "openai" ? STAGE_A_JSON_SCHEMA : providerSchema(STAGE_A_JSON_SCHEMA, variant === "bare" ? true : variant === "bounds" ? "bounds" : false)) as Record<string, unknown>;
+  (variant === "openai" ? STAGE_A_JSON_SCHEMA : variant === "full" ? providerSchema(STAGE_A_JSON_SCHEMA, false) : providerSchema(STAGE_A_JSON_SCHEMA, variant === "bare" ? true : "sizes")) as Record<string, unknown>;
 
 export async function GET() {
   if (!v4On()) return fail(404, "not_found");
@@ -85,7 +85,7 @@ export async function POST(req: Request) {
         // Evaluation builds may ask for JSON mode without the schema, to compare the two.
         // Evaluation builds may pick the schema's form, to compare them.
         const variant = (evalOn() && req.headers.get("x-eval-schema")) || "gemini";
-        const effort = (evalOn() && req.headers.get("x-eval-effort")) || process.env.GEMINI_STAGE_A_EFFORT || null;
+        const effort = (evalOn() && req.headers.get("x-eval-effort")) || process.env.GEMINI_STAGE_A_EFFORT || "minimal";
         const schemaOff = /^off$/i.test(process.env.GEMINI_VOICE_SCHEMA ?? "") || variant === "off";
         const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [{ type: "text", text: c.user }];
         if (c.audio) content.push({ type: "input_audio", input_audio: { data: Buffer.from(c.audio).toString("base64"), format: "wav" } });
