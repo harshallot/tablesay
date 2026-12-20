@@ -122,6 +122,7 @@ test("validator: rejects whole any program that breaks a rule", () => {
     ["wrong-audience dish", swap(`DishCard("task_vegan", "kothimbir-vadi"`, `DishCard("task_vegan", "jain-paneer-tikka"`)],
     ["made-up action", swap(`@Do("c_task_vegan_kothimbir_vadi")`, `@Do("c_free_dessert")`)],
     ["another action step", swap(`@Do("c_task_vegan_kothimbir_vadi")`, `@ToAssistant("hi")`)],
+    ["full-size cards in a three-card task", good.replaceAll('"compact"', '"full"')],
     ["wrong chip label", swap("Jain starters", "Vegan starters")],
     ["wrong chip target", swap(`@Do("f_task_jain")`, `@Do("x_task_vegan")`)],
     ["fabricated chip", swap("f_task_jain", "f_unknown")],

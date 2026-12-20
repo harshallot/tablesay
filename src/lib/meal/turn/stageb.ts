@@ -11,6 +11,7 @@ export const STAGE_B_RULES = [
   "Compose the next useful step for the diner from the enabled components and the eligible ids only.",
   "Root is Turn(line, sections). line is one short friendly sentence under 140 characters with no digits, prices or health, safety or kitchen claims.",
   "Show only the focused task in full. Keep the other requests in one OpenTasks section. Use each task's own audience.",
+  "Use the full variant for one or two DishCards and compact for three.",
   "Name statements exactly as the brief says: t_<taskId> for a section, d_<taskId>_<dishId> for a card.",
   "Use only @Do with action ids from the brief. Do not write prices, quantities, totals, availability or status.",
   "Return only the OpenUI Lang program.",

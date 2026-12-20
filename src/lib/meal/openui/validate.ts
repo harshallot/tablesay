@@ -116,7 +116,10 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         const cards = Array.isArray(p.cards) ? p.cards : [];
         if (cards.length > 3 || (!t.pending && !cards.length)) return { ok: false, why: "dish" };
         if (!Array.isArray(p.optionIds) || p.optionIds.some((id) => !t.options.includes(String(id)))) return { ok: false, why: "option" };
-        for (const c of cards) if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== t.taskId) return { ok: false, why: "dish" };
+        const variant = cards.length <= 2 ? "full" : "compact";
+        for (const c of cards) {
+          if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== t.taskId || c.props.variant !== variant) return { ok: false, why: "dish" };
+        }
         shownTasks.add(t.taskId);
         break;
       }

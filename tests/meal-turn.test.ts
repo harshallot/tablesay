@@ -440,6 +440,7 @@ test("D8: the two acceptance turns show one request, keep chaas visible and reti
   assert.equal(first.program!.match(/DietMix\(/g)?.length, 1);
   assert.match(first.program!, /ChoiceChips\(/);
   assert.equal(first.actionMap[`f_${ids.otherIdeas}`]?.kind, "intent");
+  assert.match(first.program!, /The other two · 3 ideas/);
   assert.deepEqual(getMeal().tasks.find((t) => t.id === ids.otherIdeas)?.shown, []);
   assert.equal(othersChips().length, 1);
 

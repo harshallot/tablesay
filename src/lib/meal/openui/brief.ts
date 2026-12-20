@@ -113,7 +113,7 @@ function taskSummary(m: Meal, t: Task, count: number): string {
   const course = t.course && courseWord(t.course);
   const group = t.audienceIds.length === 1 && m.audiences.find((a) => a.id === t.audienceIds[0]);
   const diet = group && ["jain", "vegan", "veg"].find((r) => group.rules.some((rule) => rule === r));
-  const subject = diet && course ? `${diet} ${course}` : course ? `${course} for ${who}` : `For ${who}`;
+  const subject = diet && course ? `${diet} ${course}` : course ? `${course} for ${who}` : who;
   return `${subject[0].toUpperCase()}${subject.slice(1)} · ${count} ${count === 1 ? "idea" : "ideas"}`;
 }
 
