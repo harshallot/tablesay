@@ -6,10 +6,11 @@ from PIL import Image
 def cells(path):
     im = Image.open(path).convert("RGB")
     B, cols, rows = 6, 240, 125
+    k = im.size[0] / (cols * B) if im.size[0] < cols * B else 1.0  # a screenshot can come back scaled
     bits = []
     for r in range(rows):
         for c in range(cols):
-            x, y = c * B + 2, r * B + 2
+            x, y = round((c * B + 2.5) * k) - 1, round((r * B + 2.5) * k) - 1
             px = [im.getpixel((x + dx, y + dy)) for dx in (0, 1) for dy in (0, 1)]
             for ch in range(3):
                 bits.append(1 if sum(p[ch] for p in px) / 4 > 127 else 0)

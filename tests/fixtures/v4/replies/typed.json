@@ -1121,6 +1121,30 @@
   "ms": 1410,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-bare-kothimbir-vadi": {
+  "reply": {
+   "status": "ok",
+   "ack": "Got it, ordering two kothimbir vadi for you.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Kothimbir Vadi",
+     "qty": 2,
+     "evidence": "Two Kothimbir Vadi"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1061,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-bare-malai-paneer-tikka": {
   "reply": {
    "status": "ok",
@@ -2770,6 +2794,31 @@
    }
   },
   "ms": 2270,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-paneer-chilli": {
+  "reply": {
+   "status": "ok",
+   "ack": "Got it, adding two plates of paneer chilli dry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Paneer Chilli Dry",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Paneer Chilli Dry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1033,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-words-paneer-tikka": {

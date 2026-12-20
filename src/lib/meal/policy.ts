@@ -129,16 +129,19 @@ export type Resolved =
  */
 const FILLER = new Set(["the", "a", "an", "some", "our", "that", "those", "this", "these", "one", "ones", "please", "plate", "plates", "portion", "portions", "order", "orders", "of", "and", "with", "for"]);
 const stem = (w: string) => w.replace(/(?:es|s)$/, "");
+/** Common spellings of one menu word, so a transcript's "chilly" finds Paneer Chilli Dry. Spelling only, never a new dish. */
+const SPELLINGS: [RegExp, string][] = [[/\bchill?(?:y|ie|i)\b/gi, "chilli"], [/\bkabab\b/gi, "kebab"]];
+const spell = (s: string) => SPELLINGS.reduce((t, [re, to]) => t.replace(re, to), s);
 /** The words of a phrase that name food, without articles, fillers or serving words. */
 const foodWords = (phrase: string) => phrase.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !FILLER.has(w));
 /** Every food word of the phrase is in the dish's name or aliases ("ice cream" is not Cream of Tomato Soup). */
 const covers = (d: Dish, words: string[]) => {
-  const hay = [d.name, ...d.aliases].join(" ").toLowerCase();
+  const hay = spell([d.name, ...d.aliases].join(" ")).toLowerCase();
   return words.every((w) => hay.includes(stem(w)));
 };
 
 export function resolvePhrase(phrase: string, unit: string | null = null, qty: number | null = null): Resolved {
-  const clean = phrase.replace(/^\s*(?:the|a|an|some|our|that|those|this|these)\s+/i, "");
+  const clean = spell(phrase).replace(/^\s*(?:the|a|an|some|our|that|those|this|these)\s+/i, "");
   const said = [qty ?? "", unit ?? "", clean].filter((x) => x !== "").join(" ");
   const words = foodWords(clean);
   const { named: found, unknown } = readDishes(said, idx());

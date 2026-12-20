@@ -1,4 +1,351 @@
 {
+ "canvas-s1": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two veg, one of them jain, one has chicken, spicy starter under 1500, and two masala chai",
+   "ack": "Got it, ordering two veg dishes, a spicy starter, and two masala chai.",
+   "audiences": [
+    {
+     "ref": "aud_table",
+     "relation": "root",
+     "evidence": "two veg, one of them jain, one has chicken"
+    },
+    {
+     "ref": "new_veg",
+     "count": 2,
+     "rules": [
+      "veg"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "two veg"
+    },
+    {
+     "ref": "new_jain",
+     "count": 1,
+     "rules": [
+      "jain"
+     ],
+     "relation": "subset",
+     "of": [
+      "new_veg"
+     ],
+     "evidence": "one of them jain"
+    },
+    {
+     "ref": "new_chicken",
+     "count": 1,
+     "rules": [
+      "nonveg_ok"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "one has chicken"
+    }
+   ],
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "suggest",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "starter",
+     "course": "starter",
+     "taste": "spicy",
+     "constraintType": "budget",
+     "value": "1500",
+     "strength": "restriction",
+     "evidence": "spicy starter under 1500"
+    },
+    {
+     "ref": "c2",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "masala chai",
+     "qty": 2,
+     "evidence": "two masala chai"
+    }
+   ],
+   "next": {
+    "focus": "starter",
+    "decision": "suggest options"
+   }
+  },
+  "ms": 2496,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "canvas-s2": {
+  "reply": {
+   "status": "ok",
+   "transcript": "I want ice cream",
+   "ack": "Got it, adding ice cream.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "ice cream",
+     "qty": 1,
+     "evidence": "I want ice cream"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm ice cream"
+   }
+  },
+  "ms": 1194,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "canvas-s3": {
+  "reply": {
+   "status": "ok",
+   "transcript": "We are eight. Three veg, five non-veg. The non-veg lot only want biryani. The veg ones want suggestions.",
+   "ack": "I noted the group breakdown and what everyone is looking for.",
+   "partyTotal": 8,
+   "audiences": [
+    {
+     "ref": "aud_veg",
+     "count": 3,
+     "rules": [
+      "veg"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "Three veg"
+    },
+    {
+     "ref": "aud_nonveg",
+     "count": 5,
+     "rules": [
+      "nonveg_ok"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "five non-veg"
+    }
+   ],
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_nonveg"
+     ],
+     "phrase": "biryani",
+     "evidence": "The non-veg lot only want biryani."
+    },
+    {
+     "ref": "c2",
+     "op": "suggest",
+     "for": [
+      "aud_veg"
+     ],
+     "evidence": "The veg ones want suggestions."
+    }
+   ],
+   "next": {
+    "focus": "aud_veg",
+    "decision": "suggest dishes for the veg group"
+   }
+  },
+  "ms": 1723,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "canvas-s4": {
+  "reply": {
+   "status": "ok",
+   "transcript": "We'll have something with paneer",
+   "ack": "Got it, something with paneer for you!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "something with paneer",
+     "evidence": "We'll have something with paneer"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm paneer dish"
+   }
+  },
+  "ms": 1316,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "canvas-s4-noisy": {
+  "reply": {
+   "status": "ok",
+   "transcript": "something with paneer",
+   "ack": "I'll look for paneer options for you.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "suggest",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "paneer",
+     "evidence": "something with paneer"
+    }
+   ],
+   "next": {
+    "focus": "paneer options",
+    "decision": "suggest dishes with paneer"
+   }
+  },
+  "ms": 1315,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "canvas-s5": {
+  "reply": {
+   "status": "ok",
+   "transcript": "We are all veg, half of us are Jain.",
+   "ack": "Got it, everyone is vegetarian and half the table is Jain.",
+   "audiences": [
+    {
+     "ref": "aud_table",
+     "rules": [
+      "veg"
+     ],
+     "relation": "root",
+     "evidence": "We are all veg"
+    },
+    {
+     "ref": "aud_jain",
+     "rules": [
+      "jain"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "half of us are Jain"
+    }
+   ],
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "restrict",
+     "for": [
+      "aud_table"
+     ],
+     "constraintType": "diet",
+     "value": "veg",
+     "strength": "restriction",
+     "evidence": "We are all veg"
+    },
+    {
+     "ref": "c2",
+     "op": "restrict",
+     "for": [
+      "aud_jain"
+     ],
+     "constraintType": "diet",
+     "value": "jain",
+     "strength": "restriction",
+     "evidence": "half of us are Jain"
+    }
+   ],
+   "next": {
+    "focus": "dietary preferences",
+    "decision": "Confirm dietary restrictions for the table."
+   }
+  },
+  "ms": 1676,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-bombil-fry": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two bombil fry",
+   "ack": "Got it, two bombil fry coming up!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "bombil fry",
+     "qty": 2,
+     "evidence": "two bombil fry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1567,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-chicken-65": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two chicken sixty five",
+   "ack": "Got it, ordering chicken sixty five.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken sixty five",
+     "qty": 2,
+     "evidence": "Two chicken sixty five"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1198,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-chicken-chilli": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two chicken chilli dry",
+   "ack": "Got it, adding two chicken chilli dry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken chilli dry",
+     "qty": 2,
+     "evidence": "two chicken chilli dry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1221,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-bare-chicken-lollipop": {
   "reply": {
    "status": "ok",
@@ -24,6 +371,106 @@
   "ms": 2047,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-bare-chicken-malai-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two chicken malai tikka",
+   "ack": "Got it, two chicken malai tikkas!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken malai tikka",
+     "qty": 2,
+     "evidence": "two chicken malai tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1372,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-chicken-manchow": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two chicken manchurian soup",
+   "ack": "Got two chicken manchurian soup coming up.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken manchurian soup",
+     "qty": 2,
+     "evidence": "Two chicken manchurian soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1187,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-chicken-seekh": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two chicken tikka kebab",
+   "ack": "Got two chicken tikka kebabs!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken tikka kebab",
+     "qty": 2,
+     "evidence": "Two chicken tikka kebab"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1281,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-chicken-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two chicken tikka",
+   "ack": "Got it, ordering chicken tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken tikka",
+     "qty": 2,
+     "evidence": "Two chicken tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1296,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-bare-corn-cheese-balls": {
   "reply": {
    "status": "ok",
@@ -47,6 +494,31 @@
    }
   },
   "ms": 2663,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-french-fries": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two french fries",
+   "ack": "Got it, adding two french fries.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "french fries",
+     "qty": 2,
+     "evidence": "Two french fries"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1190,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-bare-hara-bhara-kabab": {
@@ -99,6 +571,60 @@
   "ms": 1225,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-bare-jain-malai-paneer-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two Jain malai paneer tikka",
+   "ack": "Got two Jain malai paneer tikka for you!",
+   "audiences": [
+    {
+     "ref": "aud_jain",
+     "count": 2,
+     "rules": [
+      "jain"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "two Jain"
+    }
+   ],
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_jain"
+     ],
+     "phrase": "malai paneer tikka",
+     "qty": 2,
+     "evidence": "two Jain malai paneer tikka"
+    }
+   ],
+   "next": {
+    "focus": "aud_jain",
+    "decision": "confirm malai paneer tikka order"
+   }
+  },
+  "ms": 1380,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-jain-masala-papad": {
+  "reply": {
+   "status": "unclear",
+   "transcript": "00:00:00.000 --> 00:00:01.370: two jain mala papad",
+   "ack": "I couldn't quite catch that. Could you please repeat?",
+   "unresolved": [
+    "Two Jain mala papad"
+   ],
+   "next": {
+    "decision": "clarify"
+   }
+  },
+  "ms": 1648,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-bare-jain-paneer-tikka": {
   "reply": {
    "status": "ok",
@@ -135,6 +661,46 @@
   "ms": 4876,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-bare-jain-sweet-corn-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two Jain sweet corn veg soup",
+   "ack": "Got it, two sweet corn veg soups for the Jain guests.",
+   "audiences": [
+    {
+     "ref": "new_jain",
+     "count": 2,
+     "rules": [
+      "jain",
+      "veg"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "Two Jain"
+    }
+   ],
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "new_jain"
+     ],
+     "phrase": "sweet corn veg soup",
+     "qty": 2,
+     "evidence": "Two Jain sweet corn veg soup"
+    }
+   ],
+   "next": {
+    "focus": "new_jain",
+    "decision": "confirm soup order"
+   }
+  },
+  "ms": 3315,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-bare-kothimbir-vadi": {
   "reply": {
    "status": "ok",
@@ -158,6 +724,45 @@
    }
   },
   "ms": 2532,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-malai-paneer-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two Malai Paneer Tikka",
+   "ack": "Got it, adding malai paneer tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Malai Paneer Tikka",
+     "qty": 2,
+     "evidence": "Two Malai Paneer Tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm_order"
+   }
+  },
+  "ms": 1363,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-masala-papad": {
+  "reply": {
+   "status": "unclear",
+   "transcript": "Tomarala papad",
+   "unresolved": [
+    "Tomarala papad"
+   ],
+   "next": {
+    "decision": "clarify"
+   }
+  },
+  "ms": 1104,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-bare-mushroom-tikka": {
@@ -225,6 +830,146 @@
   "ms": 1237,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-bare-prawns-koliwada": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two prawns kali mirch",
+   "ack": "Got two prawns kali mirch!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "prawns kali mirch",
+     "qty": 2,
+     "evidence": "two prawns kali mirch"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1283,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-sabudana-vada": {
+  "reply": {
+   "status": "unclear",
+   "transcript": "00:00:2fabudonnama",
+   "unresolved": [
+    "Unclear speech"
+   ],
+   "next": {
+    "decision": "clarify"
+   }
+  },
+  "ms": 1561,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-surmai-fry": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two samosa we'll try.",
+   "ack": "Got it, adding two samosas.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "samosa",
+     "qty": 2,
+     "evidence": "Two samosa we'll try."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1275,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-sweet-corn-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two sweet corn veg soup",
+   "ack": "Got it, two sweet corn veg soups coming up!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "sweet corn veg soup",
+     "qty": 2,
+     "evidence": "Two sweet corn veg soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1295,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-tandoori-chicken": {
+  "reply": {
+   "status": "ok",
+   "transcript": "tandoori chicken half",
+   "ack": "Got it, tandoori chicken half.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "tandoori chicken",
+     "qty": 1,
+     "unit": "half",
+     "evidence": "tandoori chicken half"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1276,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-tomato-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two creamy tomato soup",
+   "ack": "Got it, ordering two creamy tomato soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "creamy tomato soup",
+     "qty": 2,
+     "evidence": "Two creamy tomato soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1219,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-bare-veg-crispy": {
   "reply": {
    "status": "ok",
@@ -252,6 +997,31 @@
    }
   },
   "ms": 4433,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-bare-veg-manchow": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two Manchow Soup",
+   "ack": "Got it, two Manchow Soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Manchow Soup",
+     "qty": 2,
+     "evidence": "Two Manchow Soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1189,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-bare-veg-manchurian-dry": {
@@ -315,6 +1085,84 @@
   "ms": 5967,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-digits-bombil-fry": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of bombil fry.",
+   "ack": "Got it, ordering two plates of bombil fry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "bombil fry",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of bombil fry."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1975,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-chicken-65": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken 65",
+   "ack": "Got two plates of chicken sixty-five for you.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken 65",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken 65"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1302,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-chicken-chilli": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken chilli dry",
+   "ack": "Got it, adding two plates of chicken chilli dry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken chilli dry",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken chilli dry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1917,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-digits-chicken-lollipop": {
   "reply": {
    "status": "ok",
@@ -341,6 +1189,110 @@
   "ms": 3686,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-digits-chicken-malai-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken malai tikka",
+   "ack": "Got it, adding two plates of chicken malai tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken malai tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken malai tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1324,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-chicken-manchow": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken manchow soup",
+   "ack": "Got two plates of chicken manchow soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken manchow soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken manchow soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1318,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-chicken-seekh": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken seekh kebab.",
+   "ack": "Got it, adding chicken seekh kebab.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken seekh kebab",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken seekh kebab."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1324,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-chicken-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken tikka.",
+   "ack": "Got two plates of chicken tikka coming up.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken tikka."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1233,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-digits-corn-cheese-balls": {
   "reply": {
    "status": "ok",
@@ -365,6 +1317,32 @@
    }
   },
   "ms": 1381,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-french-fries": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of french fries",
+   "ack": "Got it, adding two plates of french fries.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "french fries",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of french fries"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1286,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-digits-hara-bhara-kabab": {
@@ -414,6 +1392,35 @@
    }
   },
   "ms": 1323,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-jain-malai-paneer-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two plates of Jain malai paneer tikka",
+   "ack": "Got two plates of Jain malai paneer tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "malai paneer tikka",
+     "qty": 2,
+     "unit": "plates",
+     "constraintType": "diet",
+     "value": "jain",
+     "strength": "restriction",
+     "evidence": "two plates of Jain malai paneer tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1259,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-digits-jain-masala-papad": {
@@ -471,6 +1478,32 @@
   "ms": 1269,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-digits-jain-sweet-corn-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Jain's sweet corn veg soup",
+   "ack": "Got it, ordering two plates of Jain sweet corn veg soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "sweet corn veg soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Jain's sweet corn veg soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1273,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-digits-kothimbir-vadi": {
   "reply": {
    "status": "ok",
@@ -495,6 +1528,58 @@
    }
   },
   "ms": 2610,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-malai-paneer-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two plates of malai paneer tikka",
+   "ack": "Got two plates of malai paneer tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "malai paneer tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "two plates of malai paneer tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm_order"
+   }
+  },
+  "ms": 1416,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-masala-papad": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Manchurian.",
+   "ack": "Got it, two plates of Manchurian.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Manchurian",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Manchurian."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1583,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-digits-mushroom-tikka": {
@@ -575,6 +1660,162 @@
   "ms": 4930,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-digits-prawns-koliwada": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of prawns koliwada.",
+   "ack": "Got two plates of prawns koliwada.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "prawns koliwada",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of prawns koliwada."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1313,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-sabudana-vada": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of sabudana vada",
+   "ack": "Got it, two plates of sabudana vada coming up.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "sabudana vada",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of sabudana vada"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 2628,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-surmai-fry": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of somita with fry",
+   "ack": "Got it, two plates of somita with fry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "somita with fry",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of somita with fry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1405,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-sweet-corn-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of sweet corn veg soup",
+   "ack": "Got it, adding sweet corn veg soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "sweet corn veg soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of sweet corn veg soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1336,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-tandoori-chicken": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of tandoori chicken half",
+   "ack": "Got two plates of tandoori chicken half coming up.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "tandoori chicken half",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of tandoori chicken half"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1344,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-tomato-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "two plates of cream of tomato soup",
+   "ack": "Got it, two plates of cream of tomato soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "cream of tomato soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "two plates of cream of tomato soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1259,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-digits-veg-crispy": {
   "reply": {
    "status": "ok",
@@ -599,6 +1840,32 @@
    }
   },
   "ms": 2705,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-digits-veg-manchow": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Manchurian tofu",
+   "ack": "Got two plates of Manchurian tofu.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Manchurian tofu",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Manchurian tofu"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1154,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-digits-veg-manchurian-dry": {
@@ -653,6 +1920,84 @@
   "ms": 1328,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-words-bombil-fry": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates som tam boil fry",
+   "ack": "Got it, ordering two plates of som tam boil fry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "som tam boil fry",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates som tam boil fry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1464,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-chicken-65": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken 65",
+   "ack": "Got two plates of chicken sixty-five for you.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken 65",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken 65"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm_order"
+   }
+  },
+  "ms": 1277,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-chicken-chilli": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken chilli dry",
+   "ack": "Got it, adding two plates of chicken chilli dry.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken chilli dry",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken chilli dry"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1333,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-words-chicken-lollipop": {
   "reply": {
    "status": "ok",
@@ -679,6 +2024,110 @@
   "ms": 2508,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-words-chicken-malai-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken malai tikka.",
+   "ack": "Got it, adding two chicken malai tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken malai tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken malai tikka."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1242,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-chicken-manchow": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken manchow soup.",
+   "ack": "Got two plates of chicken manchow soup!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken manchow soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken manchow soup."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "Confirm the order for chicken manchow soup."
+   }
+  },
+  "ms": 1420,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-chicken-seekh": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken seekh kebab",
+   "ack": "Got two plates of chicken seekh kebab.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken seekh kebab",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken seekh kebab"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1231,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-chicken-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of chicken tikka",
+   "ack": "Got two plates of chicken tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of chicken tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm_order"
+   }
+  },
+  "ms": 1166,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-words-corn-cheese-balls": {
   "reply": {
    "status": "ok",
@@ -703,6 +2152,32 @@
    }
   },
   "ms": 2907,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-french-fries": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of French fries",
+   "ack": "Got it, adding two plates of French fries.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "French fries",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of French fries"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1233,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-words-hara-bhara-kabab": {
@@ -760,6 +2235,58 @@
   "ms": 1511,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-words-jain-malai-paneer-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Jain Malai Paneer Tikka",
+   "ack": "Got two plates of Jain Malai Paneer Tikka.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Jain Malai Paneer Tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Jain Malai Paneer Tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm"
+   }
+  },
+  "ms": 1413,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-jain-masala-papad": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Jain Masala Papad",
+   "ack": "Got two plates of Jain masala papad.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Jain Masala Papad",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Jain Masala Papad"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1373,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-words-jain-paneer-tikka": {
   "reply": {
    "status": "ok",
@@ -786,6 +2313,32 @@
   "ms": 5246,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-words-jain-sweet-corn-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Jain sweet corn veg soup",
+   "ack": "Got two plates of Jain sweet corn veg soup",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Jain sweet corn veg soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Jain sweet corn veg soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1266,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-words-kothimbir-vadi": {
   "reply": {
    "status": "ok",
@@ -807,6 +2360,32 @@
    }
   },
   "ms": 1687,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-malai-paneer-tikka": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of malai paneer tikka",
+   "ack": "Got two plates of malai paneer tikka",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "malai paneer tikka",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of malai paneer tikka"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "order"
+   }
+  },
+  "ms": 1097,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-words-masala-papad": {
@@ -913,6 +2492,170 @@
   "ms": 1989,
   "model": "gemini-3.5-flash-lite"
  },
+ "qty-words-prawns-koliwada": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of prawns koliwada.",
+   "ack": "Got it, ordering two plates of prawns koliwada.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "prawns koliwada",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of prawns koliwada."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1371,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-sabudana-vada": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of som tam non-veg mod.",
+   "ack": "Got two plates of som tam non-veg mod.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "som tam",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of som tam non-veg mod"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1363,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-surmai-fry": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates somtam with high power fries",
+   "ack": "Got it, two plates of somtam and high power fries.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "somtam",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates somtam"
+    },
+    {
+     "ref": "c2",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "high power fries",
+     "evidence": "high power fries"
+    }
+   ],
+   "next": {
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1535,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-sweet-corn-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates sweet corn veg soup",
+   "ack": "Got it, two sweet corn veg soups coming up!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "sweet corn veg soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates sweet corn veg soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1396,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-tandoori-chicken": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Tandoori Chicken half.",
+   "ack": "I have got two plates of tandoori chicken half for you.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Tandoori Chicken half",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Tandoori Chicken half."
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 1529,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-tomato-soup": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of cream of tomato soup",
+   "ack": "Got two plates of cream of tomato soup.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "cream of tomato soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of cream of tomato soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "confirm order"
+   }
+  },
+  "ms": 2901,
+  "model": "gemini-3.5-flash-lite"
+ },
  "qty-words-veg-crispy": {
   "reply": {
    "status": "ok",
@@ -937,6 +2680,32 @@
    }
   },
   "ms": 3132,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "qty-words-veg-manchow": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Two plates of Manchau soup",
+   "ack": "Got two plates of Manchau soup for you!",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "Manchau soup",
+     "qty": 2,
+     "unit": "plates",
+     "evidence": "Two plates of Manchau soup"
+    }
+   ],
+   "next": {
+    "focus": "c1",
+    "decision": "Confirm Manchau soup order"
+   }
+  },
+  "ms": 1255,
   "model": "gemini-3.5-flash-lite"
  },
  "qty-words-veg-manchurian-dry": {
@@ -989,6 +2758,170 @@
    }
   },
   "ms": 1982,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "six-turn-1": {
+  "reply": {
+   "status": "ok",
+   "transcript": "We are six. Two plates of chicken lollipop to start. Two of us are Jain and two of us are vegan. Ideas for the Jain pair and something crispy for the vegans.",
+   "ack": "Got it, ordering chicken lollipops and noting your group preferences.",
+   "partyTotal": 6,
+   "audiences": [
+    {
+     "ref": "aud_table",
+     "count": 6,
+     "relation": "root",
+     "evidence": "We are six."
+    },
+    {
+     "ref": "new_jain",
+     "count": 2,
+     "rules": [
+      "jain"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "Two of us are Jain"
+    },
+    {
+     "ref": "new_vegan",
+     "count": 2,
+     "rules": [
+      "vegan"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_table"
+     ],
+     "evidence": "two of us are vegan"
+    }
+   ],
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "order",
+     "for": [
+      "aud_table"
+     ],
+     "phrase": "chicken lollipop",
+     "qty": 2,
+     "unit": "plates",
+     "course": "start",
+     "evidence": "Two plates of chicken lollipop to start."
+    },
+    {
+     "ref": "c2",
+     "op": "suggest",
+     "for": [
+      "new_jain"
+     ],
+     "evidence": "Ideas for the Jain pair"
+    },
+    {
+     "ref": "c3",
+     "op": "suggest",
+     "for": [
+      "new_vegan"
+     ],
+     "taste": "crispy",
+     "evidence": "something crispy for the vegans."
+    }
+   ],
+   "next": {
+    "focus": "new_jain",
+    "decision": "suggest_dishes"
+   }
+  },
+  "ms": 2260,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "six-turn-2": {
+  "reply": {
+   "status": "ok",
+   "transcript": "One of the Jain pair is also vegan",
+   "ack": "Got it, one of the Jain pair is also vegan.",
+   "audiences": [
+    {
+     "ref": "new_vegan_jain",
+     "count": 1,
+     "rules": [
+      "veg",
+      "jain",
+      "vegan"
+     ],
+     "relation": "subset",
+     "of": [
+      "aud_jain"
+     ],
+     "evidence": "One of the Jain pair is also vegan"
+    }
+   ],
+   "next": {
+    "focus": "new_vegan_jain",
+    "decision": "clarify diet overlap"
+   }
+  },
+  "ms": 1386,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "six-turn-3": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Neither of those, show us something different",
+   "ack": "Got it, neither of those. Let's look at something different.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "neither",
+     "evidence": "Neither of those"
+    },
+    {
+     "ref": "c2",
+     "op": "more",
+     "evidence": "show us something different"
+    }
+   ],
+   "next": {
+    "decision": "suggest"
+   }
+  },
+  "ms": 1529,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "six-turn-4": {
+  "reply": {
+   "status": "ok",
+   "transcript": "Make the lollipop three.",
+   "ack": "I have updated the chicken lollipop quantity to three.",
+   "changes": [
+    {
+     "ref": "c1",
+     "op": "set_qty",
+     "for": [
+      "aud_rest"
+     ],
+     "phrase": "chicken-lollipop",
+     "qty": 3,
+     "targetRef": "ln_lolli",
+     "evidence": "Make the lollipop three."
+    }
+   ],
+   "next": {
+    "focus": "ln_lolli",
+    "decision": "confirm_quantity"
+   }
+  },
+  "ms": 1467,
+  "model": "gemini-3.5-flash-lite"
+ },
+ "voice-silence": {
+  "reply": {
+   "status": "no_speech",
+   "transcript": ""
+  },
+  "ms": 971,
   "model": "gemini-3.5-flash-lite"
  }
 }
