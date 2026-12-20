@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tablesay brand, v0</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#7a5a48}
+@keyframes ms-drift{from{background-position:0 0,0% 50%}to{background-position:0 0,100% 50%}}
+@keyframes es-cycle{0%{opacity:0;transform:translateY(6px)}3%,22%{opacity:1;transform:none}25%,100%{opacity:0;transform:translateY(-6px)}}
+.es-p{position:absolute;left:0;right:0;top:0;white-space:nowrap;animation:es-cycle 12s ease-in-out infinite both}
+@keyframes es-b1{0%{transform:translate(0,0) scale(1,1)}100%{transform:translate(12%,-8px) scale(1.1,1.25)}}
+@keyframes es-b2{0%{transform:translate(0,4px) scale(1.1,.9)}100%{transform:translate(-14%,-6px) scale(.95,1.2)}}
+@keyframes es-b3{0%{transform:translate(0,-6px) scale(1,1.2)}100%{transform:translate(-10%,6px) scale(1.15,.85)}}
+@keyframes es-b4{0%{transform:translate(0,0);opacity:.55}100%{transform:translate(-30%,-10px);opacity:.85}}
+.es-b{position:absolute;bottom:0;border-radius:50%}
+.es-b1{animation:es-b1 9s ease-in-out infinite alternate}
+.es-b2{animation:es-b2 13s ease-in-out infinite alternate}
+.es-b3{animation:es-b3 11s ease-in-out infinite alternate}
+.es-b4{animation:es-b4 15s ease-in-out infinite alternate}
+@keyframes ic-ring{0%,62%,100%{transform:rotate(0)}68%{transform:rotate(-9deg)}74%{transform:rotate(8deg)}80%{transform:rotate(-5deg)}86%{transform:rotate(3deg)}}
+@keyframes ic-dot{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-3.5px)}}
+@keyframes ic-zing{0%,64%,92%,100%{opacity:0}70%,86%{opacity:1}}
+.ic-ring{transform-box:fill-box;transform-origin:50% 8%;animation:ic-ring 3.2s ease-in-out infinite}
+.ic-dot{transform-box:fill-box;animation:ic-dot 1.2s ease-in-out infinite}
+.ic-zing{animation:ic-zing 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.ic-ring,.ic-dot,.ic-zing{animation:none !important}}
+@media (prefers-reduced-motion: reduce){.ms-drift,.es-p,.es-b1,.es-b2,.es-b3,.es-b4{animation:none !important}.es-p:not(:first-child){display:none}}
+</style>
+</helmet>
+<div style="width: 880px; height: 2200px; box-sizing: border-box; padding: 56px; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 36px">
+  <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; border-bottom: 1.5px solid #2b1a12; padding-bottom: 20px">
+    <div>
+      <div style="font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #9c2a16">Brand sheet · v0 · from look F</div>
+      <h1 style="margin: 6px 0 0; font: 400 52px/1 'Varela Round', sans-serif; font-family: &quot;Varela Round&quot;; font-weight: 600; letter-spacing: -1px">Tablesay</h1>
+      <p style="margin: 10px 0 0; font: 400 22px/1.2 'Varela Round', sans-serif; color: #9c2a16">Just say it at the table</p>
+    </div>
+    <p style="margin: 0; max-width: 360px; font-size: 16px; line-height: 1.5; color: #5a3f30">The restaurant's best waiter at every table. Warm, quick and a little playful, like a Mumbai street-food counter that knows your order.</p>
+  </header>
+
+  <section aria-labelledby="colour-h">
+    <h2 id="colour-h" style="margin: 0 0 16px; font: 400 22px 'Varela Round', sans-serif">Colour</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+      <div><div style="height: 84px; border-radius: 14px; background: #c0391f"></div><div style="margin-top: 8px; font-size: 14px; font-weight: 700">Tomato</div><div style="font-size: 12px; color: #5a3f30">#C0391F · actions, order bar</div></div>
+      <div><div style="height: 84px; border-radius: 14px; background: #f6b23e"></div><div style="margin-top: 8px; font-size: 14px; font-weight: 700">Saffron</div><div style="font-size: 12px; color: #5a3f30">#F6B23E · header, highlights</div></div>
+      <div><div style="height: 84px; border-radius: 14px; background: #2b1a12"></div><div style="margin-top: 8px; font-size: 14px; font-weight: 700">Tamarind</div><div style="font-size: 12px; color: #5a3f30">#2B1A12 · text, selected chips</div></div>
+      <div><div style="height: 84px; border-radius: 14px; background: #fff7ef; box-shadow: inset 0 0 0 1px #e5ceb4"></div><div style="margin-top: 8px; font-size: 14px; font-weight: 700">Chai cream</div><div style="font-size: 12px; color: #5a3f30">#FFF7EF · background</div></div>
+      <div><div style="height: 52px; border-radius: 12px; background: #9c2a16"></div><div style="margin-top: 8px; font-size: 13px; font-weight: 700">Ember</div><div style="font-size: 12px; color: #5a3f30">#9C2A16 · gradient depth</div></div>
+      <div><div style="height: 52px; border-radius: 12px; background: #fde3c8"></div><div style="margin-top: 8px; font-size: 13px; font-weight: 700">Puri</div><div style="font-size: 12px; color: #5a3f30">#FDE3C8 · photo slots, fields</div></div>
+      <div><div style="height: 52px; border-radius: 12px; background: #5a3f30"></div><div style="margin-top: 8px; font-size: 13px; font-weight: 700">Clove</div><div style="font-size: 12px; color: #5a3f30">#5A3F30 · secondary text</div></div>
+      <div><div style="height: 52px; border-radius: 12px; background: #e5ceb4"></div><div style="margin-top: 8px; font-size: 13px; font-weight: 700">Husk</div><div style="font-size: 12px; color: #5a3f30">#E5CEB4 · borders</div></div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px">
+    <div>
+      <h2 style="margin: 0 0 16px; font: 400 22px 'Varela Round', sans-serif">Type</h2>
+      <div style="font: 400 38px/1.1 'Varela Round', sans-serif; letter-spacing: -1.8px">Not sure what<br>to order?</div>
+      <div style="margin-top: 6px; font-size: 13px; color: #5a3f30">Varela Round · headings, prices, numbers</div>
+      <div style="margin-top: 18px; font-size: 16px; line-height: 1.5">Mild, filling and the first thing most tables order.</div>
+      <div style="margin-top: 6px; font-size: 13px; color: #5a3f30">System sans · body, buttons, labels</div>
+      <div style="margin-top: 18px; font: 400 32px 'Varela Round', sans-serif">₹85 ₹125 ₹220</div>
+      <div style="margin-top: 4px; font-size: 13px; color: #5a3f30">Numbers sit on the baseline, never old-style</div>
+    </div>
+    <div>
+      <h2 style="margin: 0 0 16px; font: 400 22px 'Varela Round', sans-serif">Shape and patterns</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px">
+        <div>
+          <div aria-hidden="true" style="height: 52px; border-radius: 12px; border: 1px solid #e5ceb4; overflow: hidden; background: #fff7ef"><svg width="100%" height="52" style="display: block"><defs><pattern id="pt-fan" width="28" height="52" patternUnits="userSpaceOnUse"><path d="M0 20a14 14 0 0 0 28 0z" fill="#f6b23e"></path><path d="M5 20a9 9 0 0 0 18 0" fill="none" stroke="#c0391f" stroke-width="2" stroke-linecap="round" style="stroke-dasharray: none"></path><path d="M14 20v8M14 20l-5.5 6M14 20l5.5 6" stroke="#c0391f" stroke-width="1" stroke-linecap="round"></path><rect width="28" height="20" fill="#F0BE6A"></rect><path d="M0 6h28M0 10h28" stroke="#c0391f" stroke-width="1"></path></pattern></defs><rect width="100%" height="52" fill="url(#pt-fan)"></rect></svg></div>
+          <div style="margin-top: 8px; font-size: 13px; font-weight: 700">Marine Drive sunburst</div><div style="margin-top: 2px; font-size: 12px; line-height: 1.4; color: #5a3f30">The awning, once per screen</div>
+        </div>
+        <div>
+          <div aria-hidden="true" style="position: relative; height: 52px; border-radius: 12px; border: 1px solid #e5ceb4; overflow: hidden; background: #f3e4d0"><div style="position: absolute; left: 22px; right: 22px; top: 7px"><div style="background: #fff; padding: 6px 10px 5px; box-shadow: 0 1px 3px rgba(43,26,18,.12)"><div style="border-top: 3px double #c0391f"></div><div style="display: flex; justify-content: space-between; margin-top: 5px; font-size: 10px; line-height: 1.2"><span>1 × Vada Pav</span><b>₹85</b></div></div><div style="height: 6px; background: linear-gradient(135deg, #fff 50%, transparent 50%) 0 0 / 8px 6px repeat-x, linear-gradient(225deg, #fff 50%, transparent 50%) 0 0 / 8px 6px repeat-x"></div></div></div>
+          <div style="margin-top: 8px; font-size: 13px; font-weight: 700">Irani chit</div><div style="margin-top: 2px; font-size: 12px; line-height: 1.4; color: #5a3f30">Double rule on top, torn bottom on a saved round</div>
+        </div>
+        <div style="grid-column: 1 / -1">
+          <div style="box-sizing: border-box; padding: 6px; border-radius: 12px; border: 1px solid #e5ceb4; background: #fff7ef">
+            <div style="height: 100%; box-sizing: border-box; padding: 3px; border-radius: 9px; background: #fff; box-shadow: 0 1px 2px rgba(43,26,18,.08)">
+              <div style="box-sizing: border-box; border: 1.5px dashed #c0391f; border-radius: 7px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 12px; font-size: 14px; padding-right: 6px; padding-top: 6px; padding-bottom: 6px">
+                <span style="flex: 1"><b>2 × Vada Pav</b> · less spicy</span>
+                <span style="height: 22px; padding: 0 9px; background: #fde3c8; color: #9c2a16; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; border-radius: 2px">Not sent yet</span>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 8px; font-size: 13px; font-weight: 700">Stitched edge</div><div style="margin-top: 2px; font-size: 12px; line-height: 1.4; color: #5a3f30">Anything not confirmed yet: a draft round, a pending change. The stitch goes solid once it's sent.</div>
+        </div>
+        <div style="grid-column: 1 / -1">
+          <div style="display: flex; flex-direction: column; gap: 20px">
+          <div>
+          <div aria-hidden="true" style="position: relative; height: 112px; border-radius: 14px; border: 1px solid #e5ceb4; overflow: hidden; background: #fff7ef">
+            <div style="position: absolute; left: 16px; top: 14px; width: 48%; height: 8px; border-radius: 4px; background: #fde3c8"></div>
+            <div style="position: absolute; left: 16px; top: 30px; width: 30%; height: 8px; border-radius: 4px; background: #fde3c8"></div>
+            <div style="position: absolute; right: 16px; top: 14px; width: 18%; height: 24px; border-radius: 8px; background: #fde3c8"></div>
+            <div style="position: absolute; left: -12%; right: -12%; bottom: -22px; height: 110px; filter: blur(16px)">
+              <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: #c0391f"></span>
+              <span class="es-b es-b1" style="left: 0; width: 52%; height: 84px; background: #b3321a"></span>
+              <span class="es-b es-b2" style="left: 30%; width: 46%; height: 104px; background: #d24627"></span>
+              <span class="es-b es-b3" style="right: 0; width: 44%; height: 72px; background: #9c2a16"></span>
+              <span class="es-b es-b4" style="right: 8%; width: 30%; height: 64px; background: #f6b23e"></span>
+            </div>
+            <div style="position: absolute; left: 18px; right: 14px; bottom: 12px; height: 40px; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 15px; font-weight: 600; line-height: 22px; text-shadow: 0 1px 2px rgba(80,20,8,.35)">
+              <span style="position: relative; flex: 1; min-width: 0; height: 22px; overflow: hidden"><span class="es-p">“Something mild?”</span><span class="es-p" style="animation-delay: 3s">“4 of us, about ₹1200”</span><span class="es-p" style="animation-delay: 6s">“Is there egg in it?”</span><span class="es-p" style="animation-delay: 9s">“Two vada pav, please”</span></span>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" style="flex: none; margin-right: 6px; filter: drop-shadow(0 1px 2px rgba(80,20,8,.35))"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+            </div>
+          </div>
+          <div style="margin-top: 8px; font-size: 13px; font-weight: 700">Ember edge · every other screen (except homepage)</div><div style="margin-top: 2px; font-size: 12px; line-height: 1.4; color: #5a3f30">No box: a moving glow along the bottom edge. Example asks rotate in white, mic in white on the right.</div>
+          </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="elements-h">
+    <h2 id="elements-h" style="margin: 0 0 16px; font: 400 22px 'Varela Round', sans-serif">Brand elements</h2>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+      <div>
+        <div style="height: 150px; border-radius: 14px; background: #fde3c8; display: flex; align-items: center; justify-content: center; gap: 24px; position: relative">
+          
+        <div data-dc-group="" style="box-sizing: border-box; display: flex; flex-direction: row; gap: 24px; justify-content: center; align-items: center"><svg width="80" height="80" viewBox="0 0 104 104" role="img" aria-label="Tablesay app icon: an order bell shaped like a speech bubble" style="flex: none"><rect width="104" height="104" rx="24" fill="#c0391f"></rect><g class="ic-zing" fill="none" stroke="#fff7ef" stroke-width="3" stroke-linecap="round"><path d="M77 24l4-6M83 31l7-3M71 19l1-7"></path></g><g transform="translate(52 53) rotate(-8) translate(-52 -58)"><g class="ic-ring"><g fill="#f6b23e"><circle cx="52" cy="31" r="5"></circle><rect x="49.5" y="33" width="5" height="7"></rect><path d="M22 69a30 30 0 0 1 60 0z"></path><rect x="15" y="67" width="74" height="9" rx="4.5"></rect><path d="M25 74l-3 17 17-15z" stroke="#f6b23e" stroke-width="2" stroke-linejoin="round"></path></g><path d="M33 60a20 20 0 0 1 9-14" fill="none" stroke="#fff7ef" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"></path><g fill="#2b1a12"><circle class="ic-dot" cx="43" cy="59" r="3.2"></circle><circle class="ic-dot" cx="52" cy="59" r="3.2" style="animation-delay: .15s"></circle><circle class="ic-dot" cx="61" cy="59" r="3.2" style="animation-delay: .3s"></circle></g></g></g></svg><svg width="32" height="32" viewBox="0 0 104 104" role="img" aria-label="App icon at 32 px" style="flex: none"><rect width="104" height="104" rx="24" fill="#c0391f"></rect><g transform="translate(52 53) rotate(-8) translate(-52 -58)"><g fill="#f6b23e"><circle cx="52" cy="31" r="5"></circle><rect x="49.5" y="33" width="5" height="7"></rect><path d="M22 69a30 30 0 0 1 60 0z"></path><rect x="15" y="67" width="74" height="9" rx="4.5"></rect><path d="M25 74l-3 17 17-15z" stroke="#f6b23e" stroke-width="2" stroke-linejoin="round"></path></g><g fill="#2b1a12"><circle cx="43" cy="59" r="3.2"></circle><circle cx="52" cy="59" r="3.2"></circle><circle cx="61" cy="59" r="3.2"></circle></g></g></svg></div><svg hidden="" width="0" height="0" viewBox="0 0 79 79" preserveAspectRatio="none" style="display: none; position: absolute; left: 178px; top: 32px; width: 79px; height: 79px; overflow: visible; fill: none; stroke: #8a8378; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M11 58.9 C11 65.7 8.6 72.4 7 78.9 C13.9 78.9 21.6 71.8 27 67.9 C28.2 67 29.8 66.9 31 65.9 C33.3 63.8 33.6 61 37 59.9 C40 58.9 45.8 59.9 48.9 59.9 C58.6 59.9 68.2 59.9 77.9 59.9 C79.8 52.3 80.7 34.7 75.9 28 C74 25.3 70.9 21.6 67.9 20 C65.5 18.6 52.2 15.5 48.9 15 C45.2 14.4 40.8 15 37 15 C30.3 15 22.8 15 17 19 C3.5 28.2 0 41.3 0 56.9 C3.5 57.8 6.4 57.9 10 57.9 C10.7 57.9 11.3 57.9 12 57.9 C8.6 57.9 6.2 57.7 3 56.9 C1.8 50.9 1 43.1 2 37 C3 30.6 6.6 26.3 11 22 C19.2 13.8 24.9 8.7 37 8 C32.5 6.9 31.6 6.6 31 2 C37.6 -0.1 42.1 1 48.9 1 C49.3 2.3 50.3 3.7 49.9 5 C48.5 10 35.8 9 32 9" vector-effect="non-scaling-stroke"></path></svg></div>
+        <div style="margin-top: 8px; font-size: 14px; font-weight: 700">Bell bubble · app icon</div>
+        <div style="font-size: 12px; color: #5a3f30">An order bell that's also a speech bubble. Shown at 80 and 32 px</div>
+      </div>
+      <div>
+        <div style="height: 150px; border-radius: 14px; background: #f3e4d0; display: flex; align-items: center; justify-content: center">
+          <div style="width: 132px">
+            <div style="background: #fff; padding: 10px 12px 8px; font-size: 11px; line-height: 1.6; box-shadow: 0 2px 6px rgba(43,26,18,.12)">
+              <div style="display: flex; justify-content: space-between"><span>2 × Masala Chaas</span><b>₹190</b></div>
+              <div style="display: flex; justify-content: space-between"><span>1 × Spring Roll</span><b>₹275</b></div>
+              <div style="border-top: 1px dashed #e5ceb4; margin-top: 4px; padding-top: 3px; display: flex; justify-content: space-between; font-weight: 800"><span>This round</span><span>₹465</span></div>
+            </div>
+            <div aria-hidden="true" style="height: 8px; background: linear-gradient(135deg, #fff 50%, transparent 50%) 0 0 / 10px 8px repeat-x, linear-gradient(225deg, #fff 50%, transparent 50%) 0 0 / 10px 8px repeat-x"></div>
+          </div>
+        </div>
+        <div style="margin-top: 8px; font-size: 14px; font-weight: 700">Round slip</div>
+        <div style="font-size: 12px; color: #5a3f30">What "Saved to your draft" looks like</div>
+      </div>
+      <div>
+        <div style="height: 150px; border-radius: 14px; background: #fff; border: 1px solid #e5ceb4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
+          <svg width="64" height="64" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><rect width="7" height="7" fill="#fff"></rect><g fill="#2b1a12"><rect x="0" y="0" width="3" height="3"></rect><rect x="4" y="0" width="3" height="3"></rect><rect x="0" y="4" width="3" height="3"></rect><rect x="4" y="4" width="1" height="1"></rect><rect x="5" y="5" width="2" height="1"></rect><rect x="4" y="6" width="1" height="1"></rect><rect x="6" y="4" width="1" height="1"></rect></g><g fill="#fff"><rect x=".5" y=".5" width="2" height="2"></rect><rect x="4.5" y=".5" width="2" height="2"></rect><rect x=".5" y="4.5" width="2" height="2"></rect></g><g fill="#2b1a12"><rect x="1" y="1" width="1" height="1"></rect><rect x="5" y="1" width="1" height="1"></rect><rect x="1" y="5" width="1" height="1"></rect></g></svg>
+          <div style="font: 400 15px 'Varela Round', sans-serif">Scan, then just talk</div>
+        </div>
+        <div style="margin-top: 8px; font-size: 14px; font-weight: 700">Table tent</div>
+        <div style="font-size: 12px; color: #5a3f30">Table number under the code</div>
+      </div>
+    </div>
+    <div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+      <span style="height: 28px; padding: 0 12px; border-radius: 999px; background: #2b1a12; color: #fff7ef; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; transform: rotate(-2deg)">Waiter's pick</span>
+      <span style="height: 28px; padding: 0 12px; border-radius: 999px; background: #f6b23e; color: #2b1a12; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; transform: rotate(1.5deg)">Mumbai favourite</span>
+      <span style="height: 28px; padding: 0 12px; border-radius: 999px; background: #fff; border: 1.5px solid #c0391f; color: #9c2a16; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">Proper Mumbai heat</span>
+      <span style="height: 28px; padding: 0 12px; border-radius: 999px; background: #fde3c8; color: #2b1a12; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; transform: rotate(-1deg)">Good for sharing</span>
+      <span style="font-size: 13px; color: #5a3f30">Sticker badges: one per card, at most</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="icons-h">
+    <h2 id="icons-h" style="margin: 0 0 6px; font: 400 22px 'Varela Round', sans-serif">Icons</h2>
+    <p style="margin: 0 0 14px; font-size: 13px; color: #5a3f30">2 px rounded strokes on a 24 grid. A saffron dot marks the ones the app still needs.</p>
+    <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px 10px; text-align: center; font-size: 12px; color: #5a3f30">
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg><div>Talk</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16M6 10v9M18 10v9M8 6h8"></path></svg><div>Table</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><div>Order</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"></path></svg><div>People</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1e7a3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20c0-9 5-15 15-16-1 10-7 15-15 16zM5 20l8-8"></path></svg><div>Jain</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 3 3 4 0-3-1-5 0-8z"></path><path d="M4 4l16 16"></path></svg><div>Mild</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c0391f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 3 3 4 0-3-1-5 0-8z"></path></svg><div>Spicy</div></div>
+      <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"></path><path d="M9 8h4M9 11h4M11 8c0 2-1 3-3 3l4 3"></path></svg><div>Budget</div></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l-1.5 17a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1z"></path><path d="M6.5 9h11"></path></svg><div>Water</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg><div>Bill</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"></path></svg><div>Call server</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a5281b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.5"></path></svg><div>Allergy</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3"></circle><path d="M7 21v-4a5 5 0 0 1 10 0v4"></path></svg><div>Kids</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8"></path><path d="M8 5L4 9l4 4"></path></svg><div>Undo</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg><div>Swap</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+      <div style="position: relative"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2b1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"></path></svg><div>Listening</div><span aria-label="still needed" style="position: absolute; top: 0; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: #f6b23e"></span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="inuse-h">
+    <h2 id="inuse-h" style="margin: 0 0 16px; font: 400 22px 'Varela Round', sans-serif">In use</h2>
+    <div style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start">
+      <div style="background: #fff; border: 1px solid #e5ceb4; border-radius: 16px; padding: 14px; display: flex; gap: 14px">
+        <div aria-hidden="true" style="width: 96px; height: 96px; flex: none; border-radius: 12px; background: #fde3c8; color: #5a3f30; font-size: 11px; display: flex; align-items: center; justify-content: center">Photo</div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; align-items: center; gap: 8px"><span aria-label="Veg" style="width: 14px; height: 14px; flex: none; border: 1.5px solid #1e7a3c; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: #1e7a3c"></span></span><strong style="flex: 1; font-size: 16px">Dahi Batata Puri</strong><span style="font: 400 18px 'Varela Round', sans-serif">₹155</span></div>
+          <span style="align-self: flex-start; height: 24px; padding: 0 10px; border-radius: 999px; background: #2b1a12; color: #fff7ef; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; transform: rotate(-2deg)">Waiter's pick</span>
+          <p style="margin: 0; font-size: 13px; line-height: 1.4; color: #5a3f30">You asked for mild. Cool curd and sweet tamarind, six to share.</p>
+          <button style="align-self: flex-start; height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: #c0391f; color: #fff; font: 600 14px system-ui">Add · ₹155</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="font: 400 18px 'Varela Round', sans-serif">How hungry is the table?</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #2b1a12; background: #2b1a12; color: #fff7ef; font: 600 14px system-ui">A proper meal</button>
+          <button style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff; color: #2b1a12; font: 600 14px system-ui">Just a snack</button>
+          <button style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff; color: #2b1a12; font: 600 14px system-ui">Starving</button>
+        </div>
+        <div style="height: 52px; border-radius: 14px; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 15px; font-weight: 600"><span>2 items · ₹310</span><span>View order</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+    <div>
+      <h2 style="margin: 0 0 12px; font: 400 22px 'Varela Round', sans-serif">How Tablesay talks</h2>
+      <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45">
+        <li>One question at a time, under two lines.</li>
+        <li>Recommends with a reason the guest gave him.</li>
+        <li>Light Mumbai warmth: "Proper Mumbai heat."</li>
+        <li>Never pushy. "Just water" is always fine.</li>
+      </ul>
+    </div>
+    <div>
+      <h2 style="margin: 0 0 12px; font: 400 22px 'Varela Round', sans-serif">Never changes</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+        <span style="display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border: 1.5px solid #1e7a3c; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1e7a3c"></span></span>Veg marker, green dot</span>
+        <span style="display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border: 1.5px solid #a5281b; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 8H1z" fill="#a5281b"></path></svg></span>Non-veg marker, red triangle</span>
+        <span style="font-size: 13px; color: #5a3f30">The standard Indian veg and non-veg marks sit outside the brand palette and are never restyled.</span>
+      </div>
+    </div>
+  </section>
+</div>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&amp;display=swap"></helmet></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

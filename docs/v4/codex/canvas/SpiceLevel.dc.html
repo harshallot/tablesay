@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpiceLevel component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+.sp-range{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;height:48px;margin:0;padding:0;opacity:0;cursor:pointer;touch-action:pan-y;z-index:3}
+.sp-ctl:has(.sp-range:focus-visible) .sp-thumb{outline:2px solid #C0391F;outline-offset:3px}
+.sp-tip,.sp-tail{transition:opacity 110ms ease,translate 140ms ease}
+@keyframes ms-pop{0%{transform:scale(.6)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes ms-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes ms-rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.ms-pop{animation:ms-pop .38s cubic-bezier(.3,1.4,.5,1)}
+.ms-draw{stroke-dasharray:24;animation:ms-draw .35s ease-out .1s both}
+.ms-rise{animation:ms-rise .35s ease-out}
+@media (prefers-reduced-motion: reduce){.sp-tip,.sp-tail{transition:none}.ms-pop,.ms-draw,.ms-rise{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: {{ pad }}; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 10px">
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+    <div class="ms-rise" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 6px 8px 12px; background: #fff; border: 1px solid #e5ceb4; border-radius: 16px">
+      <span aria-hidden="true" class="ms-pop" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: {{ doneBg }}; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 3 3 4 0-3-1-5 0-8z"/></svg></span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; color: #5a3f30">Spice</span><strong style="font-size: 15px; line-height: 1.3">{{ summary }}</strong></span>
+      <button onClick="{{ edit }}" style="flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2b1a12; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Change</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isActive }}" hint-placeholder-val="{{ true }}">
+    <div>
+      <h2 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; line-height: 1.3; font-weight: 400">{{ question }}</h2>
+      <div style="margin-top: 2px; font-size: 13px; color: #5a3f30">Slide to set the heat. Tap the chillies to replay.</div>
+    </div>
+    <canvas ref="{{ canvasRef }}" width="1260" height="918" aria-hidden="true" onClick="{{ replay }}" style="display: block; width: 100%; max-width: 358px; aspect-ratio: 420 / 306; margin: 0 auto; cursor: pointer; touch-action: manipulation"></canvas>
+    <div class="sp-ctl" style="position: relative; width: 100%; max-width: 340px; height: 48px; margin: 26px auto 0">
+      <div aria-hidden="true" style="position: absolute; left: 14px; right: 14px; top: 20px; height: 7px; border-radius: 10px; background: {{ trackBg }}"></div>
+      <div aria-hidden="true" style="position: absolute; left: 14px; right: 14px; top: 0; bottom: 0; pointer-events: none">
+        <sc-for list="{{ dots }}" as="d" hint-placeholder-count="5">
+          <sc-if value="{{ d.show }}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 50%; left: {{ d.left }}%; transform: translate(-50%, -50%); width: {{ d.size }}px; height: {{ d.size }}px; border-radius: 50%; background: #fff6ec; box-shadow: {{ d.ring }}"></span></sc-if>
+        </sc-for>
+        <span class="sp-thumb" style="position: absolute; top: 50%; left: {{ pct }}%; transform: translate(-50%, -50%); box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; border: 7px solid {{ heat }}; background: #fff6ec; box-shadow: 0 0 0 3px #fff6ec, 0 3px 6px #4f280639; transition: left .12s ease, border-color .2s"></span>
+        <span class="sp-tip" style="position: absolute; left: {{ pct }}%; bottom: calc(100% + 8px); transform: translateX({{ anchor }}); width: max-content; padding: 6px 12px; border-radius: 14px; background: #C0391F; color: #fff6ec; font-size: 14px; font-weight: 650; line-height: 1.25; box-shadow: 0 4px 12px #2c1b0b1c; opacity: {{ tipOpacity }}; translate: 0 {{ tipShift }}px">{{ text }}</span>
+        <span class="sp-tail" style="position: absolute; left: {{ pct }}%; bottom: calc(100% + 8px); width: 10px; height: 10px; background: #C0391F; transform: translate(-50%, 45%) rotate(45deg); opacity: {{ tipOpacity }}; translate: 0 {{ tipShift }}px"></span>
+      </div>
+      <input class="sp-range" type="range" min="0" max="{{ maxIndex }}" step="1" value="{{ position }}" aria-label="{{ question }}" aria-valuetext="{{ text }}" onChange="{{ onRange }}" onPointerDown="{{ onDown }}" onKeyDown="{{ onKey }}" onBlur="{{ onBlur }}">
+    </div>
+    <sc-if value="{{ showTemperature }}" hint-placeholder-val="{{ false }}">
+      <div role="group" aria-label="Temperature" style="display: flex; gap: 8px">
+        <sc-for list="{{ temps }}" as="t" hint-placeholder-count="3">
+          <button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="flex: 1; height: 40px; border-radius: 12px; border: 1.5px solid {{ t.bd }}; background: {{ t.bg }}; color: {{ t.fg }}; font: 600 14px system-ui, sans-serif">{{ t.label }}</button>
+        </sc-for>
+      </div>
+    </sc-if>
+    <div style="margin-top: auto; display: flex; gap: 8px">
+      <button onClick="{{ noPref }}" style="height: 48px; padding: 0 16px; border: 1.5px solid #2b1a12; border-radius: 14px; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">No preference</button>
+      <button onClick="{{ apply }}" style="flex: 1; height: 48px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">{{ applyLabel }}</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"question":{"editor":"text","default":"Kitna teekha?","tsType":"string"},"value":{"editor":"enum","options":["none","mild","medium","hot","extreme"],"default":"medium","tsType":"\"none\" | \"mild\" | \"medium\" | \"hot\" | \"extreme\""},"levels":{"editor":null,"tsType":"SpiceLevel[]  // default all five; pass [\"none\",\"mild\",\"medium\",\"hot\"] for a four-level menu"},"labels":{"editor":null,"tsType":"Partial<Record<SpiceLevel, string>>"},"showTemperature":{"editor":"boolean","default":false,"tsType":"boolean"},"temperature":{"editor":"enum","options":["hot","cold","any"],"default":"any","tsType":"\"hot\" | \"cold\" | \"any\""},"status":{"editor":"enum","options":["active","confirmed"],"default":"active","tsType":"\"active\" | \"confirmed\""},"applied":{"editor":"enum","options":["level","none-pref"],"default":"level","tsType":"used with status confirmed: \"none-pref\" shows No preference"},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onChange":{"editor":null,"tsType":"(level: SpiceLevel) => void  // draft only, while sliding"},"onApply":{"editor":null,"tsType":"(e: { level: SpiceLevel | null; temperature }) => void  // null = No preference"},"onEdit":{"editor":null,"tsType":"() => void"},"$preview":{"width":390,"height":520}}'>
+function createSpiceArt(canvas) {
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const c = context;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const { sin, cos, PI } = Math, clamp = (x) => Math.min(1, Math.max(0, x)), mix = (a, b, t) => a + (b - a) * t, smooth = (x) => x * x * (3 - 2 * x);
+  let level = -1, heat = 0, start = 0, from = 0, goal = 0, duration = 1, t = 0, last = 0, anim = 0;
+  const peppers = Array.from({ length: 4 }, () => ({ x: 0, y: 0, s: 0, r: 0, a: 0, b: 0, k: 0, angle: 0, X: 0, Y: 0, R: 0, S: 0 }));
+  function select(n, restart) {
+    if (n === level && !restart) return;
+    if (restart) { heat = 0; peppers.forEach((p) => p.s = 0); }
+    level = n; start = performance.now(); from = heat;
+    goal = [0, 0, .64, .82, 1][n] ?? 0;
+    duration = goal > from ? 850 + 950 * (goal - from) : goal ? 570 : 240;
+    peppers.forEach((p, i) => {
+      let d = i - (n - 1) / 2, x = d * ([0, 0, 57, 56, 51][n] ?? 0), y = 10 * d * d - 4 * n;
+      if (p.s < .01) { p.x = x; p.y = y + 13; p.r = -.18; }
+      p.a = p.x; p.b = p.y; p.k = p.s; p.angle = p.r;
+      p.X = i < n ? x : p.x; p.Y = i < n ? y : p.y + 8;
+      p.R = .12 + d * .08;
+      p.S = i < n ? ([0, 1.15, 1, .94, .86][n] ?? 0) : 0;
+    });
+    schedule();
+  }
+  function gradient(y, h, ...colors) { let g = c.createLinearGradient(0, y, 0, h); colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v)); return g; }
+  function path(d, color) { c.fillStyle = color; c.fill(new Path2D(d)); }
+  function oval(x, y, w, h, color) { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, w, h, 0, 0, PI * 2); c.fill(); }
+  function chilli() {
+    path('M-23 -29C-25 -60 22 -61 25 -32C31 11 4 43 -38 51Q-51 53 -42 44C-17 20 -22 -3 -23 -29', gradient(-45, 48, '#dd2414', '#ba1411', '#891515'));
+    path('M-22 -28C-25 -52 12 -57 15 -29C20 8 -5 37 -41 49C-47 50 -44 46 -39 41C-17 19 -21 -6 -22 -28', gradient(-40, 45, '#ff6e33', '#ff351a', '#ef1d11'));
+    path('M-14 -24C-13 -31 -6 -31 -7 -24Q-7 -15 -10 -7Q-14 -3 -14 -9Z', '#ffd4a1');
+    oval(-14, 0, 2, 3, '#ffb46e');
+    path('M-24 -27C-25 -42 -16 -52 -3 -51C-3 -61 1 -69 9 -73Q17 -75 16 -66Q5 -61 5 -51C20 -50 25 -38 25 -26Q14 -29 9 -36Q7 -29 -1 -25Q-8 -28 -11 -36Q-15 -30 -24 -27', '#0b4933');
+    path('M-23 -33Q-20 -51 -2 -51Q-1 -66 10 -72Q15 -72 13 -69Q0 -61 2 -48Q-5 -45 -3 -31Q-10 -35 -11 -42Z', '#33813c');
+    path('M-15 -42Q-10 -49 -4 -47Q-11 -44 -15 -42', '#b0d765');
+  }
+  function backlight(light, wave) {
+    if (light <= 0) return;
+    c.save();
+    let pulse = .94 + .04 * sin(wave) + .02 * sin(wave * 2 + .3);
+    c.globalAlpha = light; c.lineJoin = 'round';
+    let body = new Path2D('M-23 -29C-25 -60 22 -61 25 -32C31 11 4 43 -38 51Q-51 53 -42 44C-17 20 -22 -3 -23 -29');
+    let crown = new Path2D('M-24 -27C-25 -42 -16 -52 -3 -51C-3 -61 1 -69 9 -73Q17 -75 16 -66Q5 -61 5 -51C20 -50 25 -38 25 -26Q14 -29 9 -36Q7 -29 -1 -25Q-8 -28 -11 -36Q-15 -30 -24 -27');
+    c.strokeStyle = gradient(-60, 49, '#ffffdc', '#fff88c', '#ffca42', '#ff7e24');
+    c.lineWidth = 2.7 * pulse; c.shadowColor = 'rgba(255,207,60,.55)'; c.shadowBlur = 8 * light * pulse;
+    c.stroke(body); c.stroke(crown); c.shadowBlur = 0;
+    c.fillStyle = gradient(-40, 52, '#ffb428', '#ff5211', '#ff3012', '#ffa324'); c.fill(body);
+    path('M-20 -28C-23 -56 19 -57 22 -28C26 9 -1 43 -39 48C-20 29 -17 8 -20 -28', gradient(-39, 46, '#6d061a', '#b70a16', '#df1e0d', '#fd4810'));
+    path('M-19 -30C-19 -49 18 -53 20 -27C23 9 -4 40 -34 45C-9 27 -8 5 -12 -16Q-13 -26 -19 -30', gradient(-34, 47, '#30091c', '#660013', '#9a0010', '#da1a0a'));
+    path('M-19 -30Q-15 -17 -16 0Q-11 -10 -13 -23Q-14 -29 -19 -30', '#fa3a11');
+    path('M-21 -31Q-22 -7 -20 1Q-19 -19 -18 -31Z', '#ffca4c');
+    path('M22 -26Q24 1 6 22Q26 3 24 -26Z', '#ffb02c');
+    c.fillStyle = gradient(-73, -25, '#6a771d', '#164122', '#09231e', '#100e1b'); c.fill(crown);
+    path('M-24 -27Q-24 -48 -3 -51Q-2 -67 10 -72Q15 -73 16 -67Q9 -71 2 -50Q-17 -45 -24 -27', '#e9bb37');
+    path('M5 -51Q23 -51 25 -26Q21 -46 5 -48Z', '#ffe360');
+    path('M-15 -42Q-10 -49 -4 -47Q-11 -44 -15 -42', '#b0c32f');
+    c.restore();
+  }
+  function plume(w, h, p, paint) {
+    c.save(); c.scale(w / 100, h / 200);
+    let l = -69 + 12 * sin(p), r = 69 + 13 * sin(p + 2), m = 20 * sin(p - 1) + 9 * sin(2 * p);
+    let L = -135 + 17 * cos(p), R = -139 + 20 * sin(p), M = -189 + 9 * sin(p + 1);
+    c.beginPath(); c.moveTo(0, 0);
+    c.bezierCurveTo(-80, 0, -104, -30, -95, -84);
+    c.bezierCurveTo(-91, -109, l + 12, L + 26, l, L);
+    c.bezierCurveTo(l + 22, L + 12, -58, -94, -44, -91 + 9 * sin(p));
+    c.bezierCurveTo(-51 + 14 * cos(p), -138, m + 26, M + 45, m, M);
+    c.bezierCurveTo(m + 47, M + 26, 35 + 12 * sin(p), -132, 42, -104 + 10 * cos(p));
+    c.bezierCurveTo(57, -111, r + 8, R + 16, r, R);
+    c.bezierCurveTo(r + 19, R + 26, 97, -104, 98, -70);
+    c.bezierCurveTo(101, -18, 65, 0, 0, 0);
+    c.fillStyle = gradient(-195, 0, ...paint); c.fill(); c.restore();
+  }
+  function fire(q) {
+    let w = 125 * Math.pow(q, .8), h = 249 * q, p = t * 2 * PI;
+    c.save(); c.translate(210, 271); c.globalAlpha = clamp(4 * q);
+    c.save(); c.translate(0, -h * .45); c.scale(1.53 * w, h * .585);
+    let glow = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    glow.addColorStop(0, '#ffab19bd'); glow.addColorStop(.52, '#ff982333'); glow.addColorStop(1, '#ff971e00');
+    oval(0, 0, 1, 1, glow); c.restore();
+    plume(w, h, p, ['#ff4123', '#ff771d', '#ffbd28']);
+    plume(w * .83, h * (.78 + .04 * sin(2 * p)), p + .48, ['#ff9b13', '#ffd332', '#ffe985']);
+    plume(w * .65, h * .56, p - .5, ['#ffe869', '#fff7c8']);
+    const dramatic = smooth(clamp((q - .82) / .18));
+    if (dramatic > 0) {
+      c.save(); c.globalAlpha = dramatic * (.59 + .06 * sin(p));
+      const core = c.createRadialGradient(0, -84, 0, 0, -84, 94);
+      core.addColorStop(0, '#fffef1'); core.addColorStop(.53, '#fffca1'); core.addColorStop(1, '#fff37c00');
+      oval(0, -84, 94, 94, core); c.restore();
+    }
+    let v = t % 1, z = q * sin(v * PI);
+    c.save(); c.translate(w * (-.11 + .14 * v), -h * (.91 + .155 * v)); c.rotate(.24 * sin(p)); c.scale(z, z);
+    path('M0 -14C-13 3 -4 10 0 12Q11 4 0 -14', '#ff6023'); c.restore();
+    for (let i = 0; i < 15; i++) {
+      let a = (t * (i % 2 ? 1 : 2) + i * .618) % 1, zz = sin(PI * a), sign = i % 2 ? 1 : -1;
+      let x = sign * w * (.52 + .54 * (i % 5) / 4 + .22 * a) + sin(p + i) * 6, y = -h * (.22 + .72 * a + .08 * cos(i));
+      c.save(); c.translate(x, y); c.scale(zz * q, zz * q); c.rotate(.35 * sin(p + i));
+      if (i % 4 === 0) path('M0 -11Q1 -1 8 0Q1 1 0 11Q-1 1 -8 0Q-1 -1 0 -11', '#ffa00d');
+      else if (i % 3 === 0) path('M0 -13C-13 1 -3 8 0 10Q9 3 0 -13', '#ff7220');
+      else oval(0, 0, 3, 4, i % 2 ? '#ff9c16' : '#ff5f21');
+      c.restore();
+    }
+    c.restore();
+  }
+  let visible = true;
+  function schedule() { cancelAnimationFrame(anim); if (visible && level >= 0) anim = requestAnimationFrame(draw); }
+  function draw(now) {
+    let dt = Math.min(.05, (now - last) / 1000); last = now;
+    let still = reduce.matches, age = still ? 5000 : Math.max(0, now - start), u = clamp(age / duration);
+    heat = mix(from, goal, smooth(u)) + (goal > from ? .04 * sin(PI * u) ** 2 * smooth(u) : 0);
+    if (!still) t += dt * (.44 + .57 * heat);
+    c.setTransform(3, 0, 0, 3, 0, 0); c.clearRect(0, 0, 420, 306);
+    oval(210, 281, 46 + level * 11, 6, '#78472419');
+    if (heat > .001) fire(heat);
+    if (!level) {
+      let f = clamp(age / 470), s = 1 - Math.pow(1 - f, 3) * cos(f * 5);
+      c.save(); c.translate(210, 194); c.scale(s, s);
+      path('M-46 42Q-85 -42 54 -61Q74 52 -46 42', '#378544');
+      path('M-46 42L54 -61Q74 52 -46 42', '#19623e');
+      c.strokeStyle = '#afd672'; c.lineCap = 'round'; c.lineWidth = 5;
+      c.stroke(new Path2D('M-57 53L32 -37M-25 20L-27 -11M-25 20L7 17M2 -7L3 -28M2 -7L29 -10'));
+      c.restore();
+    }
+    peppers.forEach((v, i) => {
+      let f = clamp((age - (v.k === 0 ? i * 65 : 0)) / (v.S ? 520 : 205)), k = 1 - (1 - f) ** 3 * cos(f * 5);
+      v.s = mix(v.k, v.S, k); v.x = mix(v.a, v.X, k); v.y = mix(v.b, v.Y, k); v.r = mix(v.angle, v.R, k);
+      if (v.s < .002) return;
+      let wave = 2 * PI * t + i * 1.6;
+      c.save(); c.translate(219 + v.x, 216 + v.y + heat * 3 * sin(wave)); c.rotate(v.r + .04 * heat * sin(wave + .8)); c.scale(.92 * v.s, v.s);
+      chilli(); backlight(smooth(clamp((heat - .82) / .18)), wave); c.restore();
+    });
+    if (!still && (goal > 0 || age < 850)) anim = requestAnimationFrame(draw);
+  }
+  const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => { if (!entry) return; visible = entry.isIntersecting; schedule(); });
+  observer && observer.observe(canvas);
+  reduce.addEventListener('change', schedule);
+  return { select, dispose() { observer && observer.disconnect(); reduce.removeEventListener('change', schedule); cancelAnimationFrame(anim); } };
+}
+
+const HEAT = ['none', 'mild', 'medium', 'hot', 'extreme'];
+const NAMES = { none: 'No heat', mild: 'Low', medium: 'Medium', hot: 'High', extreme: 'Extreme' };
+const INK = ['#C0391F', '#984719', '#b94a10', '#c83715', '#ab1e12'];
+
+class Component extends DCLogic {
+  componentDidMount() {
+    this._close = () => { if (this.state.open) this.setState({ open: false }); };
+    window.addEventListener('pointerup', this._close, true);
+    window.addEventListener('pointercancel', this._close, true);
+    window.addEventListener('blur', this._close);
+    document.addEventListener('visibilitychange', this._close);
+  }
+  componentDidUpdate() { this._art && this._art.select(HEAT.indexOf(this.draft())); }
+  componentWillUnmount() {
+    window.removeEventListener('pointerup', this._close, true);
+    window.removeEventListener('pointercancel', this._close, true);
+    window.removeEventListener('blur', this._close);
+    document.removeEventListener('visibilitychange', this._close);
+    this._art && this._art.dispose();
+  }
+  draft() { return this.state.draft ?? this.props.value ?? 'medium'; }
+  renderVals() {
+    if (!this._refFn) {
+      this._refFn = (el) => {
+        if (!el || el === this._el) return;
+        this._art && this._art.dispose();
+        this._el = el;
+        this._art = createSpiceArt(el);
+        this._art && this._art.select(HEAT.indexOf(this.draft()));
+      };
+    }
+    let levels = this.props.levels ?? HEAT;
+    const value = levels.includes(this.draft()) ? this.draft() : levels[Math.min(2, levels.length - 1)];
+    const position = levels.indexOf(value);
+    const intensity = HEAT.indexOf(value);
+    const pct = 100 * position / (levels.length - 1);
+    const text = (this.props.labels && this.props.labels[value]) || NAMES[value];
+    const status = this.state.status ?? this.props.status ?? 'active';
+    const done = status === 'confirmed';
+    const applied = this.state.applied ?? this.props.applied ?? 'level';
+    const temp = this.state.tp ?? this.props.temperature ?? 'any';
+    const open = !!this.state.open;
+    const setDraft = (v) => { this.setState({ draft: v }); this.props.onChange && this.props.onChange(v); };
+    const dots = levels.map((k, i) => ({ show: i !== position, left: 100 * i / (levels.length - 1), size: i < position ? 5 : 8, ring: i < position ? 'none' : '0 0 0 2px #d9bfa0' }));
+    const temps = [['hot', 'Hot'], ['cold', 'Cool'], ['any', 'Either']].map(([id, label]) => {
+      const on = id === temp;
+      return { label, on, bg: on ? '#2b1a12' : '#fff', fg: on ? '#fff7ef' : '#2b1a12', bd: on ? '#2b1a12' : '#e5ceb4', pick: () => this.setState({ tp: id }) };
+    });
+    const finish = (lv, how) => {
+      this.setState({ status: 'confirmed', applied: how });
+      this.props.onApply && this.props.onApply({ level: lv, temperature: temp });
+    };
+    return {
+      isDone: done, isActive: !done,
+      minH: done || (this.props.fit ?? false) ? '0' : '520px',
+      pad: done ? '8px 16px' : '16px',
+      summary: applied === 'none-pref' ? 'No preference' : (value === 'none' ? 'No heat at all' : text + ' heat'),
+      doneBg: applied === 'none-pref' ? '#6b5446' : INK[intensity],
+      edit: () => { this.setState({ status: 'active' }); this.props.onEdit && this.props.onEdit(); },
+      question: this.props.question ?? 'Kitna teekha?',
+      canvasRef: this._refFn,
+      replay: () => this._art && this._art.select(intensity, true),
+      trackBg: 'linear-gradient(90deg, #ffbb39 0%, #ff762d ' + pct / 2 + '%, #d32917 ' + pct + '%, #e5ceb4 ' + pct + '%)',
+      dots, pct, heat: INK[intensity], text, position, maxIndex: levels.length - 1,
+      anchor: position === 0 ? '-14px' : position === levels.length - 1 ? 'calc(-100% + 14px)' : '-50%',
+      tipOpacity: open ? 1 : 0, tipShift: open ? 0 : 4,
+      onRange: (e) => { const next = levels[Number(e.target.value)]; if (next) setDraft(next); },
+      onDown: (e) => { if (e.isPrimary && e.button === 0) this.setState({ open: true }); },
+      onKey: (e) => {
+        if (e.key === 'Escape') this.setState({ open: false });
+        else if (/^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/.test(e.key)) this.setState({ open: true });
+      },
+      onBlur: () => this.setState({ open: false }),
+      showTemperature: this.props.showTemperature ?? false, temps,
+      applyLabel: value === 'none' ? 'Keep it cool' : 'Make it ' + text.toLowerCase(),
+      apply: () => finish(value, 'level'),
+      noPref: () => finish(null, 'none-pref')
+    };
+  }
+}
+</script>
+</body>
+</html>

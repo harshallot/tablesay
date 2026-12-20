@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guide, compare two</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Capriola&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&text=0123456789&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#103e33}a:hover{color:#3d5c53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; background: #fffaf0; font-family: system-ui, -apple-system, sans-serif; color: #103e33; display: flex; flex-direction: column">
+  <header style="padding: 10px 17px 10px; border-bottom: 1px solid #e9e1cf">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button style="height: 44px; padding: 0 10px 0 4px; border: 0; background: transparent; color: #103e33; font: 600 15px system-ui; display: flex; align-items: center; gap: 4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</button>
+      <span style="font-size: 14px; font-weight: 600">Table 7</span>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #3d5c53">“What's the difference between these two?”</p>
+  </header>
+
+  <div style="padding: 18px 17px 0; display: flex; flex-direction: column; gap: 14px; flex: 1">
+    <h1 style="margin: 0; font-family: 'Varela Round', Capriola, sans-serif; font-size: 24px; line-height: 1.2; font-weight: 400">Cool and sweet, or crunchy and tangy</h1>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="background: #fff; border: 1px solid #e9e1cf; border-radius: 16px; overflow: hidden">
+        <div data-picture-slot style="width: 100%; height: 110px; background: #fff1cc; color: #3d5c53; font-size: 12px; display: flex; align-items: center; justify-content: center">Dahi photo</div>
+        <div style="padding: 10px"><strong style="font-size: 15px; line-height: 1.25">Dahi Batata Puri</strong><p style="margin: 2px 0 0; font-weight: 600">₹155</p></div>
+      </div>
+      <div style="background: #fff; border: 1px solid #e9e1cf; border-radius: 16px; overflow: hidden">
+        <div data-picture-slot style="width: 100%; height: 110px; background: #fff1cc; color: #3d5c53; font-size: 12px; display: flex; align-items: center; justify-content: center">Sev Puri photo</div>
+        <div style="padding: 10px"><strong style="font-size: 15px; line-height: 1.25">Sev Puri</strong><p style="margin: 2px 0 0; font-weight: 600">₹125</p></div>
+      </div>
+    </div>
+    <div style="background: #fff; border: 1px solid #e9e1cf; border-radius: 16px; padding: 4px 14px">
+      <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid #e9e1cf; font-size: 13px"><span style="color: #3d5c53">Taste</span><span>Sweet curd, tamarind</span><span>Tangy, raw mango</span></div>
+      <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid #e9e1cf; font-size: 13px"><span style="color: #3d5c53">Texture</span><span>Soft inside a crisp shell</span><span>Crunchy all the way</span></div>
+      <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid #e9e1cf; font-size: 13px"><span style="color: #3d5c53">Spice</span><strong style="color: #1e7a3c">Mild</strong><span>Medium</span></div>
+      <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px 0; font-size: 13px"><span style="color: #3d5c53">Contains</span><span>Milk, wheat</span><span>Wheat</span></div>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #3d5c53">Both come as 6 pieces, so either works for sharing.</p>
+  </div>
+
+  <div style="padding: 10px 17px 22px; border-top: 1px solid #e9e1cf; display: flex; gap: 8px">
+    <button style="flex: 1; height: 52px; border: 1.5px solid #103e33; border-radius: 14px; background: transparent; color: #103e33; font: 600 14px system-ui">Add Dahi · ₹155</button>
+    <button style="flex: 1; height: 52px; border: 1.5px solid #103e33; border-radius: 14px; background: transparent; color: #103e33; font: 600 14px system-ui">Add Sev · ₹125</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

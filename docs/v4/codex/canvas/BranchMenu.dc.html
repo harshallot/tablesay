@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branch · Open the full menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes br-in{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes br-flash{0%{background:#ffe9a8}100%{background:#fff8e3}}
+@keyframes br-toast{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes br-sheet{from{transform:translateY(100%)}to{transform:none}}
+.br-in{animation:br-in .42s cubic-bezier(.2,.9,.3,1)}
+.br-flash{animation:br-flash 1.2s ease-out}
+.br-toast{animation:br-toast .3s ease-out}
+.br-sheet{animation:br-sheet .36s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion: reduce){.br-in,.br-flash,.br-toast,.br-sheet{animation:none !important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <button onClick="{{ openMenu }}" style="height: 36px; padding: 0 12px; border: 1.5px solid #2b1a12; border-radius: 999px; background: #fff7ef; color: #2b1a12; font: 700 13px system-ui, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6C10.2 5.1 7.6 4.6 3.5 4.6v13.8c4.1 0 6.7.5 8.5 2 1.8-1.5 4.4-2 8.5-2V4.6c-4.1 0-6.7.5-8.5 2z"/><path d="M12 6.6v13.8"/></svg>Menu</button>
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+    </span>
+  </header>
+  <div aria-hidden="true" style="flex: 1; min-height: 0; padding: 8px 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; filter: blur(1px); opacity: .5">
+    <div style="height: 44px; border-radius: 14px; background: #e3f1e6"></div>
+    <div style="height: 300px; border-radius: 18px; background: #fff; border: 1px solid #e5ceb4"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 56px 0 0 0; background: rgba(43,26,18,.35)"></div>
+  <section aria-label="Full menu" class="br-sheet" style="position: absolute; left: 0; right: 0; bottom: 0; top: 96px; background: #fff7ef; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; box-shadow: 0 -10px 30px rgba(43,26,18,.25)">
+    <div aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #e5ceb4; margin-top: 8px"></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 0">
+      <h2 style="margin: 0; font: 400 22px 'Varela Round', sans-serif">Menu</h2>
+      <button style="height: 40px; padding: 0 12px; border: 0; background: transparent; color: #2b1a12; font: 600 14px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Back to your round</button>
+    </div>
+    <div style="display: flex; gap: 8px; padding: 10px 16px; overflow: hidden; flex: none">
+      <sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+        <button onClick="{{ f.toggle }}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ f.border }}; background: {{ f.bg }}; color: {{ f.fg }}; font: 600 13px system-ui, sans-serif">{{ f.label }}</button>
+      </sc-for>
+    </div>
+    <div style="padding: 0 16px 6px; font-size: 13px; color: #5a3f30">{{ filterNote }}</div>
+    <div style="flex: 1; min-height: 0; overflow: hidden; padding: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start">
+      <sc-for list="{{ dishes }}" as="d" hint-placeholder-count="6">
+        <div style="background: #fff; border: 1px solid #e5ceb4; border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+          <div role="img" aria-label="Photo of {{ d.name }}" style="position: relative; height: 92px; border-radius: 12px; background: {{ d.tile }}">
+            <sc-if value="{{ d.inRound }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 6px; top: 6px; height: 22px; padding: 0 8px; border-radius: 999px; background: #2b1a12; color: #fff7ef; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">In your round</span></sc-if>
+            <span style="position: absolute; right: 6px; bottom: 6px; font-size: 10px; font-weight: 700; color: #5a3f30; background: rgba(255,247,239,.9); padding: 2px 6px; border-radius: 6px">PHOTO</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px"><span aria-label="{{ d.dietLabel }}" style="flex: none; width: 14px; height: 14px; border: 1.5px solid {{ d.dietColor }}; border-radius: 3px; display: flex; align-items: center; justify-content: center"><sc-if value="{{ d.isNon }}" hint-placeholder-val="{{ false }}"><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 8H1z" fill="#a5281b"/></svg></sc-if><sc-if value="{{ d.isVeg }}" hint-placeholder-val="{{ true }}"><span style="width: 6px; height: 6px; border-radius: 50%; background: #1e7a3c"></span></sc-if></span><span style="font-size: 13px; font-weight: 700; line-height: 1.2">{{ d.name }}</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; font-weight: 600">{{ d.price }}</span>
+            <button onClick="{{ d.add }}" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #2b1a12; background: {{ d.btnBg }}; color: {{ d.btnFg }}; font: 700 13px system-ui, sans-serif">{{ d.btn }}</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="flex: none; padding: 12px 16px 18px; border-top: 1px solid #e5ceb4; background: #fff; display: flex; align-items: center; gap: 12px">
+      <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px">Round 1 · {{ count }} dishes</strong><span style="font-size: 13px; color: #5a3f30">{{ total }} · adds go into the same round</span></span>
+      <button style="height: 50px; padding: 0 16px; border: 0; border-radius: 14px; background: #2b1a12; color: #fff7ef; font: 700 15px system-ui, sans-serif; box-shadow: 0 4px 0 #000">View round</button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+
+  _fmt(n) { return '₹' + n.toLocaleString('en-IN'); }
+  _diet(d) { return { isNon: d === 'non', isVeg: d !== 'non', dietColor: d === 'non' ? '#a5281b' : '#1e7a3c', dietLabel: d === 'non' ? 'Non-veg' : (d === 'jain' ? 'Jain' : 'Veg') }; }
+  renderVals() {
+    const added = this.state.added ?? { mt: true };
+    const fit = this.state.fit ?? true;
+    const all = [
+      { id: 'jpt', name: 'Jain Paneer Tikka', price: 420, d: 'jain', inRound: true, tile: 'linear-gradient(135deg,#f6b23e,#c0391f)' },
+      { id: 'vsr', name: 'Veg Spring Roll', price: 275, d: 'veg', inRound: true, tile: 'linear-gradient(135deg,#f3d08a,#b9772c)' },
+      { id: 'mt', name: 'Mushroom Tikka', price: 340, d: 'veg', tile: 'linear-gradient(135deg,#d8b48a,#7a5a48)' },
+      { id: 'cl', name: 'Chicken Lollipop', price: 380, d: 'non', inRound: true, tile: 'linear-gradient(135deg,#e5733a,#9c2a16)' },
+      { id: 'hbk', name: 'Hara Bhara Kebab', price: 315, d: 'veg', tile: 'linear-gradient(135deg,#9cc58a,#3f6b2f)' },
+      { id: 'fp', name: 'Fish Fingers', price: 410, d: 'non', tile: 'linear-gradient(135deg,#f2d6a2,#c48a3a)' }
+    ];
+    const f = (n) => this._fmt(n);
+    const extra = all.filter((x) => added[x.id] && !x.inRound);
+    const total = 1400 + extra.reduce((t, x) => t + x.price, 0);
+    const filters = [
+      { k: 'fit', label: 'Fits your table', on: fit },
+      { k: 'st', label: 'Starters', on: true },
+      { k: 'mn', label: 'Mains', on: false },
+      { k: 'dr', label: 'Drinks', on: false }
+    ].map((x) => ({ ...x, border: x.on ? '#2b1a12' : '#e5ceb4', bg: x.on ? '#2b1a12' : '#fff', fg: x.on ? '#fff7ef' : '#2b1a12', toggle: () => { if (x.k === 'fit') this.setState({ fit: !fit }); } }));
+    return {
+      openMenu: () => {},
+      filters,
+      filterNote: fit ? 'Showing what works for 3 veg (1 Jain) and 1 non-veg' : 'Showing everything. Dishes that miss a diet are marked.',
+      dishes: all.map((x) => {
+        const on = x.inRound || added[x.id];
+        return { ...x, ...this._diet(x.d), price: f(x.price), btn: on ? (x.inRound ? 'In round' : 'Added') : 'Add', btnBg: on ? '#2b1a12' : '#fff', btnFg: on ? '#fff7ef' : '#2b1a12', add: () => { if (!x.inRound) this.setState({ added: { ...added, [x.id]: !added[x.id] } }); } };
+      }),
+      count: 4 + extra.length, total: f(total)
+    };
+  }
+}
+</script>
+</body>
+</html>

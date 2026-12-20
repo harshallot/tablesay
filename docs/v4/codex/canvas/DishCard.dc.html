@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DishCard component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes dc-floatA{from{transform:translateY(0);opacity:1}to{transform:translateY(-34px);opacity:0}}
+@keyframes dc-floatB{from{transform:translateY(0);opacity:1}to{transform:translateY(-34px);opacity:0}}
+@keyframes dc-wiggleA{0%,100%{transform:rotate(0)}30%{transform:rotate(-2deg)}70%{transform:rotate(1.5deg)}}
+@keyframes dc-wiggleB{0%,100%{transform:rotate(0)}30%{transform:rotate(-2deg)}70%{transform:rotate(1.5deg)}}
+@keyframes dc-shine{from{background-position:-120% 0}to{background-position:220% 0}}
+@keyframes ms-pop{0%{transform:scale(.7)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
+.dc-floatA{animation:dc-floatA .7s ease-out}
+.dc-floatB{animation:dc-floatB .7s ease-out}
+.dc-wiggleA{transform-origin:50% 90%;animation:dc-wiggleA .45s ease-in-out}
+.dc-wiggleB{transform-origin:50% 90%;animation:dc-wiggleB .45s ease-in-out}
+.dc-shine{background-image:linear-gradient(100deg,transparent 30%,rgba(246,178,62,.5) 50%,transparent 70%);background-size:60% 100%;background-repeat:no-repeat;animation:dc-shine 2.4s ease-in-out 2}
+.ms-pop{animation:ms-pop .35s cubic-bezier(.3,1.4,.5,1)}
+@media (prefers-reduced-motion: reduce){.dc-floatA,.dc-floatB{display:none}.dc-wiggleA,.dc-wiggleB,.dc-shine,.ms-pop{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: 16px; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif">
+  <sc-if value="{{ isFull }}" hint-placeholder-val="{{ true }}">
+    <article class="{{ wiggleCls }}" style="background: #fff; border: 1px solid #e5ceb4; border-radius: 20px; overflow: hidden">
+      <div style="position: relative; height: 180px; background: #fde3c8; filter: {{ imgFilter }}">
+        <sc-if value="{{ hasImage }}" hint-placeholder-val="{{ false }}"><img src="{{ dish.image }}" alt="{{ dish.name }}" style="width: 100%; height: 180px; object-fit: cover; display: block"></sc-if>
+        <sc-if value="{{ noImage }}" hint-placeholder-val="{{ true }}">
+          <div aria-hidden="true" style="height: 180px; display: flex; align-items: center; justify-content: center; color: #b98a2a"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4.5"/><path d="M3 4v5M5 4v5M4 9v11M20 4c-2 1-2 4-2 6h2v10"/></svg></div>
+        </sc-if>
+        <span aria-label="{{ dietLabel }}" style="position: absolute; top: 10px; left: 10px; width: 18px; height: 18px; background: #fff; border: 1.5px solid {{ dietColor }}; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 8px; height: 8px; border-radius: {{ dietShape }}; background: {{ dietColor }}"></span></span>
+        <sc-if value="{{ hasBadge }}" hint-placeholder-val="{{ true }}"><span class="dc-shine" style="position: absolute; top: 10px; right: 10px; height: 26px; padding: 0 11px; border-radius: 999px; background-color: #2b1a12; color: #fff7ef; font-size: 12px; font-weight: 700; display: flex; align-items: center; rotate: -2deg; box-shadow: 0 2px 6px rgba(43,26,18,.18)">{{ dish.badge }}</span></sc-if>
+      </div>
+      <sc-if value="{{ soldOut }}" hint-placeholder-val="{{ false }}">
+        <div style="margin: -18px 16px 0; position: relative; height: 34px; border-radius: 10px; background: #6b5446; color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>All gone for today</div>
+      </sc-if>
+      <div style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; opacity: {{ bodyOpacity }}">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+          <h3 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 21px; font-weight: 400">{{ dish.name }}</h3>
+          <span style="font-family: 'Varela Round', sans-serif; font-size: 19px; font-variant-numeric: lining-nums">{{ price }}</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #5a3f30">
+          <span style="display: flex; align-items: center; gap: 4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c0391f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 3 3 4 0-3-1-5 0-8z"/></svg>{{ spiceLabel }}</span>
+          <span>{{ tempLabel }}</span>
+          <sc-if value="{{ hasProtein }}" hint-placeholder-val="{{ true }}"><span>{{ proteinLabel }}</span></sc-if>
+          <sc-if value="{{ hasPortion }}" hint-placeholder-val="{{ true }}"><span>{{ dish.portion }}</span></sc-if>
+        </div>
+        <sc-if value="{{ hasTags }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <sc-for list="{{ tags }}" as="t" hint-placeholder-count="2"><span style="height: 26px; padding: 0 10px; border-radius: 999px; background: #f6eadb; font-size: 12px; font-weight: 600; display: flex; align-items: center">{{ t.label }}</span></sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ showReason }}" hint-placeholder-val="{{ true }}">
+          <div style="background: #fde3c8; border-radius: 14px; padding: 10px 12px">
+            <div style="font-size: 12px; font-weight: 700; margin-bottom: 2px">Why I would pick it</div>
+            <div style="font-size: 14px; line-height: 1.4">{{ reason }}</div>
+          </div>
+        </sc-if>
+      </div>
+      <div style="padding: 0 16px 16px">
+        <sc-if value="{{ canAdd }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 8px">
+            <button onClick="{{ more }}" style="height: 48px; padding: 0 16px; border: 1.5px solid #e5ceb4; border-radius: 14px; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">Tell me more</button>
+            <button onClick="{{ add }}" style="flex: 1; height: 48px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">Add to order</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ isAdded }}" hint-placeholder-val="{{ false }}">
+          <div class="ms-pop" style="position: relative; display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 6px 0 14px; border-radius: 14px; background: #2b1a12; color: #fff7ef">
+            <span style="font-size: 14px; font-weight: 600">{{ addedLabel }}</span>
+            <span style="display: flex; align-items: center; gap: 6px"><button aria-label="Remove one" onClick="{{ dec }}" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,247,239,.12); color: inherit; font-size: 20px">−</button><span style="min-width: 18px; text-align: center; font-weight: 700">{{ qty }}</span><button aria-label="Add one" onClick="{{ inc }}" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: #f6b23e; color: #2b1a12; font-size: 20px">+</button></span>
+            <sc-if value="{{ showFloat }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="{{ floatCls }}" style="position: absolute; right: 18px; top: -6px; font-weight: 800; font-size: 16px; color: #c0391f; opacity: 0; pointer-events: none">{{ floatText }}</span></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{ soldOut }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ more }}" style="width: 100%; height: 48px; border: 1.5px solid #2b1a12; border-radius: 14px; background: #fff; color: #2b1a12; font: 600 15px system-ui, sans-serif">Find me something like it</button>
+        </sc-if>
+      </div>
+    </article>
+  </sc-if>
+  <sc-if value="{{ isCompact }}" hint-placeholder-val="{{ false }}">
+    <article class="{{ wiggleCls }}" style="position: relative; display: flex; gap: 12px; padding: 10px; background: #fff; border: 1px solid #e5ceb4; border-radius: 16px">
+      <div style="position: relative; flex: none; width: 88px; height: 88px; border-radius: 12px; overflow: hidden; background: #fde3c8; filter: {{ imgFilter }}">
+        <sc-if value="{{ hasImage }}" hint-placeholder-val="{{ false }}"><img src="{{ dish.image }}" alt="{{ dish.name }}" style="width: 88px; height: 88px; object-fit: cover; display: block"></sc-if>
+        <span aria-label="{{ dietLabel }}" style="position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; background: #fff; border: 1.5px solid {{ dietColor }}; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: {{ dietShape }}; background: {{ dietColor }}"></span></span>
+      </div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between">
+        <div>
+          <strong style="font-size: 15px">{{ dish.name }}</strong>
+          <div style="font-size: 12px; color: #5a3f30; margin-top: 2px">{{ compactMeta }}</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="font-family: 'Varela Round', sans-serif; font-size: 16px; font-variant-numeric: lining-nums">{{ price }}</span>
+          <sc-if value="{{ canAdd }}" hint-placeholder-val="{{ true }}">
+            <button aria-label="{{ addLabel }}" onClick="{{ add }}" style="width: 40px; height: 40px; border: 1.5px solid #2b1a12; border-radius: 12px; background: #fff; color: #2b1a12; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </sc-if>
+          <sc-if value="{{ isAdded }}" hint-placeholder-val="{{ false }}">
+            <span class="ms-pop" style="position: relative; display: flex; align-items: center; height: 40px; border-radius: 12px; background: #2b1a12; color: #fff7ef; font: 600 14px system-ui, sans-serif"><button aria-label="Remove one" onClick="{{ dec }}" style="width: 32px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 18px">−</button>{{ qty }}<button aria-label="Add one" onClick="{{ inc }}" style="width: 32px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 18px">+</button>
+              <sc-if value="{{ showFloat }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="{{ floatCls }}" style="position: absolute; right: 8px; top: -8px; font-weight: 800; font-size: 15px; color: #c0391f; opacity: 0; pointer-events: none">{{ floatText }}</span></sc-if>
+            </span>
+          </sc-if>
+          <sc-if value="{{ soldOut }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 700; color: #6b5446">Sold out</span></sc-if>
+        </div>
+      </div>
+    </article>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["full","compact"],"default":"full","tsType":"\"full\" | \"compact\""},"dish":{"editor":null,"tsType":"{ id: string; name: string; price: number; diet: \"veg\" | \"jain\" | \"egg\" | \"nonveg\"; spice: 0 | 1 | 2 | 3; temp: \"hot\" | \"cold\" | \"room\"; protein?: number; portion?: string; tags?: string[]; badge?: string; image?: string }"},"reason":{"editor":"text","default":"Mild, filling and the first thing most tables order. Ask for it Jain-style and your Jain guest can share it.","tsType":"string | undefined"},"qty":{"editor":"int","min":0,"max":20,"default":0,"tsType":"number"},"available":{"editor":"boolean","default":true,"tsType":"boolean"},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onAdd":{"editor":null,"tsType":"(e: { id: string; qty: number }) => void"},"onMore":{"editor":null,"tsType":"(e: { id: string; soldOut: boolean }) => void"},"$preview":{"width":390,"height":600}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this._t); }
+  renderVals() {
+    const dish = this.props.dish ?? { id: 'pav-bhaji', name: 'Pav Bhaji', price: 220, diet: 'veg', spice: 1, temp: 'hot', protein: 9, portion: 'Serves 1', tags: ['Jain on request', 'Butter on top'], badge: 'Waiter’s pick' };
+    const variant = this.props.variant ?? 'full';
+    const qty = this.state.q ?? this.props.qty ?? 0;
+    const available = this.props.available ?? true;
+    const reason = this.props.reason ?? 'Mild, filling and the first thing most tables order. Ask for it Jain-style and your Jain guest can share it.';
+    const diets = { veg: ['#1e7a3c', 'Veg', '50%'], jain: ['#1e7a3c', 'Jain', '50%'], egg: ['#9a5a00', 'Contains egg', '50%'], nonveg: ['#a5281b', 'Non-veg', '0'] };
+    const d = diets[dish.diet] || diets.veg;
+    const spices = ['Mild', 'Medium', 'Spicy', 'Fire'];
+    const temps = { hot: 'Served hot', cold: 'Served cold', room: 'Room temperature' };
+    const tick = this.state.tick || 0;
+    const flip = tick % 2 ? 'A' : 'B';
+    const setQ = (n) => {
+      const v = Math.max(0, n);
+      clearTimeout(this._t);
+      this.setState({ q: v, tick: tick + 1, delta: v > qty ? '+1' : '−1', fly: true });
+      this._t = setTimeout(() => this.setState({ fly: false }), 750);
+      this.props.onAdd && this.props.onAdd({ id: dish.id, qty: v });
+    };
+    const tags = (dish.tags || []).map((label) => ({ label }));
+    const happy = ['In your order', 'Good choice', 'Kitchen will love this', 'Double up!', 'Now we are talking'];
+    return {
+      dish, reason, qty,
+      minH: variant === 'full' && !(this.props.fit ?? false) ? '600px' : '0',
+      isFull: variant === 'full', isCompact: variant === 'compact',
+      hasImage: !!dish.image, noImage: !dish.image,
+      dietColor: d[0], dietLabel: d[1], dietShape: d[2],
+      hasBadge: !!dish.badge && available,
+      price: '₹' + Number(dish.price).toLocaleString('en-IN'),
+      spiceLabel: spices[dish.spice ?? 0], tempLabel: temps[dish.temp] || 'Served hot',
+      compactMeta: spices[dish.spice ?? 0] + ' · ' + (temps[dish.temp] || 'Served hot'),
+      hasProtein: dish.protein != null, proteinLabel: (dish.protein ?? 0) + 'g protein',
+      hasPortion: !!dish.portion,
+      tags, hasTags: tags.length > 0,
+      showReason: !!reason && available,
+      soldOut: !available,
+      imgFilter: available ? 'none' : 'grayscale(1) opacity(.7)',
+      bodyOpacity: available ? 1 : 0.6,
+      canAdd: available && qty === 0, isAdded: available && qty > 0,
+      addedLabel: happy[Math.min(qty, happy.length) - 1] || 'In your order',
+      wiggleCls: tick ? 'dc-wiggle' + flip : '',
+      showFloat: !!this.state.fly, floatCls: 'dc-float' + flip, floatText: this.state.delta || '+1',
+      addLabel: 'Add ' + dish.name,
+      add: () => setQ(qty + 1), inc: () => setQ(qty + 1), dec: () => setQ(qty - 1),
+      more: () => { this.props.onMore && this.props.onMore({ id: dish.id, soldOut: !available }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

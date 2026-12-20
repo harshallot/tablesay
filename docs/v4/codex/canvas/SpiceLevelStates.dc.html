@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C5 states · SpiceLevel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 2094px; height: 612px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">No heat</div><div style="font-size: 12px; color: #5a3f30">A cooling leaf, not an empty plate</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="SpiceLevel" value="none" hint-size="390px,520px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Medium</div><div style="font-size: 12px; color: #5a3f30">Two chillies and a growing flame</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="SpiceLevel" value="medium" hint-size="390px,520px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Extreme</div><div style="font-size: 12px; color: #5a3f30">Four chillies, bright rim, full fire</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="SpiceLevel" value="extreme" hint-size="390px,520px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Four-level menu</div><div style="font-size: 12px; color: #5a3f30">Same art, fewer stops</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="SpiceLevel" value="hot" levels="{{ v4_3.levels }}" hint-size="390px,520px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Confirmed</div><div style="font-size: 12px; color: #5a3f30">Badge takes the heat colour</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="SpiceLevel" status="confirmed" value="hot" fit="{{ v4_4.fit }}" hint-size="390px,90px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 2094, "height": 612}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"v4_3": {"levels": ["none", "mild", "medium", "hot"]}, "v4_4": {"fit": true}};
+  }
+}
+</script>
+</body>
+</html>

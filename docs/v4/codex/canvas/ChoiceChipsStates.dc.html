@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C2 states · ChoiceChips</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 1266px; height: 512px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Single, stacked</div><div style="font-size: 12px; color: #5a3f30">Tap pops the row and draws a tick, then it folds away</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="ChoiceChips"  hint-size="390px,420px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Multi, wrapped</div><div style="font-size: 12px; color: #5a3f30">Selected chips pop and get a gold tick</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="ChoiceChips" question="Anything to start with?" topic="Starters" mode="multi" layout="wrap" options="{{ v1_1.options }}" selected="{{ v1_1.selected }}" hint-size="390px,420px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Confirmed</div><div style="font-size: 12px; color: #5a3f30">Folds into a summary row with Change</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="ChoiceChips" status="confirmed" selected="{{ v1_2.selected }}" fit="{{ v1_2.fit }}" hint-size="390px,90px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1266, "height": 512}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"v1_1": {"options": [{"id": "chaat", "label": "Chaat"}, {"id": "soup", "label": "Soup"}, {"id": "fries", "label": "Masala fries"}, {"id": "cold", "label": "Cold drinks"}, {"id": "none", "label": "Straight to mains"}], "selected": ["chaat", "cold"]}, "v1_2": {"selected": ["meal"], "fit": true}};
+  }
+}
+</script>
+</body>
+</html>

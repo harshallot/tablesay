@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Allergy hold</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Capriola&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&text=0123456789&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#103e33}a:hover{color:#3d5c53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: rgba(16,62,51,.45); font-family: system-ui, -apple-system, sans-serif; color: #103e33">
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; top: 150px; background: #fffaf0; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; padding: 22px 17px 22px; box-sizing: border-box; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="width: 40px; height: 40px; border-radius: 50%; background: #fff1cc; color: #8a4b00; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
+      <h1 style="margin: 0; font-family: 'Varela Round', Capriola, sans-serif; font-size: 22px; font-weight: 400">Check with the kitchen</h1>
+    </div>
+    <p style="margin: 0; font-size: 15px; line-height: 1.45">You mentioned a peanut allergy. Tablesay can't promise a dish is safe, so your server should check with the kitchen first.</p>
+    <div style="border: 2px solid #103e33; border-radius: 16px; background: #fff; padding: 16px">
+      <p style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #8a4b00">SHOW YOUR SERVER</p>
+      <p style="margin: 8px 0 0; font-family: 'Varela Round', Capriola, sans-serif; font-size: 20px; line-height: 1.3">A guest at Table 7 has a peanut allergy. Which starters are safe, and is there a risk of cross-contact?</p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fff1cc; font-size: 14px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>The plan is on hold. No dishes were added.</div>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+      <button style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: #103e33; color: #fffaf0; font: 600 16px system-ui">My server has checked</button>
+      <button style="width: 100%; height: 46px; border: 1.5px solid #103e33; border-radius: 14px; background: transparent; color: #103e33; font: 600 14px system-ui">Back to the menu</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

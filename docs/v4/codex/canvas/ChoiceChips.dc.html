@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ChoiceChips component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes ms-pop{0%{transform:scale(.86)}55%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes ms-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes ms-rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.ms-pop{animation:ms-pop .38s cubic-bezier(.3,1.4,.5,1)}
+.ms-draw{stroke-dasharray:24;animation:ms-draw .35s ease-out .1s both}
+.ms-rise{animation:ms-rise .35s ease-out}
+@media (prefers-reduced-motion: reduce){.ms-pop,.ms-draw,.ms-rise{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: {{ pad }}; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 12px">
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+    <div class="ms-rise" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 6px 8px 12px; background: #fff; border: 1px solid #e5ceb4; border-radius: 16px">
+      <span aria-hidden="true" class="ms-pop" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1e7a3c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ms-draw" d="M5 12l5 5 9-10"/></svg></span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; color: #5a3f30">{{ topic }}</span><strong style="font-size: 15px; line-height: 1.3">{{ summary }}</strong></span>
+      <button onClick="{{ edit }}" style="flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2b1a12; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Change</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isActive }}" hint-placeholder-val="{{ true }}">
+    <div>
+      <h2 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; line-height: 1.3; font-weight: 400">{{ question }}</h2>
+      <div style="margin-top: 4px; font-size: 13px; color: #5a3f30">{{ modeHint }}</div>
+    </div>
+    <sc-if value="{{ isStack }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{ items }}" as="item" hint-placeholder-count="4">
+          <button onClick="{{ item.pick }}" aria-pressed="{{ item.on }}" class="{{ item.cls }}" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px 8px 16px; border-radius: 14px; border: 1.5px solid {{ item.bd }}; background: {{ item.bg }}; color: {{ item.fg }}; text-align: left; font: inherit; transition: background .2s, color .2s, border-color .2s">
+            <span style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 15px; font-weight: 600">{{ item.label }}</span>
+              <sc-if value="{{ item.hasHint }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: {{ item.sub }}">{{ item.hint }}</span></sc-if>
+            </span>
+            <span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: {{ markRadius }}; border: 1.5px solid {{ item.markBd }}; background: {{ item.markBg }}; color: #2b1a12; display: flex; align-items: center; justify-content: center">
+              <sc-if value="{{ item.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ms-draw" d="M5 12l5 5 9-10"/></svg></sc-if>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isWrap }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{ items }}" as="item" hint-placeholder-count="4">
+          <button onClick="{{ item.pick }}" aria-pressed="{{ item.on }}" class="{{ item.cls }}" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid {{ item.bd }}; background: {{ item.bg }}; color: {{ item.fg }}; font: 600 14px system-ui, sans-serif; display: flex; align-items: center; gap: 6px; transition: background .2s, color .2s">
+            <sc-if value="{{ item.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f6b23e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ms-draw" d="M5 12l5 5 9-10"/></svg></sc-if>
+            {{ item.label }}
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+    <div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <sc-if value="{{ allowSkip }}" hint-placeholder-val="{{ true }}">
+        <button onClick="{{ skip }}" style="height: 44px; padding: 0 4px; border: 0; background: transparent; color: #2b1a12; font: 600 14px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Skip, you choose</button>
+      </sc-if>
+      <sc-if value="{{ isMulti }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ submit }}" style="margin-left: auto; height: 48px; padding: 0 22px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">{{ submitLabel }}</button>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"question":{"editor":"text","default":"How hungry is the table?","tsType":"string"},"topic":{"editor":"text","default":"Appetite","tsType":"string"},"options":{"editor":null,"tsType":"{ id: string; label: string; hint?: string }[]"},"mode":{"editor":"enum","options":["single","multi"],"default":"single","tsType":"\"single\" | \"multi\""},"layout":{"editor":"enum","options":["stack","wrap"],"default":"stack","tsType":"\"stack\" | \"wrap\""},"selected":{"editor":null,"tsType":"string[]"},"status":{"editor":"enum","options":["active","confirmed"],"default":"active","tsType":"\"active\" | \"confirmed\""},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"allowSkip":{"editor":"boolean","default":true,"tsType":"boolean"},"onSelect":{"editor":null,"tsType":"(e: { ids: string[] }) => void"},"onSkip":{"editor":null,"tsType":"() => void"},"onEdit":{"editor":null,"tsType":"() => void"},"$preview":{"width":390,"height":420}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this._t); }
+  renderVals() {
+    const opts = this.props.options ?? [
+      { id: 'snack', label: 'Just a snack', hint: 'One or two plates to share' },
+      { id: 'meal', label: 'A proper meal', hint: 'Mains with bread or rice' },
+      { id: 'feast', label: 'Very hungry', hint: 'Starters through dessert' },
+      { id: 'drinks', label: 'Mostly drinks', hint: 'Something to nibble alongside' }
+    ];
+    const mode = this.props.mode ?? 'single';
+    const layout = this.props.layout ?? 'stack';
+    const sel = this.state.sel ?? this.props.selected ?? [];
+    const status = this.state.status ?? this.props.status ?? 'active';
+    const done = status === 'confirmed';
+    const fit = this.props.fit ?? false;
+    const multi = mode === 'multi';
+    const send = (ids) => {
+      this.props.onSelect && this.props.onSelect({ ids });
+      clearTimeout(this._t);
+      this._t = setTimeout(() => this.setState({ status: 'confirmed' }), multi ? 0 : 420);
+    };
+    const items = opts.map((o) => {
+      const on = sel.includes(o.id);
+      return {
+        ...o, on, hasHint: !!o.hint, cls: on ? 'ms-pop' : '',
+        bg: on ? '#2b1a12' : '#fff', fg: on ? '#fff7ef' : '#2b1a12', bd: on ? '#2b1a12' : '#e5ceb4',
+        sub: on ? '#fbd59a' : '#5a3f30', markBg: on ? '#f6b23e' : 'transparent', markBd: on ? '#f6b23e' : '#bfa996',
+        pick: () => {
+          if (multi) {
+            this.setState({ sel: on ? sel.filter((x) => x !== o.id) : [...sel, o.id] });
+          } else {
+            this.setState({ sel: [o.id] });
+            send([o.id]);
+          }
+        }
+      };
+    });
+    const picked = opts.filter((o) => sel.includes(o.id)).map((o) => o.label);
+    return {
+      isDone: done, isActive: !done,
+      minH: done || fit ? '0' : '420px',
+      pad: done ? '8px 16px' : '16px',
+      topic: this.props.topic ?? 'Appetite',
+      summary: picked.length ? picked.join(', ') : 'Your call, Tablesay',
+      edit: () => { this.setState({ status: 'active' }); this.props.onEdit && this.props.onEdit(); },
+      question: this.props.question ?? 'How hungry is the table?',
+      modeHint: multi ? 'Pick as many as you like' : 'Pick one, or just say it',
+      items, isStack: layout === 'stack', isWrap: layout === 'wrap', isMulti: multi,
+      markRadius: multi ? '6px' : '50%',
+      allowSkip: this.props.allowSkip ?? true,
+      submitLabel: sel.length ? 'Continue (' + sel.length + ')' : 'Continue',
+      submit: () => send(sel),
+      skip: () => { this.setState({ sel: [], status: 'confirmed' }); this.props.onSkip && this.props.onSkip(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

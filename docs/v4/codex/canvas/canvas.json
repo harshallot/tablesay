@@ -1,0 +1,1955 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AllergyHold.dc.html": {
+      "h": 844,
+      "title": "5. Allergy hold",
+      "w": 390,
+      "x": 2174,
+      "y": -8946
+    },
+    "BillSplit.dc.html": {
+      "h": 480,
+      "is_interactive": true,
+      "title": "C16 · BillSplit",
+      "w": 390,
+      "x": 5955,
+      "y": -8991
+    },
+    "BillSplitStates.dc.html": {
+      "h": 572,
+      "is_interactive": true,
+      "title": "C16 states · BillSplit",
+      "w": 1266,
+      "x": 5015,
+      "y": -7771
+    },
+    "BranchBudget.dc.html": {
+      "h": 844,
+      "title": "X1 · Set an exact budget (from B)",
+      "w": 390,
+      "x": 0,
+      "y": 20712
+    },
+    "BranchCheaper.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Branch B · A bit cheaper",
+      "w": 390,
+      "x": 470,
+      "y": 14600
+    },
+    "BranchDiets.dc.html": {
+      "h": 844,
+      "title": "X3 · Change who eats what (from F0)",
+      "w": 390,
+      "x": 940,
+      "y": 20712
+    },
+    "BranchHint.dc.html": {
+      "h": 844,
+      "title": "X4 · Menu hint after 20 s with no tap",
+      "w": 390,
+      "x": 1410,
+      "y": 20712
+    },
+    "BranchMenu.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Branch C · Open the full menu",
+      "w": 390,
+      "x": 940,
+      "y": 14600
+    },
+    "BranchMilder.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Branch A · Make it milder",
+      "w": 390,
+      "x": 0,
+      "y": 14600
+    },
+    "BranchNotYet.dc.html": {
+      "h": 844,
+      "title": "X2 · Not yet (from F5)",
+      "w": 390,
+      "x": 470,
+      "y": 20712
+    },
+    "BranchSee.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Branch D · See it before you choose",
+      "w": 390,
+      "x": 1410,
+      "y": 14600
+    },
+    "BrandSheet.dc.html": {
+      "h": 2200,
+      "title": "Brand sheet v0 (from look F)",
+      "w": 880,
+      "x": 0,
+      "y": 1300
+    },
+    "BudgetPicker.dc.html": {
+      "h": 600,
+      "is_interactive": true,
+      "title": "C6 · BudgetPicker",
+      "w": 390,
+      "x": 2350,
+      "y": 3792
+    },
+    "BudgetPickerStates.dc.html": {
+      "h": 692,
+      "is_interactive": true,
+      "title": "C6 states · BudgetPicker",
+      "w": 1680,
+      "x": 3520,
+      "y": 6212
+    },
+    "CaseG1a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G1a · A regular comes back · Welcome back, the usual?",
+      "w": 390,
+      "x": 5120,
+      "y": 20133
+    },
+    "CaseG1b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G1b · Usual sent, tracking it",
+      "w": 390,
+      "x": 5590,
+      "y": 20133
+    },
+    "CaseG1c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G1c · Round 2: same again?",
+      "w": 390,
+      "x": 6060,
+      "y": 20133
+    },
+    "CaseG2a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G2a · Lunch break, 30 minutes · How much time?",
+      "w": 390,
+      "x": 6730,
+      "y": 20133
+    },
+    "CaseG2b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G2b · Fast and popular",
+      "w": 390,
+      "x": 7200,
+      "y": 20133
+    },
+    "CaseG2c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G2c · Plating, with an ETA",
+      "w": 390,
+      "x": 7670,
+      "y": 20133
+    },
+    "CaseG3a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G3a · It’s her birthday · Celebrating anything?",
+      "w": 390,
+      "x": 8340,
+      "y": 20133
+    },
+    "CaseG3b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G3b · Dessert, sized to fullness",
+      "w": 390,
+      "x": 8810,
+      "y": 20133
+    },
+    "CaseG3c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G3c · Staff told, quietly",
+      "w": 390,
+      "x": 9280,
+      "y": 20133
+    },
+    "CaseG4a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G4a · “What even is this?” · Explain a dish",
+      "w": 390,
+      "x": 5120,
+      "y": 21533
+    },
+    "CaseG4b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G4b · Compare two",
+      "w": 390,
+      "x": 5590,
+      "y": 21533
+    },
+    "CaseG4c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G4c · Pick and add",
+      "w": 390,
+      "x": 6060,
+      "y": 21533
+    },
+    "CaseG5a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G5a · A craving, not a dish name · What are you craving?",
+      "w": 390,
+      "x": 6730,
+      "y": 21533
+    },
+    "CaseG5b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G5b · Today’s special fits",
+      "w": 390,
+      "x": 7200,
+      "y": 21533
+    },
+    "CaseG5c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G5c · A drink to go with it",
+      "w": 390,
+      "x": 7670,
+      "y": 21533
+    },
+    "CaseG6a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G6a · A gym-goer and his son, 2 people · Protein first",
+      "w": 390,
+      "x": 8340,
+      "y": 21533
+    },
+    "CaseG6b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G6b · Protein answer folds, kid’s plate next",
+      "w": 390,
+      "x": 8810,
+      "y": 21533
+    },
+    "CaseG6c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G6c · Enough for the two of them?",
+      "w": 390,
+      "x": 9280,
+      "y": 21533
+    },
+    "CaseG7a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G7a · Mid-meal: water, a sold-out dish, a change · Ask for things",
+      "w": 390,
+      "x": 5120,
+      "y": 22933
+    },
+    "CaseG7b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G7b · Sold out after ordering",
+      "w": 390,
+      "x": 5590,
+      "y": 22933
+    },
+    "CaseG7c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G7c · Fix the round",
+      "w": 390,
+      "x": 6060,
+      "y": 22933
+    },
+    "CaseG8a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G8a · Wrapping up · How was it?",
+      "w": 390,
+      "x": 6730,
+      "y": 22933
+    },
+    "CaseG8b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G8b · Split the bill",
+      "w": 390,
+      "x": 7200,
+      "y": 22933
+    },
+    "CaseG8c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G8c · Pack the leftovers",
+      "w": 390,
+      "x": 7670,
+      "y": 22933
+    },
+    "CaseG9a.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G9a · Switching language, deciding together · Switch language",
+      "w": 390,
+      "x": 8340,
+      "y": 22933
+    },
+    "CaseG9b.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G9b · The table votes",
+      "w": 390,
+      "x": 8810,
+      "y": 22933
+    },
+    "CaseG9c.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "G9c · Build a thali",
+      "w": 390,
+      "x": 9280,
+      "y": 22933
+    },
+    "ChangeOrder.dc.html": {
+      "h": 560,
+      "is_interactive": true,
+      "title": "C32 · ChangeOrder",
+      "w": 390,
+      "x": 14570,
+      "y": 3792
+    },
+    "ChangeOrderStates.dc.html": {
+      "h": 652,
+      "is_interactive": true,
+      "title": "C32 states · ChangeOrder",
+      "w": 1680,
+      "x": 13064,
+      "y": 7204
+    },
+    "ChoiceChips.dc.html": {
+      "h": 420,
+      "is_interactive": true,
+      "title": "C2 · ChoiceChips",
+      "w": 390,
+      "x": 470,
+      "y": 3792
+    },
+    "ChoiceChipsStates.dc.html": {
+      "h": 512,
+      "is_interactive": true,
+      "title": "C2 states · ChoiceChips",
+      "w": 1266,
+      "x": 2174,
+      "y": 5580
+    },
+    "Compare.dc.html": {
+      "h": 844,
+      "title": "8. Guide, compare two",
+      "w": 390,
+      "x": 1234,
+      "y": -7682
+    },
+    "D1StepA.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D1 → A · Both answered",
+      "w": 390,
+      "x": 0,
+      "y": 11500
+    },
+    "D1StepB.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D1 → B · Tablesay picks a round",
+      "w": 390,
+      "x": 470,
+      "y": 11500
+    },
+    "D1StepC.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D1 → C · Suggested round",
+      "w": 390,
+      "x": 940,
+      "y": 11500
+    },
+    "D1StepD.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D1 → D · Starters sent, onto the mains",
+      "w": 390,
+      "x": 1880,
+      "y": 11500
+    },
+    "DietMix.dc.html": {
+      "h": 600,
+      "is_interactive": true,
+      "title": "C4 · DietMix",
+      "w": 390,
+      "x": 1410,
+      "y": 3792
+    },
+    "DietMixStates.dc.html": {
+      "h": 692,
+      "is_interactive": true,
+      "title": "C4 states · DietMix",
+      "w": 1680,
+      "x": 1760,
+      "y": 6212
+    },
+    "DirectOrder.dc.html": {
+      "h": 844,
+      "title": "11. Guide, direct order",
+      "w": 390,
+      "x": 2644,
+      "y": -7682
+    },
+    "Discovery.dc.html": {
+      "h": 844,
+      "title": "7. Guide, first bite (ES)",
+      "w": 390,
+      "x": 764,
+      "y": -7682
+    },
+    "DishCard.dc.html": {
+      "h": 600,
+      "is_interactive": true,
+      "title": "C7 · DishCard",
+      "w": 390,
+      "x": 2820,
+      "y": 3792
+    },
+    "DishCardStates.dc.html": {
+      "h": 692,
+      "is_interactive": true,
+      "title": "C7 states · DishCard",
+      "w": 2094,
+      "x": 0,
+      "y": 7756
+    },
+    "DishCompare.dc.html": {
+      "h": 640,
+      "is_interactive": true,
+      "title": "C8 · DishCompare",
+      "w": 390,
+      "x": 3290,
+      "y": 3792
+    },
+    "DishCompareStates.dc.html": {
+      "h": 732,
+      "is_interactive": true,
+      "title": "C8 states · DishCompare",
+      "w": 852,
+      "x": 2174,
+      "y": 7756
+    },
+    "DishDetail.dc.html": {
+      "h": 844,
+      "title": "2. Dish detail",
+      "w": 390,
+      "x": 764,
+      "y": -8946
+    },
+    "DishExplainer.dc.html": {
+      "h": 680,
+      "is_interactive": true,
+      "title": "C31 · DishExplainer",
+      "w": 390,
+      "x": 14100,
+      "y": 3792
+    },
+    "DishExplainerStates.dc.html": {
+      "h": 772,
+      "is_interactive": true,
+      "title": "C31 states · DishExplainer",
+      "w": 852,
+      "x": 12132,
+      "y": 7204
+    },
+    "DrinkPairing.dc.html": {
+      "h": 440,
+      "is_interactive": true,
+      "title": "C11 · DrinkPairing",
+      "w": 390,
+      "x": 4700,
+      "y": 3792
+    },
+    "DrinkPairingStates.dc.html": {
+      "h": 532,
+      "is_interactive": true,
+      "title": "C11 states · DrinkPairing",
+      "w": 1266,
+      "x": 7574,
+      "y": 5580
+    },
+    "FeedbackPulse.dc.html": {
+      "h": 380,
+      "is_interactive": true,
+      "title": "C15 · FeedbackPulse",
+      "w": 390,
+      "x": 5485,
+      "y": -8991
+    },
+    "FeedbackPulseStates.dc.html": {
+      "h": 472,
+      "is_interactive": true,
+      "title": "C15 states · FeedbackPulse",
+      "w": 1680,
+      "x": 6361,
+      "y": -7771
+    },
+    "FlavourCraving.dc.html": {
+      "h": 480,
+      "is_interactive": true,
+      "title": "C17 · FlavourCraving",
+      "w": 390,
+      "x": 6425,
+      "y": -8991
+    },
+    "FlavourCravingStates.dc.html": {
+      "h": 572,
+      "is_interactive": true,
+      "title": "C17 states · FlavourCraving",
+      "w": 1266,
+      "x": 5015,
+      "y": -7079
+    },
+    "FlowMap.dc.html": {
+      "h": 2584,
+      "title": "Map · how the screens connect",
+      "w": 4232,
+      "x": 0,
+      "y": 16044
+    },
+    "FlowPlay.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "F0 · Whole flow, tap through it",
+      "w": 390,
+      "x": 0,
+      "y": 13100
+    },
+    "FlowStill1.dc.html": {
+      "h": 844,
+      "title": "F1 · Bridge 1 · Tablesay thinks out loud",
+      "w": 390,
+      "x": 470,
+      "y": 13100
+    },
+    "FlowStill3.dc.html": {
+      "h": 844,
+      "title": "F3 · Edit · swap opens inline",
+      "w": 390,
+      "x": 940,
+      "y": 13100
+    },
+    "FlowStill4.dc.html": {
+      "h": 844,
+      "title": "F4 · Instant choice · Undo toast",
+      "w": 390,
+      "x": 1410,
+      "y": 13100
+    },
+    "FlowStill5.dc.html": {
+      "h": 844,
+      "title": "F5 · Confirm · tap again to send",
+      "w": 390,
+      "x": 1880,
+      "y": 13100
+    },
+    "FlowStill6.dc.html": {
+      "h": 844,
+      "title": "F6 · Sent · round folds into a ticket",
+      "w": 390,
+      "x": 2350,
+      "y": 13100
+    },
+    "FlowStill7.dc.html": {
+      "h": 844,
+      "title": "F7 · Bridge 2 · onto the mains",
+      "w": 390,
+      "x": 2820,
+      "y": 13100
+    },
+    "GroupPlan.dc.html": {
+      "h": 844,
+      "title": "13. Guide, big group plan",
+      "w": 390,
+      "x": 3584,
+      "y": -7682
+    },
+    "GroupSetup.dc.html": {
+      "h": 844,
+      "title": "12. Guide, who's at the table",
+      "w": 390,
+      "x": 3114,
+      "y": -7682
+    },
+    "GuideStart.dc.html": {
+      "h": 844,
+      "title": "6. Guide, before the first question",
+      "w": 390,
+      "x": 294,
+      "y": -7682
+    },
+    "InAHurry.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "C19 · InAHurry",
+      "w": 390,
+      "x": 6895,
+      "y": -8991
+    },
+    "InAHurryStates.dc.html": {
+      "h": 492,
+      "is_interactive": true,
+      "title": "C19 states · InAHurry",
+      "w": 1266,
+      "x": 6361,
+      "y": -7079
+    },
+    "KidsPlate.dc.html": {
+      "h": 520,
+      "is_interactive": true,
+      "title": "C26 · KidsPlate",
+      "w": 390,
+      "x": 11750,
+      "y": 3792
+    },
+    "KidsPlateStates.dc.html": {
+      "h": 612,
+      "is_interactive": true,
+      "title": "C26 states · KidsPlate",
+      "w": 852,
+      "x": 13064,
+      "y": 6392
+    },
+    "KitchenTracker.dc.html": {
+      "h": 360,
+      "is_interactive": true,
+      "title": "C13 · KitchenTracker",
+      "w": 390,
+      "x": 5640,
+      "y": 3792
+    },
+    "KitchenTrackerStates.dc.html": {
+      "h": 452,
+      "is_interactive": true,
+      "title": "C13 states · KitchenTracker",
+      "w": 2094,
+      "x": 5400,
+      "y": 5580
+    },
+    "LanguageSwitch.dc.html": {
+      "h": 300,
+      "is_interactive": true,
+      "title": "C30 · LanguageSwitch",
+      "w": 390,
+      "x": 8305,
+      "y": -8991
+    },
+    "LanguageSwitchStates.dc.html": {
+      "h": 392,
+      "is_interactive": true,
+      "title": "C30 states · LanguageSwitch",
+      "w": 1266,
+      "x": 6361,
+      "y": -6387
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "title": "1. Menu home",
+      "w": 390,
+      "x": 294,
+      "y": -8946
+    },
+    "MainB.dc.html": {
+      "h": 844,
+      "title": "14. Menu home, look B: night market",
+      "w": 390,
+      "x": 294,
+      "y": -6418
+    },
+    "MainC.dc.html": {
+      "h": 844,
+      "title": "15. Menu home, look C: street sign",
+      "w": 390,
+      "x": 764,
+      "y": -6418
+    },
+    "MainD.dc.html": {
+      "h": 844,
+      "title": "16. Menu home, look D: editorial",
+      "w": 390,
+      "x": 1234,
+      "y": -6418
+    },
+    "MainE.dc.html": {
+      "h": 844,
+      "title": "17. Menu home, look E: middle ground",
+      "w": 390,
+      "x": 1704,
+      "y": -6418
+    },
+    "MainF.dc.html": {
+      "h": 844,
+      "title": "18. Menu home, look F: food colours, light",
+      "w": 390,
+      "x": 2174,
+      "y": -6418
+    },
+    "MainG.dc.html": {
+      "h": 844,
+      "title": "19. Menu home, look G: food colours, dark",
+      "w": 390,
+      "x": 2644,
+      "y": -6418
+    },
+    "MainH.dc.html": {
+      "h": 844,
+      "title": "20. Menu home, look H: minimal",
+      "w": 390,
+      "x": 3114,
+      "y": -6418
+    },
+    "Occasion.dc.html": {
+      "h": 460,
+      "is_interactive": true,
+      "title": "C18 · Occasion",
+      "w": 390,
+      "x": 7365,
+      "y": -8991
+    },
+    "OccasionStates.dc.html": {
+      "h": 552,
+      "is_interactive": true,
+      "title": "C18 states · Occasion",
+      "w": 1266,
+      "x": 7707,
+      "y": -7079
+    },
+    "OnlyOneMild.dc.html": {
+      "h": 844,
+      "title": "10. Guide, only one is mild",
+      "w": 390,
+      "x": 2174,
+      "y": -7682
+    },
+    "OrderSheet.dc.html": {
+      "h": 844,
+      "title": "3. Your order",
+      "w": 390,
+      "x": 1234,
+      "y": -8946
+    },
+    "OrderTray.dc.html": {
+      "h": 560,
+      "is_interactive": true,
+      "title": "C9 · OrderTray",
+      "w": 390,
+      "x": 3760,
+      "y": 3792
+    },
+    "OrderTrayStates.dc.html": {
+      "h": 652,
+      "is_interactive": true,
+      "title": "C9 states · OrderTray",
+      "w": 2094,
+      "x": 0,
+      "y": 8568
+    },
+    "ParcelLeftovers.dc.html": {
+      "h": 500,
+      "is_interactive": true,
+      "title": "C29 · ParcelLeftovers",
+      "w": 390,
+      "x": 7835,
+      "y": -8991
+    },
+    "ParcelLeftoversStates.dc.html": {
+      "h": 592,
+      "is_interactive": true,
+      "title": "C29 states · ParcelLeftovers",
+      "w": 852,
+      "x": 8639,
+      "y": -6387
+    },
+    "PartySize.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "C3 · PartySize",
+      "w": 390,
+      "x": 940,
+      "y": 3792
+    },
+    "PartySizeStates.dc.html": {
+      "h": 492,
+      "is_interactive": true,
+      "title": "C3 states · PartySize",
+      "w": 1680,
+      "x": 0,
+      "y": 6212
+    },
+    "PopularNow.dc.html": {
+      "h": 380,
+      "is_interactive": true,
+      "title": "C25 · PopularNow",
+      "w": 390,
+      "x": 11280,
+      "y": 3792
+    },
+    "PopularNowStates.dc.html": {
+      "h": 472,
+      "is_interactive": true,
+      "title": "C25 states · PopularNow",
+      "w": 852,
+      "x": 12132,
+      "y": 6392
+    },
+    "PortionPlanner.dc.html": {
+      "h": 600,
+      "is_interactive": true,
+      "title": "C23 · PortionPlanner",
+      "w": 390,
+      "x": 10340,
+      "y": 3792
+    },
+    "PortionPlannerStates.dc.html": {
+      "h": 692,
+      "is_interactive": true,
+      "title": "C23 states · PortionPlanner",
+      "w": 1266,
+      "x": 12132,
+      "y": 5580
+    },
+    "ProteinGoal.dc.html": {
+      "h": 470,
+      "is_interactive": true,
+      "title": "C12 · ProteinGoal",
+      "w": 390,
+      "x": 5170,
+      "y": 3792
+    },
+    "ProteinGoalStates.dc.html": {
+      "h": 562,
+      "is_interactive": true,
+      "title": "C12 states · ProteinGoal",
+      "w": 1266,
+      "x": 5400,
+      "y": 6904
+    },
+    "SameAgain.dc.html": {
+      "h": 420,
+      "is_interactive": true,
+      "title": "C21 · SameAgain",
+      "w": 390,
+      "x": 9400,
+      "y": 3792
+    },
+    "SameAgainStates.dc.html": {
+      "h": 512,
+      "is_interactive": true,
+      "title": "C21 states · SameAgain",
+      "w": 852,
+      "x": 9440,
+      "y": 6212
+    },
+    "ServerView.dc.html": {
+      "h": 844,
+      "title": "4. Confirm the order",
+      "w": 390,
+      "x": 1704,
+      "y": -8946
+    },
+    "ServiceRequests.dc.html": {
+      "h": 340,
+      "is_interactive": true,
+      "title": "C14 · ServiceRequests",
+      "w": 390,
+      "x": 6110,
+      "y": 3792
+    },
+    "ServiceRequestsStates.dc.html": {
+      "h": 432,
+      "is_interactive": true,
+      "title": "C14 states · ServiceRequests",
+      "w": 852,
+      "x": 8506,
+      "y": 6212
+    },
+    "SpiceLevel.dc.html": {
+      "h": 520,
+      "is_interactive": true,
+      "title": "C5 · SpiceLevel",
+      "w": 390,
+      "x": 1880,
+      "y": 3792
+    },
+    "SpiceLevelStates.dc.html": {
+      "h": 612,
+      "is_interactive": true,
+      "title": "C5 states · SpiceLevel",
+      "w": 2094,
+      "x": 0,
+      "y": 7024
+    },
+    "StartS1.dc.html": {
+      "h": 844,
+      "title": "S1 · Everything said at once",
+      "w": 390,
+      "x": 0,
+      "y": 19248
+    },
+    "StartS2a.dc.html": {
+      "h": 844,
+      "title": "S2a · Just \"I want ice cream\"",
+      "w": 390,
+      "x": 470,
+      "y": 19248
+    },
+    "StartS2b.dc.html": {
+      "h": 844,
+      "title": "S2b · Added, send it",
+      "w": 390,
+      "x": 940,
+      "y": 19248
+    },
+    "StartS3a.dc.html": {
+      "h": 844,
+      "title": "S3a · Eight people, biryani for five",
+      "w": 390,
+      "x": 1410,
+      "y": 19248
+    },
+    "StartS3b.dc.html": {
+      "h": 844,
+      "title": "S3b · Both plans ready",
+      "w": 390,
+      "x": 1880,
+      "y": 19248
+    },
+    "StartS4a.dc.html": {
+      "h": 844,
+      "title": "S4a · Voice not clear",
+      "w": 390,
+      "x": 2350,
+      "y": 19248
+    },
+    "StartS4b.dc.html": {
+      "h": 844,
+      "title": "S4b · Suggestions not working",
+      "w": 390,
+      "x": 2820,
+      "y": 19248
+    },
+    "StartS5a.dc.html": {
+      "h": 844,
+      "title": "S5a · Eight veg, half Jain",
+      "w": 390,
+      "x": 3290,
+      "y": 19248
+    },
+    "StartS5b.dc.html": {
+      "h": 844,
+      "title": "S5b · All-Jain round for 8",
+      "w": 390,
+      "x": 3760,
+      "y": 19248
+    },
+    "StatusNotice.dc.html": {
+      "h": 260,
+      "is_interactive": true,
+      "title": "C10 · StatusNotice",
+      "w": 390,
+      "x": 4230,
+      "y": 3792
+    },
+    "StatusNoticeStates.dc.html": {
+      "h": 352,
+      "is_interactive": true,
+      "title": "C10 states · StatusNotice",
+      "w": 2094,
+      "x": 2174,
+      "y": 8608
+    },
+    "SweetEnding.dc.html": {
+      "h": 420,
+      "is_interactive": true,
+      "title": "C22 · SweetEnding",
+      "w": 390,
+      "x": 9245,
+      "y": -8991
+    },
+    "SweetEndingStates.dc.html": {
+      "h": 512,
+      "is_interactive": true,
+      "title": "C22 states · SweetEnding",
+      "w": 1266,
+      "x": 5015,
+      "y": -6387
+    },
+    "TableVote.dc.html": {
+      "h": 440,
+      "is_interactive": true,
+      "title": "C20 · TableVote",
+      "w": 390,
+      "x": 5015,
+      "y": -8991
+    },
+    "TableVoteStates.dc.html": {
+      "h": 532,
+      "is_interactive": true,
+      "title": "C20 states · TableVote",
+      "w": 852,
+      "x": 8121,
+      "y": -7771
+    },
+    "Tasting.dc.html": {
+      "h": 844,
+      "title": "9. Guide, tasting under budget",
+      "w": 390,
+      "x": 1704,
+      "y": -7682
+    },
+    "ThaliBuilder.dc.html": {
+      "h": 600,
+      "is_interactive": true,
+      "title": "C27 · ThaliBuilder",
+      "w": 390,
+      "x": 12220,
+      "y": 3792
+    },
+    "ThaliBuilderStates.dc.html": {
+      "h": 692,
+      "is_interactive": true,
+      "title": "C27 states · ThaliBuilder",
+      "w": 852,
+      "x": 13996,
+      "y": 6392
+    },
+    "TodaysSpecial.dc.html": {
+      "h": 480,
+      "is_interactive": true,
+      "title": "C24 · TodaysSpecial",
+      "w": 390,
+      "x": 10810,
+      "y": 3792
+    },
+    "TodaysSpecialStates.dc.html": {
+      "h": 572,
+      "is_interactive": true,
+      "title": "C24 states · TodaysSpecial",
+      "w": 1266,
+      "x": 13478,
+      "y": 5580
+    },
+    "TwoUpDocked.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D2 · Explore above, round docked below",
+      "w": 390,
+      "x": 470,
+      "y": 9680
+    },
+    "TwoUpInterrupt.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D4 · Interrupt and recover",
+      "w": 390,
+      "x": 1410,
+      "y": 9680
+    },
+    "TwoUpSheet.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D3 · Bottom sheet over the menu",
+      "w": 390,
+      "x": 940,
+      "y": 9680
+    },
+    "TwoUpStack.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "D1 · Answers stack up",
+      "w": 390,
+      "x": 0,
+      "y": 9680
+    },
+    "WaiterVoice.dc.html": {
+      "h": 390,
+      "is_interactive": true,
+      "title": "C1 · WaiterVoice",
+      "w": 390,
+      "x": 0,
+      "y": 3792
+    },
+    "WaiterVoiceStates.dc.html": {
+      "h": 482,
+      "is_interactive": true,
+      "title": "C1 states · WaiterVoice",
+      "w": 2094,
+      "x": 0,
+      "y": 5580
+    },
+    "WelcomeBack.dc.html": {
+      "h": 420,
+      "is_interactive": true,
+      "title": "C28 · WelcomeBack",
+      "w": 390,
+      "x": 8775,
+      "y": -8991
+    },
+    "WelcomeBackStates.dc.html": {
+      "h": 512,
+      "is_interactive": true,
+      "title": "C28 states · WelcomeBack",
+      "w": 852,
+      "x": 7707,
+      "y": -6387
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-17T23:05:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "row1",
+    "row2",
+    "howto",
+    "row3",
+    "specWaiterVoice",
+    "specChoiceChips",
+    "specPartySize",
+    "specDietMix",
+    "specSpiceLevel",
+    "specBudgetPicker",
+    "specDishCard",
+    "specDishCompare",
+    "specOrderTray",
+    "specStatusNotice",
+    "row4",
+    "genuiHowto",
+    "dirTwoUpStack",
+    "dirTwoUpDocked",
+    "dirTwoUpSheet",
+    "dirTwoUpInterrupt",
+    "row5",
+    "row6",
+    "specDrinkPairing",
+    "specProteinGoal",
+    "specKitchenTracker",
+    "specServiceRequests",
+    "specFeedbackPulse",
+    "specBillSplit",
+    "specFlavourCraving",
+    "specOccasion",
+    "specInAHurry",
+    "specTableVote",
+    "specSameAgain",
+    "specSweetEnding",
+    "specPortionPlanner",
+    "specTodaysSpecial",
+    "specPopularNow",
+    "specKidsPlate",
+    "specThaliBuilder",
+    "specWelcomeBack",
+    "specParcelLeftovers",
+    "specLanguageSwitch",
+    "specDishExplainer",
+    "specChangeOrder",
+    "shape-mtyzqd",
+    "row7",
+    "d1Transition",
+    "rowFlow",
+    "flowBridges",
+    "rowAside",
+    "asideWhy",
+    "rowBranch",
+    "branchRules",
+    "rowMap",
+    "rowStarts",
+    "rowMore",
+    "startRules",
+    "moreRules",
+    "rowCases0",
+    "arrG1a",
+    "arrG1b",
+    "arrG2a",
+    "arrG2b",
+    "arrG3a",
+    "arrG3b",
+    "casesNote0",
+    "rowCases1",
+    "arrG4a",
+    "arrG4b",
+    "arrG5a",
+    "arrG5b",
+    "arrG6a",
+    "arrG6b",
+    "casesNote1",
+    "rowCases2",
+    "arrG7a",
+    "arrG7b",
+    "arrG8a",
+    "arrG8b",
+    "arrG9a",
+    "arrG9b",
+    "casesNote2"
+  ],
+  "notes": {
+    "arrG1a": {
+      "kind": "arrow",
+      "x": 5518,
+      "x2": 5582,
+      "y": 20555,
+      "y2": 20555
+    },
+    "arrG1b": {
+      "kind": "arrow",
+      "x": 5988,
+      "x2": 6052,
+      "y": 20555,
+      "y2": 20555
+    },
+    "arrG2a": {
+      "kind": "arrow",
+      "x": 7128,
+      "x2": 7192,
+      "y": 20555,
+      "y2": 20555
+    },
+    "arrG2b": {
+      "kind": "arrow",
+      "x": 7598,
+      "x2": 7662,
+      "y": 20555,
+      "y2": 20555
+    },
+    "arrG3a": {
+      "kind": "arrow",
+      "x": 8738,
+      "x2": 8802,
+      "y": 20555,
+      "y2": 20555
+    },
+    "arrG3b": {
+      "kind": "arrow",
+      "x": 9208,
+      "x2": 9272,
+      "y": 20555,
+      "y2": 20555
+    },
+    "arrG4a": {
+      "kind": "arrow",
+      "x": 5518,
+      "x2": 5582,
+      "y": 21955,
+      "y2": 21955
+    },
+    "arrG4b": {
+      "kind": "arrow",
+      "x": 5988,
+      "x2": 6052,
+      "y": 21955,
+      "y2": 21955
+    },
+    "arrG5a": {
+      "kind": "arrow",
+      "x": 7128,
+      "x2": 7192,
+      "y": 21955,
+      "y2": 21955
+    },
+    "arrG5b": {
+      "kind": "arrow",
+      "x": 7598,
+      "x2": 7662,
+      "y": 21955,
+      "y2": 21955
+    },
+    "arrG6a": {
+      "kind": "arrow",
+      "x": 8738,
+      "x2": 8802,
+      "y": 21955,
+      "y2": 21955
+    },
+    "arrG6b": {
+      "kind": "arrow",
+      "x": 9208,
+      "x2": 9272,
+      "y": 21955,
+      "y2": 21955
+    },
+    "arrG7a": {
+      "kind": "arrow",
+      "x": 5518,
+      "x2": 5582,
+      "y": 23355,
+      "y2": 23355
+    },
+    "arrG7b": {
+      "kind": "arrow",
+      "x": 5988,
+      "x2": 6052,
+      "y": 23355,
+      "y2": 23355
+    },
+    "arrG8a": {
+      "kind": "arrow",
+      "x": 7128,
+      "x2": 7192,
+      "y": 23355,
+      "y2": 23355
+    },
+    "arrG8b": {
+      "kind": "arrow",
+      "x": 7598,
+      "x2": 7662,
+      "y": 23355,
+      "y2": 23355
+    },
+    "arrG9a": {
+      "kind": "arrow",
+      "x": 8738,
+      "x2": 8802,
+      "y": 23355,
+      "y2": 23355
+    },
+    "arrG9b": {
+      "kind": "arrow",
+      "x": 9208,
+      "x2": 9272,
+      "y": 23355,
+      "y2": 23355
+    },
+    "asideWhy": {
+      "fill": "gray",
+      "text": "Why these are set aside\n\nPicked on what a guest at the table needs, not on the current build. They stay here, untouched, in case the new setup changes the picture.\n\n• TableVote: needs every phone at the table joined and in sync. Most tables decide out loud, and ChoiceChips covers a quick pick.\n• FeedbackPulse: helps the owner more than the guest. Rating a dish mid-meal interrupts; it fits better after the bill.\n• BillSplit: only matters once payment happens in the app.\n• FlavourCraving: overlaps ChoiceChips plus DishCard. \"Something tangy\" can be a chip question that lands on dish cards.\n• InAHurry: needs prep-time data most menus don't have. \"We're in a rush\" works as a chip plus a note to staff.\n• Occasion: rare, and the useful part (tell the staff it's a birthday) is a ServiceRequests ask.\n• ParcelLeftovers: comes at the very end when staff are already at the table. Packing is a ServiceRequests ask.\n• LanguageSwitch: language is a setting of the waiter's voice, not a turn in the chat. WaiterVoice already handles it.\n• WelcomeBack: needs guest sign-in and visit history, which a scan-and-talk menu doesn't have.\n• SweetEnding: a dessert nudge is one or two DishCards with the waiter's line on top.\n\nKept although rated lower: ProteinGoal (asked to keep) and BudgetPicker (the copy and visual worked).",
+      "w": 320,
+      "x": 4595,
+      "y": -8991
+    },
+    "branchRules": {
+      "fill": "purple",
+      "text": "How the branches work\n\nA · Make it milder. Instant, because heat is a fact on every dish. Only the hot dishes change. A dish with a milder twin is swapped; one the kitchen can tone down gets a note instead. Dishes that were already mild say so. Each line wears a heat tag, the price change shows next to the total, and Undo puts the old round back.\n\nB · A bit cheaper. \"Cheaper\" can mean several things, so Tablesay offers up to three ways with the saving and new total on each, all at today's menu prices. One tap applies it with Undo. Exact cap: \"Set an exact budget\".\n\nC · The way out to the full menu. A Menu button sits in the header on every screen, not only when a suggestion fails. The menu opens as a sheet over the conversation, filtered to the table's diets by default (one tap shows everything). Suggested dishes say \"In your round\", and anything added joins that same round. Closing it lands you back where you were.\n\nD · Deciding without seeing the plate. Every suggested dish shows its photo, three taste words and the portion. Tap a line to open a bigger photo, why it was picked and \"Show me others\". Photos must be the restaurant's own. Where one is missing, show the taste words and portion with no picture, never a generated image.\n\nPhoto tiles here are stand-ins. Dish names and prices are examples.",
+      "w": 390,
+      "x": 1880,
+      "y": 14600
+    },
+    "casesNote0": {
+      "text": "How to read this row\n\nEach screen shows the guest’s words, Tablesay’s line, then the real component from the C row, imported live. Arrows go left to right in the order a guest meets them.\n\nG1 · A regular comes back\nUses WelcomeBack, KitchenTracker, SameAgain.\n\nG2 · Lunch break, 30 minutes\nUses InAHurry, PopularNow, KitchenTracker.\n\nG3 · It’s her birthday\nUses Occasion, SweetEnding, StatusNotice.",
+      "w": 390,
+      "x": 9950,
+      "y": 20133
+    },
+    "casesNote1": {
+      "text": "How to read this row\n\nEach screen shows the guest’s words, Tablesay’s line, then the real component from the C row, imported live. Arrows go left to right in the order a guest meets them.\n\nG4 · “What even is this?”\nUses DishExplainer, DishCompare, DishCard.\n\nG5 · A craving, not a dish name\nUses FlavourCraving, TodaysSpecial, DrinkPairing.\n\nG6 · A gym-goer and his son, 2 people\nUses ProteinGoal, KidsPlate, PortionPlanner. Each answer folds into a one-line summary of the same component, and a “Round so far” bar grows above the mic as plates are added.",
+      "w": 390,
+      "x": 9950,
+      "y": 21533
+    },
+    "casesNote2": {
+      "text": "How to read this row\n\nEach screen shows the guest’s words, Tablesay’s line, then the real component from the C row, imported live. Arrows go left to right in the order a guest meets them.\n\nG7 · Mid-meal: water, a sold-out dish, a change\nUses ServiceRequests, StatusNotice, ChangeOrder.\n\nG8 · Wrapping up\nUses FeedbackPulse, BillSplit, ParcelLeftovers.\n\nG9 · Switching language, deciding together\nUses LanguageSwitch, TableVote, ThaliBuilder.",
+      "w": 390,
+      "x": 9950,
+      "y": 22933
+    },
+    "d1Transition": {
+      "fill": "purple",
+      "text": "After both answers: how the hand-off works\n\nA. The diet card folds into a tick row like the first (160 ms). Tablesay asks one thing: suggest a round, or tell me more. Spice and budget turn optional.\n\nB. Suggest: the two tick rows merge into one summary chip and slide up (200 ms). Skeleton lines take the tray's place at its final height, so nothing jumps. The settled answers go to the model as one turn; nothing is asked again.\n\nC. The tray replaces the skeletons, one line at a time (70 ms apart). The total settles once. Chips change the round without starting over.\n\nD. After Send: the round shrinks to one \"sent\" row at the top (200 ms), and \"Onto the mains?\" rises into the middle with quick picks. Later parks it until the starters are served.\n\nTell Tablesay more: the mic opens with the chip still on top, and what they say joins the same turn.\n\nRules: the model returns menu ids only; names and prices come from the menu. Over 8 s or an error: keep the chip and offer the menu. Reduced motion: states swap with no movement.",
+      "w": 390,
+      "x": 1410,
+      "y": 11500
+    },
+    "dirTwoUpDocked": {
+      "fill": "purple",
+      "text": "D2 · Explore above, round docked below\n\nWhat's already decided (the order) shrinks into a dark bar docked at the bottom, like a cart. The exploring component gets the whole screen above it.\n\nGood once dishes are being picked: compare, browse, ask more. Choosing a dish makes the bar's count badge pop, so the guest sees it land.\n\nRule: the docked bar only ever holds OrderTray (mini). Tapping it expands the full tray.",
+      "w": 390,
+      "x": 470,
+      "y": 10604
+    },
+    "dirTwoUpInterrupt": {
+      "fill": "purple",
+      "text": "D4 · Interrupt and recover\n\nWhen something breaks the plan (sold out, allergy, a staff handoff), StatusNotice takes the top spot and the fix sits right under it, already filled in. The guest never hits a dead end.\n\nGood for: sold out → closest DishCard, allergy → safe DishCompare, budget overshoot → cheaper swap.\n\nRule: the notice never sits alone. Always pair it with the component that resolves it.",
+      "w": 390,
+      "x": 1410,
+      "y": 10604
+    },
+    "dirTwoUpSheet": {
+      "fill": "purple",
+      "text": "D3 · Bottom sheet over the menu\n\nThe guest stays on the menu. Tablesay slides up a sheet holding the settled answer (top) and the one question he still needs (below). Swipe down and the menu is right there.\n\nGood for guests who browse first and talk second, and for quick refinements mid-meal (\"make the next round cheaper\").\n\nRule: one confirmed row plus one active component per sheet. More than that, use D1.",
+      "w": 390,
+      "x": 940,
+      "y": 10604
+    },
+    "dirTwoUpStack": {
+      "fill": "purple",
+      "text": "D1 · Answers stack up\n\nEach answer folds into a one-line summary with a green tick and stacks above the next question. The active component always sits right under the waiter's line.\n\nGood for the guided start (people → diet → spice → budget). The progress bar shows how many questions are left, so it never feels endless.\n\nRule: at most 3 summary rows; older ones merge into a single \"4 people · 2 veg · mild\" row.",
+      "w": 390,
+      "x": 0,
+      "y": 10604
+    },
+    "flowBridges": {
+      "text": "How one step hands over to the next\n\nOne rule: the screen is a single conversation that only grows downward. A new card slides in at the bottom (28px rise, 420ms), the feed auto-scrolls, and what came before is pushed up past the top. Nothing is replaced in place, so the guest never loses their place.\n\nAnswered cards fold. When a choice is final, its card shrinks into a green summary row (300ms) with an Edit link. \"Earlier in this order\" pins at the top once things scroll away.\n\nTwo kinds of bridge:\n· Waiting on AI (planning a round, planning mains): Tablesay says what it's doing, then a checklist ticks off the guest's own constraints (Jain, non-veg plated apart) over a skeleton of the coming card. Showing their constraints being honoured turns the wait into trust. Target is under 2.5s; past 6s it says \"Still working\" and offers to stop.\n· Instant choices (diets confirmed, swap picked): there's no loader. The result appears at once, the changed row glows mustard, and a 5s toast offers Undo. Undo restores the exact previous card.\n\nCommit is the only two-step tap. Send arms first (red, a 3s fill bar, \"Not yet\"), then sends. After sending, the round becomes a dark ticket that can still be changed for 2 min.\n\nOnto the mains is not a new screen. When starters reach the kitchen, Tablesay asks below the ticket and keeps the same diets, so round 2 starts already half-answered.\n\nReduced motion: no slides or shimmer, just instant swaps. The toast and Undo stay.",
+      "w": 390,
+      "x": 3290,
+      "y": 13100
+    },
+    "genuiHowto": {
+      "fill": "orange",
+      "text": "How the AI uses these\n\nEach turn the model returns:\n{ \"component\": \"DishCard\", \"props\": { … } }\n\nA turn = WaiterVoice (what Tablesay says) + 0–2 answer components below it.\n\nProps pre-fill from what the guest already said, so they confirm rather than retype.\n\nEvery component fires one event (onSelect, onConfirm, onChange, onAdd, onSend, onAction). That event goes back to the model as the guest's next turn.\n\nProp types are in each sticky and in each component's Tweaks (tsType).",
+      "w": 320,
+      "x": -420,
+      "y": 3792
+    },
+    "howto": {
+      "fill": "orange",
+      "text": "A tidied take on the V3 screens, in the live colours, type and menu prices. Double-click any text to change it, drag things around, or leave a comment on what should change and I'll build it.",
+      "w": 320,
+      "x": -126,
+      "y": -8946
+    },
+    "moreRules": {
+      "fill": "purple",
+      "text": "Notes on these branches\n\nX1 · Budget: preset caps near the current total, a per-person figure, and the exact changes it would make before anything moves. Apply shows Undo.\n\nX2 · Not yet: nothing was sent, so say that first. Ask why with quick chips; \"Someone's still coming\" holds the round for the table.\n\nX3 · Change: the counts open in place. If the new counts don't add up to the table, say so and offer both fixes. If a round exists, it's planned again, with Undo.\n\nX4 · Menu hint: after 20 s with no tap or speech on a suggestion, the Menu button pulses once and a tip points at it. Shown once per table; \"Got it\" dismisses it for good.",
+      "w": 390,
+      "x": 1880,
+      "y": 20712
+    },
+    "row1": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Menu and ordering",
+      "w": 240,
+      "x": 294,
+      "y": -9246
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 3680,
+      "text": "Ask Tablesay",
+      "w": 240,
+      "x": 294,
+      "y": -7982
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "Menu home explorations",
+      "w": 240,
+      "x": 294,
+      "y": -6718
+    },
+    "row4": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Generative UI components, batch 1",
+      "w": 240,
+      "x": 294,
+      "y": -5454
+    },
+    "row5": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Component states and delight",
+      "w": 240,
+      "x": 0,
+      "y": 5280
+    },
+    "row6": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Two on one screen",
+      "w": 240,
+      "x": 0,
+      "y": 9380
+    },
+    "row7": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "D1, after both answers",
+      "w": 240,
+      "x": 0,
+      "y": 11200
+    },
+    "rowAside": {
+      "kind": "title1",
+      "maxW": 4620,
+      "text": "Set aside for now",
+      "w": 240,
+      "x": 5015,
+      "y": -9291
+    },
+    "rowBranch": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Branches off the suggested round",
+      "w": 240,
+      "x": 0,
+      "y": 14300
+    },
+    "rowCases0": {
+      "kind": "title1",
+      "maxW": 4830,
+      "text": "More cases: arriving",
+      "w": 240,
+      "x": 5120,
+      "y": 19833
+    },
+    "rowCases1": {
+      "kind": "title1",
+      "maxW": 4830,
+      "text": "More cases: choosing what to eat",
+      "w": 240,
+      "x": 5120,
+      "y": 21233
+    },
+    "rowCases2": {
+      "kind": "title1",
+      "maxW": 4830,
+      "text": "More cases: during and after the meal",
+      "w": 240,
+      "x": 5120,
+      "y": 22633
+    },
+    "rowFlow": {
+      "kind": "title1",
+      "maxW": 900,
+      "text": "The whole flow: mixed diets to the mains",
+      "w": 240,
+      "x": 0,
+      "y": 12800
+    },
+    "rowMap": {
+      "kind": "title1",
+      "maxW": 2480,
+      "text": "Map: how every screen connects",
+      "w": 240,
+      "x": 0,
+      "y": 15744
+    },
+    "rowMore": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "More branches",
+      "w": 240,
+      "x": 0,
+      "y": 20412
+    },
+    "rowStarts": {
+      "kind": "title1",
+      "maxW": 4620,
+      "text": "How a table starts: five openings",
+      "w": 240,
+      "x": 0,
+      "y": 18948
+    },
+    "shape-mtyzqd": {
+      "h": 4258,
+      "kind": "section",
+      "name": "Old",
+      "w": 11184,
+      "x": -454,
+      "y": -9672
+    },
+    "specBillSplit": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Nice, but limited until payments live in the app.\n\nBillSplit: how the table pays.\n\nProps\n• people: { id, name, initials, own? }[]. 2–6 people; own is their share in \"own\" mode.\n• total: number. Before taxes, from OrderTray.\n• mode: \"equal\" | \"own\"\n• status: \"active\" | \"requested\"\n• fit\n\nEvents\n• onRequest({ mode, shares }). This only asks for the bill; payment happens with staff or the POS.\n\nAI rules\nNames come from GroupSetup when that was used, otherwise initials only. In own mode the shares must add up to total, or fall back to equal. Never take payment details in this component.",
+      "w": 390,
+      "x": 5955,
+      "y": -8431
+    },
+    "specBudgetPicker": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Useful when raised, but few guests volunteer a budget, and asking can feel cheap.\n\nBudgetPicker: a spend cap, per person or for the table.\n\nProps\n• question: string\n• mode: \"perHead\" | \"total\". Match how the guest said it.\n• value: number (₹). Pre-fill from speech.\n• partySize: number. Used for the per-person ↔ total conversion.\n• min, max, step: per-person numbers; scaled ×partySize in total mode.\n• presets: number[]. Per-person quick picks, max 3.\n\nEvents\n• onConfirm({ mode, value, perHead, total })\n\nAI rules\nOnly ask when the guest mentions money or asks for value. Every round you plan after this must stay at or under total.",
+      "w": 390,
+      "x": 2350,
+      "y": 4472
+    },
+    "specChangeOrder": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Answers \"Can we change that? Cancel one Vada Pav?\", which otherwise ends in awkward waiter-to-kitchen calls.\n\nChangeOrder: edit a sent order until the kitchen starts it.\n\nProps\n• items: { id, name, qty, price, state: open | cooking | served }[]. state per line, live from the kitchen.\n• secondsLeft, windowSec: the change window. The ring goes green → amber → red.\n• live: true in the app; ticks every second.\n• pending: Record<id, qty>. Unsaved changes.\n• status: \"editing\" | \"saved\"\n• fit\n\nEvents\n• onSave({ changes }), onStaff()\n\nAI rules\nOpen it for \"change\", \"cancel\", \"one less\", \"add one more to that\". Only open lines are editable; cooking and served lines lock and offer staff. Never cancel anything without the guest tapping Update ticket. After 0:00, hand off to staff.",
+      "w": 390,
+      "x": 14570,
+      "y": 4432
+    },
+    "specChoiceChips": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · The workhorse. Answers most closed questions with no new UI.\n\nChoiceChips: the catch-all answer picker for any closed question (hunger, occasion, hot or cold, starters first, drinks…).\n\nProps\n• question: string\n• options: { id, label, hint? }[]. 2–6 items, labels ≤ 22 chars, hints ≤ 40.\n• mode: \"single\" | \"multi\". Single sends on tap; multi shows Continue.\n• layout: \"stack\" (has hints, ≤ 5 options) | \"wrap\" (short labels, ≤ 8).\n• selected?: string[]. Pre-select what the guest already said.\n• allowSkip: boolean. Shows \"Skip, you choose\".\n\nEvents\n• onSelect({ ids }), onSkip()\n\nAI rules\nUse this when no dedicated component fits. Don't rebuild PartySize, SpiceLevel or BudgetPicker as chips.",
+      "w": 390,
+      "x": 470,
+      "y": 4292
+    },
+    "specDietMix": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Jain, veg and allergies are make-or-break in India, and a safety issue.\n\nDietMix: who eats what, plus allergies.\n\nProps\n• question: string\n• partySize: number. Rows must add up to it; the status line warns when they don't.\n• counts: { veg, nonveg, jain?, vegan?, egg? }. Only veg and non-veg add up to the table. Jain and vegan are part of the veg count, egg only is part of non-veg. Pre-fill from speech (\"one Jain, rest veg\" → veg 4, jain 1).\n• mentioned: (\"jain\" | \"vegan\" | \"egg\")[]. A subset row shows only once a guest has said it; otherwise the card stays at two rows.\n• allergies: string[]. Selected allergy chips.\n• allergyOptions: string[]. The restaurant's allergen list, up to 8.\n• showAllergies: boolean\n\nEvents\n• onConfirm({ counts, allergies })\n\nAI rules\nAny allergy → follow with StatusNotice kind \"allergy\" before sending the order. Jain means no onion, garlic or root veg; only suggest dishes tagged Jain or \"Jain on request\" to those guests. Diet markers: veg green dot, egg amber dot, non-veg red triangle. Never show Jain or vegan unasked.",
+      "w": 390,
+      "x": 1410,
+      "y": 4472
+    },
+    "specDishCard": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Where decisions turn into orders. Highest conversion impact.\n\nDishCard: one recommended dish.\n\nProps\n• variant: \"full\" (a single hero recommendation) | \"compact\" (lists of 2–4).\n• dish: { id, name, price, diet: veg|jain|egg|nonveg, spice: 0–3, temp: hot|cold|room, protein? (g), portion?, tags?[], badge?, image? }\n• reason?: string. Why the waiter picks it, tied to what the guest said. Max 140 chars, full variant only.\n• qty: number. Over 0 shows the in-order stepper.\n\nEvents\n• onAdd({ id, qty }), onMore({ id })\n\nAI rules\nUse only real menu data; never invent prices, protein or tags. badge ≤ 16 chars (Waiter's pick, Best seller, High protein). Use protein when the guest asks for it.",
+      "w": 390,
+      "x": 2820,
+      "y": 4472
+    },
+    "specDishCompare": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Breaks the most common stall: torn between two.\n\nDishCompare: two dishes side by side, when the guest is torn.\n\nProps\n• question: string. Usually \"A or B?\"\n• dishes: [DishLite, DishLite]. { id, name, price, diet, image? }\n• rows: { label, values: [a, b], better?: 0|1 }[]. 3–5 rows; pick what the guest cares about (spice, served, protein, portion, wait time).\n• recommendId?: string. Gets the \"My pick\" badge and the gold border.\n• verdict?: string. One line explaining the pick, using what the guest said.\n\nEvents\n• onChoose({ id })\n\nAI rules\nExactly 2 dishes. Mark better only where it's a fact, such as milder for a mild-only guest.",
+      "w": 390,
+      "x": 3290,
+      "y": 4512
+    },
+    "specDishExplainer": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Answers \"What is this? Is it spicy? How do I eat it?\", asked at every table with first-timers or tourists.\n\nDishExplainer: everything a waiter would explain about one dish.\n\nProps\n• dish: { id, name, price, diet }\n• ingredients: { name, color }[]. 3–7, from the recipe card.\n• taste: { tangy, sweet, spicy, crunchy }, each 0–5.\n• portion: { count, unit, size }, e.g. 6 puris, \"about palm-size\".\n• howTo: string[]. 2–3 short steps in the kitchen's own words.\n• altLabel: the secondary ask, chosen by the AI (\"Something milder?\", \"Make it less spicy?\").\n• fit\n\nEvents\n• onAdd({ id }), onAlt({ id })\n\nAI rules\nShow it when the guest asks \"what is…\", hesitates on a dish, or says they're new. Taste numbers and ingredients come from the kitchen, never guessed. Keep howTo friendly, never condescending.",
+      "w": 390,
+      "x": 14100,
+      "y": 4552
+    },
+    "specDrinkPairing": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · A drink with nearly every order is easy revenue for the restaurant.\n\nDrinkPairing: one drink suggestion round, tied to a dish they just added.\n\nProps\n• forDish: string. The dish it pairs with.\n• drinks: { id, name, price, note, liquid, fizz? }[]. 2–3 items from the real menu; liquid is the drink's colour.\n• selectedId?: string\n• qty: number. Usually partySize.\n• status: \"active\" | \"confirmed\"\n• fit: boolean\n\nEvents\n• onSelect({ id, qty }), onSkip(), onEdit()\n\nAI rules\nOffer once per round, right after a main is added, never before food is chosen. note says why it goes with the dish, ≤ 45 chars. \"Just water\" always stays an option.",
+      "w": 390,
+      "x": 4700,
+      "y": 4312
+    },
+    "specFeedbackPulse": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · High value for the owner, low for the guest. Easy to make annoying.\n\nFeedbackPulse: a quick rating for one dish.\n\nProps\n• dish: string\n• rating: 0–5. 0 means not rated yet.\n• status: \"active\" | \"sent\"\n• fit\n\nEvents\n• onSend({ rating, tags }). Tags change with the rating: fix-it tags for 1–2, praise for 4–5.\n\nAI rules\nAsk about one dish only, 10+ minutes after it's served, and never more than once per round. A rating of 1–2 also alerts staff, and the thank-you copy says someone may check in. Never ask while the guest is mid-question.",
+      "w": 390,
+      "x": 5485,
+      "y": -8531
+    },
+    "specFlavourCraving": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Good for vague guests, but overlaps ChoiceChips plus DishCard.\n\nFlavourCraving: for guests who don't know a dish name, only a mood (\"something tangy\").\n\nProps\n• question: string\n• selected: (\"tangy\"|\"spicy\"|\"sweet\"|\"crunchy\"|\"creamy\"|\"smoky\")[]. Max 2; pre-fill from speech.\n• hints: Record<\"a+b\", string>. The waiter line for each pair (ids sorted, joined with +).\n• status, fit\n\nEvents\n• onConfirm({ flavours }), onEdit()\n\nAI rules\nUse it early when the guest is vague. Follow with 2–3 compact DishCards that match. Write hints from the real menu; never name a dish that isn't on it.",
+      "w": 390,
+      "x": 6425,
+      "y": -8431
+    },
+    "specInAHurry": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Strong for office lunches; depends on prep-time data.\n\nInAHurry: a time budget that filters dishes by prep time.\n\nProps\n• question: string\n• minutes: 15 | 30 | 60 (60 = no rush)\n• fits: { 15, 30, 60 }. How many dishes fit each window, worked out from kitchen prep times.\n• status, fit\n\nEvents\n• onConfirm({ minutes }), onEdit()\n\nAI rules\nShow it when the guest mentions a meeting, a train or a lunch break. Every later recommendation must fit the window; flag slow dishes in DishCard tags (\"20 min\").",
+      "w": 390,
+      "x": 6895,
+      "y": -8511
+    },
+    "specKidsPlate": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Families are a big share of tables, and kid-safe picks are hard to find on a regular menu.\n\nKidsPlate: kid-safe picks with playful names and parent notes.\n\nProps\n• kids: number. From PartySize.\n• items: { id, name, funName, price, note }[]. 2–4 kid-safe menu items.\n• picked: Record<id, qty>\n• fit\n\nEvents\n• onConfirm({ items, noChilli, cutSmall }). The two notes go to the kitchen.\n\nAI rules\nShow it right after PartySize when kids > 0. funName is decoration; always show the real dish name too. Default \"No chilli at all\" on.",
+      "w": 390,
+      "x": 11750,
+      "y": 4392
+    },
+    "specKitchenTracker": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Cuts the \"where is our food\" calls, but only works if the kitchen system feeds it live.\n\nKitchenTracker: shows where the order is after it's sent. Replaces \"is our food coming?\".\n\nProps\n• stage: \"received\" | \"cooking\" | \"plating\" | \"coming\" | \"served\". Driven by the kitchen system, never guessed.\n• eta: number (min)\n• dish: string. The dish named in the cooking line.\n• items: string[]\n• fit\n\nEvents\n• onNudge(). Lets the guest nudge the kitchen once; the button then reads \"Nudged\".\n\nAI rules\nShow it pinned (D2 dock position) after OrderTray is sent. Update it in place; never stack two. At \"served\", follow up later with FeedbackPulse.",
+      "w": 390,
+      "x": 5640,
+      "y": 4232
+    },
+    "specLanguageSwitch": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Matters in Mumbai, but WaiterVoice's language option covers most of it.\n\nLanguageSwitch: change the language mid-conversation without losing anything.\n\nProps\n• current: language code\n• languages: { code, native, english, greeting }[]. Only the languages Tablesay actually speaks here.\n• keepCount: number. Items already ordered, so the guest knows nothing is lost.\n• fit\n\nEvents\n• onChange({ code }). From then on every component renders in that language.\n\nAI rules\nShow it when the guest switches language mid-sentence, or says \"Hindi mein bolo\". Native script first, English name under it.",
+      "w": 390,
+      "x": 8305,
+      "y": -8611
+    },
+    "specOccasion": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Rare, but memorable when it happens, and drives dessert sales.\n\nOccasion: picks up celebrations so the staff can make them special.\n\nProps\n• question: string\n• kind: \"birthday\" | \"anniversary\" | \"date\" | \"team\" | \"none\" | \"\"\n• name: string. Who it's for; the guest can type it.\n• candle: boolean. A candle on the dessert.\n• status, fit\n\nEvents\n• onConfirm({ kind, name, candle }), onEdit()\n\nAI rules\nAsk only if the guest hints at it (\"it's her birthday\") or the booking says so. A birthday or anniversary with candle: true becomes a staff task; confirm it with StatusNotice kind \"waiter\". Never ask for ages or dates.",
+      "w": 390,
+      "x": 7365,
+      "y": -8451
+    },
+    "specOrderTray": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Essential. The review step that prevents wrong orders.\n\nOrderTray: the planned round or cart, ready to send.\n\nProps\n• title: string (\"Here is your round\", \"Your order so far\")\n• items: { id, name, qty, price, diet, note? }[]. note holds kitchen instructions (\"One made Jain-style\", \"Mild\").\n• partySize: number. Shows the per-person figure.\n• table: string. From the QR scan.\n• status: \"draft\" | \"sent\"\n\nEvents\n• onSend({ items, total }), onEdit()\n\nAI rules\nAlways show it before sending; never send without the guest tapping Send. Put diet and spice requests in note so the kitchen sees them. Taxes aren't included, and the per-person figure says so.",
+      "w": 390,
+      "x": 3760,
+      "y": 4432
+    },
+    "specParcelLeftovers": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · Kind and cuts waste, with a small takeaway upsell. It comes up late in the meal.\n\nParcelLeftovers: packs what's left and adds takeaway.\n\nProps\n• leftovers: { id, name }[]. Dishes still on the table.\n• takeaway: { id, name, price }[]. 2–3 that travel well.\n• boxCharge: number. 0 hides it.\n• status: \"active\" | \"packed\"\n• fit\n\nEvents\n• onPack({ leftovers, takeaway })\n\nAI rules\nOffer it when the bill is asked for, or when PortionPlanner showed over 140%. Never suggest packing food a guest is still eating.",
+      "w": 390,
+      "x": 7835,
+      "y": -8411
+    },
+    "specPartySize": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Shapes every later recommendation, but often already said out loud, so it gets skipped.\n\nPartySize: how many are eating.\n\nProps\n• question: string\n• count: number (1–max). Pre-fill from speech (\"we're four\" → 4).\n• kids: number (0–count). Kids get smaller portions.\n• showKids: boolean. Hide it when the guest is clearly an adults-only group.\n• max: number. Default 20; above that, hand off to staff with StatusNotice kind \"waiter\".\n\nEvents\n• onConfirm({ count, kids })\n\nAI rules\nSkip this entirely when the count is already known. Its output feeds DietMix.partySize, BudgetPicker.partySize and OrderTray.partySize.",
+      "w": 390,
+      "x": 940,
+      "y": 4272
+    },
+    "specPopularNow": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Real social proof that helps first-timers choose fast.\n\nPopularNow: the top 3 dishes ordered here in the last N minutes.\n\nProps\n• items: { id, name, price, count }[]. Live from the POS; sorted for you.\n• windowMin: number\n• added: string[]\n• fit\n\nEvents\n• onAdd({ id })\n\nAI rules\nUse it for \"what's good here?\" or a guest who stalls. Counts must come from real orders at this restaurant. Hide it during quiet hours when counts are under 3.",
+      "w": 390,
+      "x": 11280,
+      "y": 4252
+    },
+    "specPortionPlanner": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Answers the question guests ask a waiter most: will this be enough?\n\nPortionPlanner: checks whether the planned food fills the table.\n\nProps\n• partySize: number\n• items: { id, name, qty, serves }[]. serves = how many people one plate fills, from the kitchen (snacks are 0.5).\n• hunger: \"light\" | \"regular\" | \"hungry\"\n• suggestId: the item to add when short.\n• fit\n\nEvents\n• onChange({ items, coverage }). Coverage 1 = everyone fed.\n\nAI rules\nShow it whenever the guest asks \"is this enough?\" or a group order looks thin. Under 85%, the fix button adds the suggested item. Over 140%, mention ParcelLeftovers rather than removing food.",
+      "w": 390,
+      "x": 10340,
+      "y": 4472
+    },
+    "specProteinGoal": {
+      "fill": "teal",
+      "text": "Value ★★☆☆☆ 2/5 · A niche ask that ChoiceChips covers, and it needs real nutrition data to be honest.\n\nProteinGoal: for guests who ask for protein, gym-goers, or \"something filling\".\n\nProps\n• question: string\n• goal: \"light\" | \"balanced\" | \"packed\"\n• diet: \"veg\" | \"jain\" | \"egg\" | \"nonveg\". The strictest diet at the table, from DietMix; it changes the protein-source line.\n• grams: { light, balanced, packed }. Per-person labels worked out from real menu data.\n• status, fit\n\nEvents\n• onConfirm({ goal }), onEdit()\n\nAI rules\nOnly show it when the guest mentions protein, fitness or fullness. Never invent gram numbers: pass grams from the menu's nutrition data, or labels without numbers.",
+      "w": 390,
+      "x": 5170,
+      "y": 4342
+    },
+    "specSameAgain": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Street-food tables order in rounds. One tap means easy repeat revenue.\n\nSameAgain: one-tap reorder for round 2 onwards.\n\nProps\n• lastRound: { id, name, qty, price }[]. Copied from the last sent OrderTray.\n• round: number\n• status: \"active\" | \"sent\"\n• fit\n\nEvents\n• onSend({ items, total }), onOther(). \"Something new\" goes back to discovery.\n\nAI rules\nOffer it when the guest says \"same again\", \"one more round\", or orders a repeat item. Leave the quantities as they were; the guest edits. Still check budget and allergies before sending.",
+      "w": 390,
+      "x": 9400,
+      "y": 4292
+    },
+    "specServiceRequests": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Cheap to build and used all meal long. Needs a staff-side app.\n\nServiceRequests: one-tap asks that don't need a conversation.\n\nProps\n• question: string\n• options: { id: water | napkins | cutlery | chutney | staff | bill, label }[]. Up to 6; the icon comes from id.\n• sent: string[]. Requests already on the way.\n• fit\n\nEvents\n• onRequest({ id, on }). on: false means cancelled.\n\nAI rules\nShow it when the guest says \"can we get…\", or as a quiet card mid-meal. bill should lead into BillSplit. staff hands off to a person, so confirm with StatusNotice kind \"waiter\".",
+      "w": 390,
+      "x": 6110,
+      "y": 4212
+    },
+    "specSpiceLevel": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Asked at nearly every table, and the most delightful one, but chips could do the bare job.\n\nSpiceLevel: heat level and hot or cold food.\n\nProps\n• question: string\n• level: 0 Mild | 1 Medium | 2 Spicy | 3 Fire\n• showTemperature: boolean. Shows the Hot / Cool / Either row.\n• temperature: \"hot\" | \"cold\" | \"any\"\n\nEvents\n• onChange({ level, temperature }). Fires on every tap; no Continue button.\n\nAI rules\nFor a mixed table, plan to the mildest guest and offer chutney on the side. Hide temperature unless the guest raised it or the weather or menu makes it relevant.",
+      "w": 390,
+      "x": 1880,
+      "y": 4392
+    },
+    "specStatusNotice": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · Safety and recovery: allergies, sold out, handoff to staff.\n\nStatusNotice: alerts, confirmations and handoffs to staff.\n\nProps\n• kind: \"allergy\" (alert, red) | \"sent\" (green) | \"waiter\" (a staff member is coming) | \"unavailable\" (sold out, with a swap) | \"info\"\n• title: string, ≤ 40 chars\n• body: string, ≤ 160 chars\n• actions?: { id, label, primary? }[]. 0–2 buttons.\n\nEvents\n• onAction({ id })\n\nAI rules\nAlways show kind \"allergy\" when DietMix reports allergies; it never auto-dismisses. Use \"waiter\" for anything the AI can't decide safely (medical, large groups, complaints). Use \"unavailable\" with a swap action that leads into DishCard.",
+      "w": 390,
+      "x": 4230,
+      "y": 4132
+    },
+    "specSweetEnding": {
+      "fill": "teal",
+      "text": "Value ★★★☆☆ 3/5 · A decent upsell, shown once per visit.\n\nSweetEnding: a dessert nudge that respects how full the guest is.\n\nProps\n• fullness: \"stuffed\" | \"little\" | \"plenty\"\n• desserts: { stuffed, little, plenty }. Each is { id, name, price, note }[], 1–2 from the real menu.\n• fit\n\nEvents\n• onAdd({ id }), onPass()\n\nAI rules\nShow it once, after the last main is served, never before. \"Stuffed\" always gets something small and shareable. \"I am done, thanks\" ends the upsell for the visit.",
+      "w": 390,
+      "x": 9245,
+      "y": -8491
+    },
+    "specTableVote": {
+      "fill": "teal",
+      "text": "Value ★★☆☆☆ 2/5 · Fun, but needs several phones synced. Most tables just decide out loud.\n\nTableVote: settles a group debate. Each person votes from their own phone.\n\nProps\n• question: string\n• options: { id, name, votes: personId[] }[]. 2–4 options.\n• people: { id, initials }[]. Everyone who joined the table session.\n• me: personId. This phone's person.\n• fit\n\nEvents\n• onVote({ id }), onClose({ winner }). A null winner means a tie.\n\nAI rules\nUse it when two or more people disagree out loud, or from GroupSetup. Votes sync live. On a tie, suggest half portions of both instead of picking for them.",
+      "w": 390,
+      "x": 5015,
+      "y": -8471
+    },
+    "specThaliBuilder": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Turns several small choices into one fixed-price decision.\n\nThaliBuilder: build a set meal slot by slot.\n\nProps\n• title, price (fixed base)\n• slots: { id, label, optional?, options: { id, name, color, extra? }[] }[]. 3–4 slots; \"bread\" fills the centre; extra adds to the price.\n• picks: Record<slotId, optionId>\n• fit\n\nEvents\n• onConfirm({ picks, total })\n\nAI rules\nOffer it to solo diners and office lunches, or when the guest says \"something complete\". Options and add-on prices come from the menu. Optional slots can be left empty.",
+      "w": 390,
+      "x": 12220,
+      "y": 4472
+    },
+    "specTodaysSpecial": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · Creates urgency and sells what the kitchen wants to move.\n\nTodaysSpecial: a limited dish with a live count.\n\nProps\n• name, price, story (≤ 140 chars, from the kitchen), diet, image?\n• left, total: live from the kitchen. The bar shows how many are gone.\n• ribbon: \"Today only\" by default.\n• fit\n\nEvents\n• onAdd({ qty }). Holds one for the guest.\n\nAI rules\nShow it once per visit, early, never as an interruption. The count must be real: never fake scarcity. At left 0 it shows sold out on its own, so drop it from later turns.",
+      "w": 390,
+      "x": 10810,
+      "y": 4352
+    },
+    "specWaiterVoice": {
+      "fill": "teal",
+      "text": "Value ★★★★★ 5/5 · The core of the product. Every turn needs it.\n\nWaiterVoice: the waiter's spoken turn. Opens every turn.\n\nProps\n• state: \"speaking\" | \"listening\" | \"thinking\" | \"idle\". Mirror the voice engine live.\n• message: string. What the waiter says. One question at a time, max ~140 chars.\n• transcript?: string. What the guest just said. Leave it out on the first turn.\n• lang: \"EN\" | \"ES\" | \"HI\". Match the guest's language.\n\nEvents\n• onMicTap({ listening })\n\nAI rules\nExactly one per turn, always on top. The question goes in message; the way to answer it goes in the component below (chips, steppers, cards). Never ask something the guest has already said.",
+      "w": 390,
+      "x": 0,
+      "y": 4262
+    },
+    "specWelcomeBack": {
+      "fill": "teal",
+      "text": "Value ★★★★☆ 4/5 · The most \"best waiter\" moment there is, but it needs returning-guest sign-in.\n\nWelcomeBack: greets a known guest and offers their usual.\n\nProps\n• name: the first name the guest saved.\n• daysSince, visits: numbers.\n• usual: { id, name, qty, price, note? }[]. Their most frequent order.\n• status: \"active\" | \"sent\"\n• fit\n\nEvents\n• onSend({ items, total }), onOther()\n\nAI rules\nOnly for guests who opted in to being remembered. Never show it on a shared phone without confirming who's holding it. \"Something new\" goes into normal discovery.",
+      "w": 390,
+      "x": 8775,
+      "y": -8491
+    },
+    "startRules": {
+      "fill": "purple",
+      "text": "How each opening is steered\n\nS1 · Said it all: show what was heard as chips, add named items (the chaas) straight to the round, ask nothing, go to Planning.\n\nS2 · One person, one craving: no table questions. Show the matching dishes with photos, one tap adds, then send. Party size only comes up if they ask for more.\n\nS3 · Split table: two plans side by side. What they already know (biryani) is filled at once with a portion tip; the open part (veg) loads below. One total, and they choose to send together or biryani first.\n\nS4 · Errors: keep whatever was understood and ask only for the gap. If suggestions fail, say so plainly and fall back to the menu's most-ordered dishes for their diets, which needs no AI. Try again and Call a waiter stay one tap away.\n\nS5 · Mostly Jain: ask the one question that changes every dish (all Jain or split) before planning, then mark Jain on every line.",
+      "w": 390,
+      "x": 4230,
+      "y": 19248
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "DishDetail.dc.html",
+    "OrderSheet.dc.html",
+    "ServerView.dc.html",
+    "AllergyHold.dc.html",
+    "GuideStart.dc.html",
+    "Discovery.dc.html",
+    "Compare.dc.html",
+    "Tasting.dc.html",
+    "OnlyOneMild.dc.html",
+    "DirectOrder.dc.html",
+    "GroupSetup.dc.html",
+    "GroupPlan.dc.html",
+    "MainB.dc.html",
+    "MainC.dc.html",
+    "MainD.dc.html",
+    "MainE.dc.html",
+    "MainF.dc.html",
+    "MainG.dc.html",
+    "WaiterVoice.dc.html",
+    "ChoiceChips.dc.html",
+    "PartySize.dc.html",
+    "DietMix.dc.html",
+    "SpiceLevel.dc.html",
+    "BudgetPicker.dc.html",
+    "DishCard.dc.html",
+    "DishCompare.dc.html",
+    "OrderTray.dc.html",
+    "StatusNotice.dc.html",
+    "WaiterVoiceStates.dc.html",
+    "ChoiceChipsStates.dc.html",
+    "PartySizeStates.dc.html",
+    "DietMixStates.dc.html",
+    "SpiceLevelStates.dc.html",
+    "BudgetPickerStates.dc.html",
+    "DishCardStates.dc.html",
+    "DishCompareStates.dc.html",
+    "OrderTrayStates.dc.html",
+    "StatusNoticeStates.dc.html",
+    "TwoUpStack.dc.html",
+    "TwoUpDocked.dc.html",
+    "TwoUpSheet.dc.html",
+    "TwoUpInterrupt.dc.html",
+    "DrinkPairing.dc.html",
+    "ProteinGoal.dc.html",
+    "KitchenTracker.dc.html",
+    "ServiceRequests.dc.html",
+    "FeedbackPulse.dc.html",
+    "BillSplit.dc.html",
+    "KitchenTrackerStates.dc.html",
+    "DrinkPairingStates.dc.html",
+    "FeedbackPulseStates.dc.html",
+    "BillSplitStates.dc.html",
+    "ServiceRequestsStates.dc.html",
+    "ProteinGoalStates.dc.html",
+    "FlavourCraving.dc.html",
+    "Occasion.dc.html",
+    "InAHurry.dc.html",
+    "TableVote.dc.html",
+    "SameAgain.dc.html",
+    "SweetEnding.dc.html",
+    "FlavourCravingStates.dc.html",
+    "OccasionStates.dc.html",
+    "SameAgainStates.dc.html",
+    "InAHurryStates.dc.html",
+    "TableVoteStates.dc.html",
+    "SweetEndingStates.dc.html",
+    "PortionPlanner.dc.html",
+    "TodaysSpecial.dc.html",
+    "PopularNow.dc.html",
+    "KidsPlate.dc.html",
+    "ThaliBuilder.dc.html",
+    "WelcomeBack.dc.html",
+    "ParcelLeftovers.dc.html",
+    "LanguageSwitch.dc.html",
+    "PortionPlannerStates.dc.html",
+    "TodaysSpecialStates.dc.html",
+    "LanguageSwitchStates.dc.html",
+    "PopularNowStates.dc.html",
+    "KidsPlateStates.dc.html",
+    "ThaliBuilderStates.dc.html",
+    "WelcomeBackStates.dc.html",
+    "ParcelLeftoversStates.dc.html",
+    "DishExplainer.dc.html",
+    "ChangeOrder.dc.html",
+    "DishExplainerStates.dc.html",
+    "ChangeOrderStates.dc.html",
+    "MainH.dc.html",
+    "BrandSheet.dc.html",
+    "D1StepA.dc.html",
+    "D1StepB.dc.html",
+    "D1StepC.dc.html",
+    "D1StepD.dc.html",
+    "FlowPlay.dc.html",
+    "FlowStill1.dc.html",
+    "FlowStill3.dc.html",
+    "FlowStill4.dc.html",
+    "FlowStill5.dc.html",
+    "FlowStill6.dc.html",
+    "FlowStill7.dc.html",
+    "BranchMilder.dc.html",
+    "BranchCheaper.dc.html",
+    "BranchMenu.dc.html",
+    "BranchSee.dc.html",
+    "FlowMap.dc.html",
+    "StartS1.dc.html",
+    "StartS2a.dc.html",
+    "StartS2b.dc.html",
+    "StartS3a.dc.html",
+    "StartS3b.dc.html",
+    "StartS4a.dc.html",
+    "StartS4b.dc.html",
+    "StartS5a.dc.html",
+    "StartS5b.dc.html",
+    "BranchBudget.dc.html",
+    "BranchNotYet.dc.html",
+    "BranchDiets.dc.html",
+    "BranchHint.dc.html",
+    "CaseG1a.dc.html",
+    "CaseG1b.dc.html",
+    "CaseG1c.dc.html",
+    "CaseG2a.dc.html",
+    "CaseG2b.dc.html",
+    "CaseG2c.dc.html",
+    "CaseG3a.dc.html",
+    "CaseG3b.dc.html",
+    "CaseG3c.dc.html",
+    "CaseG4a.dc.html",
+    "CaseG4b.dc.html",
+    "CaseG4c.dc.html",
+    "CaseG5a.dc.html",
+    "CaseG5b.dc.html",
+    "CaseG5c.dc.html",
+    "CaseG6a.dc.html",
+    "CaseG6b.dc.html",
+    "CaseG6c.dc.html",
+    "CaseG7a.dc.html",
+    "CaseG7b.dc.html",
+    "CaseG7c.dc.html",
+    "CaseG8a.dc.html",
+    "CaseG8b.dc.html",
+    "CaseG8c.dc.html",
+    "CaseG9a.dc.html",
+    "CaseG9b.dc.html",
+    "CaseG9c.dc.html"
+  ],
+  "pages": [],
+  "title": "Tablesay V3 screens"
+}

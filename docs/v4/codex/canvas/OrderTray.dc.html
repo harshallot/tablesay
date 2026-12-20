@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OrderTray component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes ot-fill{from{width:8%}to{width:100%}}
+@keyframes ot-ticket{0%{transform:translateX(0) rotate(-4deg)}50%{transform:translateX(6px) rotate(3deg)}100%{transform:translateX(0) rotate(-4deg)}}
+@keyframes ot-bell{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+@keyframes ot-spark{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.4);opacity:0}}
+@keyframes ot-badge{0%{transform:scale(.5)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+@keyframes ot-rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.ot-fill{animation:ot-fill 1.6s ease-in-out}
+.ot-ticket{animation:ot-ticket .8s ease-in-out infinite}
+.ot-bell{transform-origin:50% 10%;animation:ot-bell 1s ease-in-out 2}
+.ot-spark{animation:ot-spark .7s ease-out}
+.ot-badge{animation:ot-badge .4s cubic-bezier(.3,1.4,.5,1)}
+.ot-rise{animation:ot-rise .35s ease-out}
+@media (prefers-reduced-motion: reduce){.ot-fill,.ot-ticket,.ot-bell,.ot-spark,.ot-badge,.ot-rise{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: {{ pad }}; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif">
+  <sc-if value="{{ isMini }}" hint-placeholder-val="{{ false }}">
+    <div class="ot-rise" style="display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 8px 0 14px; border-radius: 16px; background: #c0391f; color: #fff; box-shadow: 0 8px 24px rgba(156,42,22,.28)">
+      <span style="display: flex; align-items: center; gap: 10px">
+        <span style="position: relative; display: inline-flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="ot-badge" style="position: absolute; top: -7px; right: -9px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #f6b23e; color: #2b1a12; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{ count }}</span></span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><strong style="font-size: 14px">{{ title }}</strong><span style="font-size: 12px; color: #fde3c8">{{ count }} items · {{ total }}</span></span>
+      </span>
+      <button onClick="{{ expand }}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #fff7ef; color: #9c2a16; font: 600 14px system-ui, sans-serif">View round</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+    <section style="background: #fff; border: 1.5px dashed #e5ceb4; border-radius: 20px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+      <svg width="88" height="64" viewBox="0 0 88 64" aria-hidden="true"><ellipse cx="44" cy="40" rx="40" ry="18" fill="#f6eadb"/><ellipse cx="44" cy="38" rx="30" ry="12" fill="#fff7ef" stroke="#e5ceb4"/><path d="M10 20v10M14 20v10M12 30v20M78 18c-4 2-4 8-4 12h4v20" stroke="#d9b994" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      <h2 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 19px; font-weight: 400">The table is still empty</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 1.4; color: #5a3f30">Tell me what you are craving, or ask what is good today.</p>
+    </section>
+  </sc-if>
+  <sc-if value="{{ isFull }}" hint-placeholder-val="{{ true }}">
+    <section style="position: relative; background: #fff; border: 1px solid #e5ceb4; border-top: 4px double #c0391f; border-radius: 6px 6px 20px 20px; padding: 6px; box-shadow: 0 2px 8px rgba(43,26,18,.08)">
+    <div style="border: 1.5px {{ stitch }} {{ stitchColor }}; border-radius: 4px 4px 15px 15px; padding: 14px; display: flex; flex-direction: column; gap: 12px; transition: border-color .3s">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+        <h2 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">{{ heading }}</h2>
+        <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><span style="height: 26px; padding: 0 10px; border-radius: 999px; background: #fde3c8; font-size: 12px; font-weight: 700; display: flex; align-items: center; white-space: nowrap">For {{ partySize }} · Table {{ table }}</span><sc-if value="{{ isDraft }}" hint-placeholder-val="{{ true }}"><span style="height: 22px; padding: 0 9px; border-radius: 2px; background: #fde3c8; color: #9c2a16; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; transform: rotate(-2deg)">Not sent yet</span></sc-if></span>
+      </div>
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{ lines }}" as="l" hint-placeholder-count="4">
+          <div style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: {{ l.divider }}">
+            <span aria-label="{{ l.dietLabel }}" style="flex: none; margin-top: 2px; width: 14px; height: 14px; border: 1.5px solid {{ l.dietColor }}; border-radius: 3px; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: {{ l.dietShape }}; background: {{ l.dietColor }}"></span></span>
+            <span style="flex: 1; min-width: 0">
+              <span style="display: block; font-size: 15px"><strong>{{ l.qty }}×</strong> {{ l.name }}</span>
+              <sc-if value="{{ l.hasNote }}" hint-placeholder-val="{{ true }}"><span style="display: block; font-size: 12px; color: #5a3f30; margin-top: 2px">{{ l.note }}</span></sc-if>
+            </span>
+            <span style="font-family: 'Varela Round', sans-serif; font-size: 16px; font-variant-numeric: lining-nums">{{ l.amount }}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="border-top: 1.5px dashed #e5ceb4; padding-top: 12px; display: flex; justify-content: space-between; align-items: baseline">
+        <span style="display: flex; flex-direction: column"><strong style="font-size: 16px">Total</strong><span style="font-size: 12px; color: #5a3f30">{{ perHeadLabel }}</span></span>
+        <span style="font-family: 'Varela Round', sans-serif; font-size: 26px; font-variant-numeric: lining-nums">{{ total }}</span>
+      </div>
+      <sc-if value="{{ isDraft }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <button onClick="{{ send }}" style="height: 52px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">Send to kitchen</button>
+          <button onClick="{{ edit }}" style="height: 44px; border: 1.5px solid #e5ceb4; border-radius: 14px; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">Change something</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isSending }}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: #fdf0e0">
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><svg class="ot-ticket" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Running your ticket to the kitchen…</span>
+          <span aria-hidden="true" style="height: 6px; border-radius: 3px; background: #f6dfc4; overflow: hidden"><span class="ot-fill" style="display: block; height: 6px; width: 100%; border-radius: 3px; background: #c0391f"></span></span>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isSent }}" hint-placeholder-val="{{ false }}">
+        <div role="status" class="ot-rise" style="position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; border-radius: 14px; background: #e3f1e6; color: #14532d">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #1e7a3c; color: #fff; display: flex; align-items: center; justify-content: center">
+            <span aria-hidden="true" class="ot-spark" style="position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #f6b23e; opacity: 0"></span>
+            <svg class="ot-bell" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>
+          </span>
+          <span style="display: flex; flex-direction: column"><strong style="font-size: 15px">Order up!</strong><span style="font-size: 13px">The kitchen has it. About 15 minutes.</span></span>
+        </div>
+      </sc-if>
+    </div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"title":{"editor":"text","default":"Here is your round","tsType":"string"},"items":{"editor":null,"tsType":"{ id: string; name: string; qty: number; price: number; diet: \"veg\" | \"jain\" | \"egg\" | \"nonveg\"; note?: string }[]"},"partySize":{"editor":"int","min":1,"max":30,"default":4,"tsType":"number"},"table":{"editor":"text","default":"7","tsType":"string"},"status":{"editor":"enum","options":["empty","draft","sending","sent","mini"],"default":"draft","tsType":"\"empty\" | \"draft\" | \"sending\" | \"sent\" | \"mini\""},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onSend":{"editor":null,"tsType":"(e: { items: Item[]; total: number }) => void"},"onEdit":{"editor":null,"tsType":"() => void"},"onExpand":{"editor":null,"tsType":"() => void  // mini bar tapped"},"$preview":{"width":390,"height":560}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this._t); }
+  renderVals() {
+    const fmt = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const items = this.props.items ?? [
+      { id: 'pav-bhaji', name: 'Pav Bhaji', qty: 2, price: 220, diet: 'veg', note: 'One made Jain-style' },
+      { id: 'dbp', name: 'Dahi Batata Puri', qty: 1, price: 155, diet: 'veg', note: 'Mild' },
+      { id: 'sev', name: 'Sev Puri', qty: 1, price: 125, diet: 'veg' },
+      { id: 'vada', name: 'Vada Pav', qty: 2, price: 85, diet: 'veg' }
+    ];
+    const party = this.props.partySize ?? 4;
+    const status = this.state.st ?? this.props.status ?? 'draft';
+    const diets = { veg: ['#1e7a3c', 'Veg', '50%'], jain: ['#1e7a3c', 'Jain', '50%'], egg: ['#9a5a00', 'Contains egg', '50%'], nonveg: ['#a5281b', 'Non-veg', '0'] };
+    const totalN = items.reduce((t, i) => t + i.qty * i.price, 0);
+    const count = items.reduce((t, i) => t + i.qty, 0);
+    const lines = items.map((i, k) => {
+      const d = diets[i.diet] || diets.veg;
+    return { ...i, hasNote: !!i.note, amount: fmt(i.qty * i.price), dietColor: d[0], dietLabel: d[1], dietShape: d[2], divider: k ? '1px solid #f3e4d0' : '0' };
+    });
+    const mini = status === 'mini', empty = status === 'empty';
+    const title = this.props.title ?? 'Here is your round';
+    return {
+      minH: mini || empty || (this.props.fit ?? false) ? '0' : '560px',
+      pad: mini ? '8px 12px' : '16px',
+      isMini: mini, isEmpty: empty, isFull: !mini && !empty,
+      title: mini ? 'Your round so far' : title,
+      heading: status === 'sent' ? 'Sent! Sit back.' : title,
+      count, partySize: party, table: this.props.table ?? '7',
+      lines, total: fmt(totalN),
+      perHeadLabel: 'About ' + fmt(totalN / party) + ' each, before taxes',
+      isDraft: status === 'draft', isSending: status === 'sending', isSent: status === 'sent',
+      stitch: status === 'draft' ? 'dashed' : 'solid',
+      stitchColor: status === 'draft' ? '#c0391f' : (status === 'sent' ? '#1e7a3c' : '#f3c776'),
+      send: () => {
+        this.setState({ st: 'sending' });
+        clearTimeout(this._t);
+        this._t = setTimeout(() => this.setState({ st: 'sent' }), 1700);
+        this.props.onSend && this.props.onSend({ items, total: totalN });
+      },
+      edit: () => { this.props.onEdit && this.props.onEdit(); },
+      expand: () => { this.setState({ st: 'draft' }); this.props.onExpand && this.props.onExpand(); }
+    };
+  }
+}
+</script>
+</body>
+</html>
