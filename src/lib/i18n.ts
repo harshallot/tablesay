@@ -1,4 +1,4 @@
-// The guest's language. English only for now (Hinglish is read as English). Dish names stay as the
+// The guest's language: English only. Dish names stay as the
 // restaurant writes them. An older visit may have saved "es" on this phone: it is read as English and
 // the stale setting is removed, and the table's order is never touched by it.
 import { RESTAURANT } from "../data/theme";
@@ -162,8 +162,8 @@ const en = {
   arrangedAI: "Arranged with AI from our menu",
   arrangedLocal: "Arranged on this phone from our menu",
   offlineNote: "We couldn't reach our assistant, so this comes from the menu on this phone.",
-  unsupportedTitle: "We can read English or Hinglish for now",
-  unsupportedBody: "Nothing was added to your order. Try it in English or Hinglish, or browse the full menu.",
+  unsupportedTitle: "We can read English for now",
+  unsupportedBody: "Nothing was added to your order. Try it in English, or browse the full menu.",
   typeAgain: "Type it again",
   viewFullMenu: "View full menu",
   priceChanged: (name: string) => `${name}'s price has changed. Check the new price before adding.`,

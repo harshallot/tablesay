@@ -1,4 +1,4 @@
-/* Menu Sagar palette (from the handoff's menu-sagar.css). One brand source; the app's names point here. */
+/* Tablesay palette (from the design handoff's stylesheet). One brand source; the app's names point here. */
 :root {
   --ms-brand: #C0391F;
   --ms-brand-pressed: #9D2C17;
@@ -88,8 +88,8 @@ h1, h2, h3, .display { font-family: var(--display); font-weight: 400; letter-spa
 .btn-talk.on { background: var(--tamarind); }
 .btn-type { background: transparent; border: 1.5px solid var(--brand); }
 .help-foot { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 28px; }
-.kuch { background: none; border: 0; padding: 6px 0; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
-.kuch.new-table { font-weight: 550; }
+.quiet-link { background: none; border: 0; padding: 6px 0; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.quiet-link.new-table { font-weight: 550; }
 .listening { font-size: 0.875rem; color: var(--curry); }
 .help-actions .btn-small { flex: 0 0 auto; padding: 0 16px; }
 .rec-state { flex: 1 1 auto; min-height: 48px; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--curry); font-variant-numeric: tabular-nums; }
@@ -247,7 +247,7 @@ textarea:focus, .text:focus { border-color: var(--brand); outline: none; }
 .totals .bill-row strong { font-variant-numeric: tabular-nums; }
 select { font: inherit; min-height: 40px; border-radius: var(--r-control); border: 1.5px solid var(--line); background: var(--paper); color: var(--curry); padding: 0 8px; }
 
-/* Kuch bhi deck */
+/* Surprise me deck */
 .deck { position: relative; height: min(64dvh, 520px); margin: 8px 0 12px; }
 .card-swipe { position: absolute; inset: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; touch-action: pan-y; box-shadow: 0 10px 30px rgba(69, 42, 35, 0.12); will-change: transform; }
 .card-swipe.under { transform: scale(0.96) translateY(10px); opacity: 0.7; box-shadow: none; }

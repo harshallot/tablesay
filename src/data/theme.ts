@@ -1,11 +1,11 @@
-// The restaurant's identity in one place, so the same app can carry another name.
+// The app's identity in one place. Tablesay names no restaurant.
 export const RESTAURANT = {
-  name: "Menu Sagar",
-  tagline: "Jagah thodi hai. Menu bada hai.",
+  name: "Tablesay",
+  tagline: "Just say it at the table.",
   city: "Mumbai",
   defaultTable: "7",
   // Demo only: show the Wikimedia Commons reference photos, labelled and credited.
   // A real restaurant sets this to false and supplies its own approved photos.
   referencePhotos: true,
-  storagePrefix: "menu-sagar",
+  storagePrefix: "tablesay",
 } as const;

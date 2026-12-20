@@ -12,7 +12,7 @@ import { buildIndex, fold } from "../guide/state";
 import { foodCap, sweetsDecision, type SweetOption } from "../sweets";
 import { proteinCoverage } from "../protein";
 
-export type AskKind = "answer" | "shortlist" | "compare" | "goal" | "service" | "allergy" | "budget" | "kuchbhi" | "recover";
+export type AskKind = "answer" | "shortlist" | "compare" | "goal" | "service" | "allergy" | "budget" | "surprise" | "recover";
 export type Route = "ask" | "planner";
 
 export interface Read {
@@ -45,7 +45,7 @@ export interface Read {
   service: "water" | "waiter" | "bill" | "cutlery" | "other" | null;
   allergens: Allergen[];
   allergyAsk: boolean;
-  kuchbhi: boolean;
+  surprise: boolean;
   more: boolean;
   /** Order words ("dena", "please", "add", a count): they want these dishes, not ideas. */
   ordering: boolean;
@@ -137,7 +137,7 @@ export function readAsk(text: string, base: Party | null = null): Read {
     service,
     allergens,
     allergyAsk,
-    kuchbhi: group.kuchBhi && !group.craving,
+    surprise: group.surprise && !group.craving,
     more: /\b(one more|ek aur|aur ek|another|one extra|extra one)\b/.test(t),
     ordering: items.some((i) => i.explicitQty) || /\b(add|order|dena|dedo|de do|lao|la do|chahiye|we'?ll have|i'?ll have|get us|give us|please)\b/.test(t),
     group,
@@ -170,7 +170,7 @@ export interface Decision {
   service?: { kind: NonNullable<Read["service"]>; question: string; priced: string | null };
   allergy?: { allergens: Allergen[]; listed: string[]; question: string };
   budget?: { cap: number; spent: number; left: number; scope: "table" | "each"; ids: string[] };
-  kuchbhi?: { choices: ("crispy" | "meal" | "drink")[] };
+  surprise?: { choices: ("crispy" | "meal" | "drink")[] };
   recover?: { words: string; closest: string[] };
   /** Refinements that change the result in one tap. Never more than three. */
   refine: ("mild" | "veg" | "under-300" | "smaller" | "more")[];
@@ -302,8 +302,8 @@ export function decide(r: Read, ctx: DecideContext): Decision {
   }
 
   const onlyPeople = Boolean(r.people) && !r.craving.length && !r.course && !r.subject.length && !r.mild && !r.veg && !r.jain && !r.spicy && !r.budget;
-  if ((r.kuchbhi && !r.craving.length && !r.course) || onlyPeople) {
-    return { ...base, kind: "kuchbhi", headline: "What sounds good?", kuchbhi: { choices: ["crispy", "meal", "drink"] } };
+  if ((r.surprise && !r.craving.length && !r.course) || onlyPeople) {
+    return { ...base, kind: "surprise", headline: "What sounds good?", surprise: { choices: ["crispy", "meal", "drink"] } };
   }
 
   if (r.budget && !r.craving.length && !r.course && !r.subject.length) {

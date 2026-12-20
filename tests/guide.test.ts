@@ -127,7 +127,7 @@ test("26: a Jain paneer beside a regular one is the listed Jain dish, its own li
   assert.deepEqual(getTable().lines.map((l) => l.dishId).sort(), ["jain-paneer-tikka", "paneer-tikka"]);
   assert.equal(foodTotal(getTable()), 840);
   assert.equal(prepNote("jain-paneer-tikka", "jain"), null); // a listed Jain dish needs no preparation note
-  const saved = JSON.parse(localStorage.getItem(`menu-sagar:table:${getTable().table}`) ?? "null");
+  const saved = JSON.parse(localStorage.getItem(`tablesay:table:${getTable().table}`) ?? "null");
   if (saved) assert.equal(saved.lines.length, 2);
 });
 

@@ -207,7 +207,7 @@ export function suggestFor(r: Request, party: Party, exclude: string[] = []): st
   const a = r.advice;
   const named = r.items.filter((i) => i.dishId).map((i) => i.dishId!);
   const skip = new Set([...named, ...exclude]);
-  const read: Read = { ...r.read, dishes: [], unknown: [], fact: null, choosing: false, protein: null, service: null, allergyAsk: false, kuchbhi: false, more: false, subject: [], course: a.course, craving: a.craving, mild: a.mild, spicy: a.spicy, veg: a.veg, jain: a.jain };
+  const read: Read = { ...r.read, dishes: [], unknown: [], fact: null, choosing: false, protein: null, service: null, allergyAsk: false, surprise: false, more: false, subject: [], course: a.course, craving: a.craving, mild: a.mild, spicy: a.spicy, veg: a.veg, jain: a.jain };
   const d = decide(read, { party, subtotal: 0, seen: [...skip] });
   let pool = (d.kind === "shortlist" ? d.allowed : []).map((id) => DISH_BY_ID[id]).filter((x): x is Dish => Boolean(x) && !skip.has(x.id) && x.available);
   if (!pool.length) {

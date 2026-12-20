@@ -82,7 +82,7 @@ const DishCard = memo(function DishCard({ dish, inOrder, saved, onOpen, prep, pl
   }, [has]);
   return (
     <li ref={cardRef} className={`dish-card${dish.available ? "" : " off"}`}>
-      <button className="card-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}${dish.available ? "" : ", not available today"}. Yeh kya hai?`}>
+      <button className="card-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}${dish.available ? "" : ", not available today"}. What is this?`}>
         <CardPhoto dish={dish} />
         <span className="card-title">
           <DietMark dish={dish} />

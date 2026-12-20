@@ -136,5 +136,5 @@ test("Hinglish note: hum chhe hain, do veg, ₹2000 poora khana", () => {
   assert.equal(p.veg, 2);
   assert.equal(p.budget, 2000);
   assert.equal(p.budgetScope, "meal");
-  assert.equal(parseNote("kuch bhi chalega").kuchBhi, true);
+  assert.equal(parseNote("kuch bhi chalega").surprise, true);
 });

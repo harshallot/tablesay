@@ -243,7 +243,7 @@ test("P2, P3, P6: plate A portion maths from the isolated sample", () => {
 
 test("fixtures stay out of the app: no sample dish, sample id or fixture file is referenced from src", () => {
   // Sample names that are also ordinary words on the real menu (like "Yellow dal") don't prove a leak.
-  const real = readFileSync(new URL("../data/menu-sagar.csv", import.meta.url), "utf8").toLowerCase();
+  const real = readFileSync(new URL("../data/tablesay-menu.csv", import.meta.url), "utf8").toLowerCase();
   const names = Object.values(iso.menu as Record<string, { displayName: string }>).map((m) => m.displayName).filter((n) => !real.includes(n.toLowerCase()));
   const files: string[] = [];
   const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx|css)$/.test(f)) files.push(p); } };

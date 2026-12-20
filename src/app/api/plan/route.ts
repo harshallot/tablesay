@@ -46,7 +46,7 @@ function sanitize(input: Partial<Party> | undefined): Party {
     course: (["starters", "mains", "meal"] as const).find((c) => c === p.course) ?? null,
     hunger: (["light", "regular", "hungry"] as const).find((h) => h === p.hunger) ?? null,
     piecesEach: Math.max(1, Math.min(8, Number(p.piecesEach) || 3)),
-    kuchBhi: false,
+    surprise: false,
     overlapAsk: false,
     note: clean(p.note, 300),
   } as Party;

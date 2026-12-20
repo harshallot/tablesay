@@ -22,7 +22,7 @@ type Entry = { read: Read; d: Decision; program: string; source: "local" | "gene
 /** A redacted trace of what was shown: kind, pieces and where they came from. Never the guest's words. */
 function trace(kind: string, source: string, components: string[]) {
   try {
-    const k = "menu-sagar:ask-trace";
+    const k = "tablesay:ask-trace";
     const all = JSON.parse(sessionStorage.getItem(k) ?? "[]") as unknown[];
     all.push({ at: Date.now(), kind, source, components });
     sessionStorage.setItem(k, JSON.stringify(all.slice(-30)));
@@ -168,7 +168,7 @@ export default function AskSheet({ text, onClose, onOpenDish, onPlanner, onServe
         inputRef.current?.focus();
       },
       browse: onBrowse,
-      helpChoose: () => push({ ...readAsk("kuch bhi"), people: top.read.people }),
+      helpChoose: () => push({ ...readAsk("surprise me"), people: top.read.people }),
       search: (words) => push({ ...readAsk(words, getTable().party), people: top.read.people }),
     };
   }, [top, push, onOpenDish, onPlanner, onServer, onBrowse]);

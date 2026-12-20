@@ -90,7 +90,7 @@ export default function OrderSheet({ onClose, onPlanMains, startOnServer = false
   const addBreads = () => {
     const asks = parseBreads(breadText, lastBreads);
     if (!asks.length) {
-      showToast("Try “Harshal ko ek garlic naan” or “Ek naan aur”.");
+      showToast("Try “One garlic naan for Harshal” or “One more naan”.");
       return;
     }
     for (const a of asks) {
@@ -189,14 +189,14 @@ export default function OrderSheet({ onClose, onPlanMains, startOnServer = false
           <div className="field">
             <label htmlFor="bread-ask">Breads by name</label>
             <div style={{ display: "flex", gap: 8 }}>
-              <input id="bread-ask" className="text" value={breadText} onChange={(e) => setBreadText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addBreads()} placeholder="Harshal ko ek garlic naan, Rahul ko do butter roti" />
+              <input id="bread-ask" className="text" value={breadText} onChange={(e) => setBreadText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addBreads()} placeholder="One garlic naan for Harshal, two butter roti for Rahul" />
               <button className="secondary" onClick={addBreads} disabled={!breadText.trim() || !looksLikeBreadAsk(breadText)}>Add</button>
             </div>
           </div>
         )}
 
         {hasStarters && !hasMains && (
-          <button className="secondary wide" onClick={onPlanMains} style={{ marginTop: 8 }}>Aur kitni bhook hai? Plan mains</button>
+          <button className="secondary wide" onClick={onPlanMains} style={{ marginTop: 8 }}>How hungry are you? Plan mains</button>
         )}
 
         {t.bar.length > 0 && (

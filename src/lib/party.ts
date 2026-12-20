@@ -25,7 +25,7 @@ export interface Party {
   riceLater: boolean; // "rice baad mein": keep rice out of this round
   craving: "crispy" | "tandoor" | "mild" | "spicy" | null;
   piecesEach: number; // editable starter heuristic for comparable bites
-  kuchBhi: boolean;
+  surprise: boolean;
   overlapAsk: boolean; // Jain/vegan and veg both given; need to know if they overlap
   note: string;
 }
@@ -33,7 +33,7 @@ export interface Party {
 export const EMPTY_PARTY: Party = {
   total: null, veg: 0, jain: 0, vegan: 0, rest: null, others: null, eatsChicken: false, mixedBoth: 0, allVeg: false, kids: 0,
   budget: null, budgetScope: null, spice: "any", allergies: [], course: null, hunger: null, riceLater: false, craving: null,
-  piecesEach: 3, kuchBhi: false, overlapAsk: false, note: "",
+  piecesEach: 3, surprise: false, overlapAsk: false, note: "",
 };
 
 export const headcount = (p: Party) => Math.max(p.total ?? 0, p.veg + (p.allVeg ? 0 : p.rest ?? 0));
@@ -215,7 +215,7 @@ const NEW_TABLE: (keyof Party)[] = ["total", "veg", "jain", "vegan", "rest", "ot
  */
 export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
   const t = " " + text.toLowerCase().replace(/[’']/g, "'").replace(/[.!?]+(?=\s|$)/g, " , ") + " ";
-  const p: Party = { ...base, allergies: [...base.allergies], note: text.trim(), kuchBhi: false, craving: null };
+  const p: Party = { ...base, allergies: [...base.allergies], note: text.trim(), surprise: false, craving: null };
 
   const totalN = grab(t, new RegExp(`\\b${NUM}\\s*(?:,\\s*)?(?:of us|people|persons|pax|guests|log|jan|jane|friends|adults)\\b|\\bhum\\s+${NUM}\\s+(?:hain|he|log)|\\bwe(?:'re| are)\\s+${NUM}\\b|\\btable (?:for|of)\\s+${NUM}\\b`));
   if (!isNaN(totalN)) {
@@ -290,9 +290,9 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
   if (crave) {
     const w = crave[1];
     p.craving = /crispy|crunchy/.test(w) ? "crispy" : /tandoori|grilled|smoky/.test(w) ? "tandoor" : /mild|halka/.test(w) ? "mild" : "spicy";
-    p.kuchBhi = true;
+    p.surprise = true;
   }
-  if (/\bkuch ?h?bhi\b|\byou decide\b|\b(?:tum|aap) (?:hi )?decide\b|\bsurprise (?:us|me)\b|\bsab chalega\b|\banything (?:is fine|works|goes)\b/.test(t)) p.kuchBhi = true;
+  if (/\bkuch ?h?bhi\b|\byou decide\b|\b(?:tum|aap) (?:hi )?decide\b|\bsurprise (?:us|me)\b|\bsab chalega\b|\banything (?:is fine|works|goes)\b/.test(t)) p.surprise = true;
   if (/\b(?:zyada |too |very |bahut )?(?:spicy|teekha|tikha) (?:nahi|nahin|mat|not)\b|\bnot (?:too |very )?spicy\b|\bmild\b|\bless spicy\b|\bno spice\b|\bkam (?:teekha|tikha|mirchi|spicy)\b/.test(t)) p.spice = "mild";
   else if (/\bspicy\b|\bteekha\b|\btikha\b|\bextra hot\b/.test(t)) p.spice = "hot";
   if (/\blight\b|\bhalka\b|\bthoda\b/.test(t)) p.hunger = "light";
@@ -324,7 +324,7 @@ export function summary(p: Party): string {
     p.riceLater ? "Rice later" : "",
     p.budget ? `₹${p.budget.toLocaleString("en-IN")}${p.budgetScope === "round" ? " this round" : p.budgetScope === "meal" ? " whole meal" : ""}` : "",
     p.spice === "mild" ? "Not spicy" : p.spice === "hot" ? "Spicy" : "",
-    p.craving ? `Kuch ${p.craving === "tandoor" ? "tandoori" : p.craving}` : p.kuchBhi ? "Kuch bhi" : "",
+    p.craving ? `Kuch ${p.craving === "tandoor" ? "tandoori" : p.craving}` : p.surprise ? "Kuch bhi" : "",
     p.allergies.length ? `Avoiding ${p.allergies.map((a) => a.allergen.replace("_", " ")).join(", ")}` : "",
   ];
   return bits.filter(Boolean).join(" · ");

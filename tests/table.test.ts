@@ -62,7 +62,7 @@ test("bar tally: one ₹285 lager, assigned to one person only, never in food or
   assert.equal(foodTotal(), 420);
   assert.equal(addRound("r", "x", "starters", [{ dishId: "lager", qty: 1 }]), false); // a plan can't add alcohol
   saveUsual();
-  const saved = JSON.parse(localStorage.getItem("menu-sagar:usual")!);
+  const saved = JSON.parse(localStorage.getItem("tablesay:usual")!);
   assert.deepEqual(saved.lines, [{ dishId: "paneer-tikka", qty: 1 }]);
 });
 

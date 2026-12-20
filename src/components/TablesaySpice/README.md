@@ -1,4 +1,4 @@
-# Menu Sagar spice slider
+# Tablesay spice slider
 
 Copy this directory into your app’s components folder. The slider uses React, TypeScript, CSS Modules and Canvas 2D. It needs no packages beyond the app’s existing Next.js setup. Keep the menu’s current heading, container, form actions and font classes. The standalone preview adds its own header, helper text and replay button.
 
@@ -8,7 +8,7 @@ Copy this directory into your app’s components folder. The slider uses React, 
 "use client";
 
 import { useState } from "react";
-import SpiceSlider, { type SpiceLevel } from "./MenuSagarSpice/SpiceSlider";
+import SpiceSlider, { type SpiceLevel } from "./TablesaySpice/SpiceSlider";
 
 export function SpicePicker({
   onApply,
@@ -19,8 +19,8 @@ export function SpicePicker({
 
   return (
     <section>
-      <h2>Kitna teekha?</h2>
-      <SpiceSlider value={draft} onChange={setDraft} label="Kitna teekha?" />
+      <h2>How spicy?</h2>
+      <SpiceSlider value={draft} onChange={setDraft} label="How spicy?" />
       <button type="button" onClick={() => onApply(draft)}>Apply</button>
       <button type="button" onClick={() => onApply(null)}>No preference</button>
     </section>

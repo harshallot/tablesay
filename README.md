@@ -66,7 +66,7 @@ The first key found is used, in that order. With none, the built-in planner is u
 
 | Variable | What it does |
 | --- | --- |
-| `MENU_SAGAR_VOICE_ENABLED` | `1` turns voice notes on. Needs `GEMINI_API_KEY` too; without both, the mic button is hidden and uploads get 403. |
+| `TABLESAY_VOICE_ENABLED` | `1` turns voice notes on. Needs `GEMINI_API_KEY` too; without both, the mic button is hidden and uploads get 403. |
 | `GEMINI_VOICE_MODEL` | Gemini model that reads the audio (`gemini-3.5-flash-lite` by default). |
 | `GEMINI_VOICE_SCHEMA` | `off` asks for plain JSON instead of a JSON schema, if a model refuses the schema. |
 
@@ -74,12 +74,12 @@ The phone records after a tap (MediaRecorder), turns the clip into 16 kHz mono W
 
 ## The menu
 
-The catalogue lives in `data/menu-sagar.csv`. After editing it, run `npm run menu:import`, which writes `src/data/menu.generated.ts` and `src/data/photos.generated.ts` and refuses rows with contradictory flags. Saved Kesar Lantern orders move to the same dish where one exists (`src/data/legacy.ts`); anything else is listed for the guest to pick again, never swapped silently.
+The catalogue lives in `data/tablesay-menu.csv`. After editing it, run `npm run menu:import`, which writes `src/data/menu.generated.ts` and `src/data/photos.generated.ts` and refuses rows with contradictory flags. Saved Kesar Lantern orders move to the same dish where one exists (`src/data/legacy.ts`); anything else is listed for the guest to pick again, never swapped silently.
 
 ## Files
 
 ```
-data/menu-sagar.csv         the catalogue: 118 dishes, 21 sections
+data/tablesay-menu.csv         the catalogue: 118 dishes, 21 sections
 scripts/import-menu.mjs     CSV to typed menu data, with checks (--check to verify only)
 src/data/                   menu, photo credits, theme, old-id mapping
 src/lib/party.ts            who's eating, the note parser, bread asks

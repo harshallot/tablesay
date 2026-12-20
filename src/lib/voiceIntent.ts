@@ -124,7 +124,7 @@ export function intentToParty(v: VoiceIntent, base: Party): Party {
   else if (v.heat === "medium") p.spice = "any";
   if (v.budgetInr !== null && v.budgetInr >= 50) p.budget = v.budgetInr;
   if (v.budgetScope) p.budgetScope = v.budgetScope;
-  p.kuchBhi = v.intent === "discovery" || v.craving !== null;
+  p.surprise = v.intent === "discovery" || v.craving !== null;
   p.craving = v.craving;
   if (v.riceLater !== null) p.riceLater = v.riceLater;
   return p;

@@ -198,7 +198,7 @@ const Choices = defineComponent({
     const a = useAsk();
     if (!a) return null;
     const label = { crispy: "A crispy bite", meal: "A proper meal", drink: "Something to drink" } as const;
-    const opts = (Array.isArray(props.options) ? props.options : a.d.kuchbhi?.choices ?? []) as ("crispy" | "meal" | "drink")[];
+    const opts = (Array.isArray(props.options) ? props.options : a.d.surprise?.choices ?? []) as ("crispy" | "meal" | "drink")[];
     return (
       <div className="ask-choices">
         {opts.map((o) => <button key={o} type="button" className="secondary wide" onClick={() => a.act.choose(o)}>{label[o]}</button>)}

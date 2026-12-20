@@ -73,14 +73,14 @@ test("I3: 'Do masala chaas dena' is a proposal of two drinks for ₹190; 'one mo
   assert.equal(foodTotal(), 0, "nothing saved until Add");
   const us = ask("two of us");
   assert.equal(us.r.people, 2);
-  assert.equal(us.d!.kind, "kuchbhi");
+  assert.equal(us.d!.kind, "surprise");
   assert.equal(readOrderItems("two of us").length, 0);
 });
 
 test("I4: 'Kuch bhi' offers one choice of a crispy bite, a meal or a drink", () => {
   const { d } = ask("Kuch bhi.");
-  assert.equal(d!.kind, "kuchbhi");
-  assert.deepEqual(d!.kuchbhi!.choices, ["crispy", "meal", "drink"]);
+  assert.equal(d!.kind, "surprise");
+  assert.deepEqual(d!.surprise!.choices, ["crispy", "meal", "drink"]);
 });
 
 test("I5: an unfamiliar dish with two naan keeps the naan and the words; a wholly unknown request offers ways forward", () => {
@@ -252,7 +252,7 @@ test("P maths: zero or unknown quantities are refused", () => {
 });
 
 test("fixture: the 31 arithmetic checks in the test data agree with the portion maths where they describe plate A", async () => {
-  const fx = (await import("./fixtures/menu-sagar-test-data.json", { with: { type: "json" } })).default as { isolatedProteinTests: { targetCases: { targetGrams: number; personalPieces: number; gramsForGuest: number; requiredPlates: number; sparePieces: number }[] } };
+  const fx = (await import("./fixtures/tablesay-test-data.json", { with: { type: "json" } })).default as { isolatedProteinTests: { targetCases: { targetGrams: number; personalPieces: number; gramsForGuest: number; requiredPlates: number; sparePieces: number }[] } };
   for (const c of fx.isolatedProteinTests.targetCases) {
     const p = planPortion({ target: c.targetGrams, ...A });
     const pieces = p.bigger && c.personalPieces > p.pieces ? p.bigger.pieces : p.pieces;

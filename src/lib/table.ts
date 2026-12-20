@@ -13,6 +13,7 @@ import { migrateLines } from "../data/legacy";
 import { EMPTY_PARTY, tableRules, type Party } from "./party";
 import type { ItemMatch } from "./orderText";
 import { mark } from "./telemetry";
+import { migrateLegacyStorage } from "./storageMigration";
 
 export type Prep = "jain" | "vegan";
 /**
@@ -360,6 +361,7 @@ export function hydrateTable(table: string = RESTAURANT.defaultTable) {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   temporary = !storageWorks();
+  if (!temporary) migrateLegacyStorage();
   if (temporary) {
     state = fresh(table);
     notify();
@@ -1066,6 +1068,7 @@ export function saveUsual(): number {
 
 export function readUsual(): { usual: Usual | null; review: string[] } {
   try {
+    migrateLegacyStorage();
     const raw = localStorage.getItem(USUAL_KEY);
     if (raw) {
       const u = JSON.parse(raw) as Usual;

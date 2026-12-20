@@ -1,4 +1,4 @@
-// The 45 Kesar Lantern dishes (the README said 46), mapped to Menu Sagar ids only where it is the same dish.
+// The 45 Kesar Lantern dishes (the README said 46), mapped to Tablesay catalogue ids only where it is the same dish.
 // Anything listed under REVIEW is similar but not the same, so a saved order never swaps it silently.
 export const LEGACY_ID: Record<string, string> = {
   s2: "kothimbir-vadi", s3: "dahi-puri", s6: "prawns-koliwada", t2: "malai-paneer-tikka",
