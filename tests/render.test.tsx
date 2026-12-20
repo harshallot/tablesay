@@ -1,6 +1,7 @@
 // Server-renders each decision through the real OpenUI Renderer and library, to check what a diner would read.
 import "./setup";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Renderer } from "@openuidev/react-lang";
@@ -9,8 +10,10 @@ import { localAsk } from "../src/lib/ask/compose";
 import { AskContext, askLibrary, type AskActions } from "../src/lib/ask/library";
 import { DISH_BY_ID } from "../src/data/menu";
 import { bestMatch, cardReason, DishCardFace } from "../src/lib/meal/openui/DishCard";
-import { cardActions } from "../src/lib/meal/openui/registry";
-import type { Task, Turn } from "../src/lib/meal/types";
+import { freshMeal } from "../src/lib/meal/fresh";
+import { MiniTray, OrderReceipt, type TrayMode } from "../src/lib/meal/openui/OrderTray";
+import { cardActions, trayAction } from "../src/lib/meal/openui/registry";
+import type { Meal, Task, Turn } from "../src/lib/meal/types";
 import { EMPTY_PARTY, parseNote } from "../src/lib/party";
 
 const noop = () => {};
@@ -133,4 +136,114 @@ test("DishCard: illustrated fallback, sold out, full and compact steppers have n
     assert.equal(added.match(/<button/g)?.length, 2);
     if (variant === "full") assert.match(added, /Good choice/);
   }
+});
+
+const receipt = (meal: Meal, mode: TrayMode = "view") => renderToStaticMarkup(
+  <OrderReceipt meal={meal} glow={[]} mode={mode} onMode={noop} onStep={noop} onSend={noop} />,
+);
+const mini = (meal: Meal) => renderToStaticMarkup(<MiniTray meal={meal} onOpen={noop} />);
+function round(): Meal {
+  const m = freshMeal("7");
+  const source = { kind: "guest" } as const;
+  m.party = { total: 4, source };
+  m.audiences.push({ id: "other", count: 2, rules: [], relation: { kind: "partition", of: "aud_table" }, source });
+  m.rounds = [{ roundId: "r", title: "Round 1", channel: "draft", history: [] }];
+  const line = { roundId: "r", status: "proposed", prep: null, ver: 1, source } as const;
+  m.lines = [
+    { ...line, lineId: "p", dishId: paneer.id, audienceIds: ["other"], qty: 1, pricePaise: paneer.price * 100, note: "Mild" },
+    { ...line, lineId: "c", dishId: "chaas", audienceIds: ["other"], qty: 2, pricePaise: DISH_BY_ID.chaas.price * 100, note: null },
+  ];
+  return m;
+}
+
+test("OrderTray: empty plate, no invented party size, and a named mini button with the original @Do", () => {
+  const empty = freshMeal("12");
+  assert.match(receipt(empty), /<h2>The table is still empty/);
+  assert.doesNotMatch(receipt(empty), /Send|stepper/);
+  assert.match(mini(empty), /Table 12.*0 items · ₹0/);
+  assert.doesNotMatch(mini(empty), /each|For null/);
+  const html = mini(round());
+  assert.match(html, /<button.*aria-haspopup="dialog".*For 4 · Table 7.*3 items · ₹610 · .*≈₹153 each.*View round/);
+  assert.equal(html.match(/<button/g)?.length, 1);
+  const turn: Turn = { turnId: "t", input: { kind: "tap" }, generated: "composer", status: "active", program: null,
+    actionMap: { tray: { kind: "shell", control: "order", label: "Review the round" } } };
+  const actions: unknown[] = [];
+  const trigger = (_: unknown, __: unknown, action: unknown) => { actions.push(action); };
+  assert.equal(trayAction("unknown", turn, trigger), undefined);
+  trayAction("tray", turn, trigger)!();
+  assert.deepEqual(actions, [{ steps: [{ type: "custom_action", name: "Do", params: { actionId: "tray" } }] }]);
+});
+
+test("OrderTray: opening and confirming show read-only lines with group labels, notes and totals", () => {
+  const meal = round();
+  const html = receipt(meal);
+  assert.equal(html.match(/<h3>For the other two/g)?.length, 1);
+  assert.match(html, /For 4 · Table 7.*Not sent yet.*Paneer Tikka.*Mild.*₹420.*Masala Chaas.*₹190/);
+  assert.match(html, /Total.*About ₹153 each, before taxes.*₹610/);
+  assert.match(html, /1×<\/strong> Paneer Tikka.*2×<\/strong> Masala Chaas/);
+  assert.doesNotMatch(html, /ot-stepper|One less|One more|Yes, send/);
+  assert.match(html, />Send to your server<.*>Change something</);
+  const confirm = receipt(meal, { reviewed: meal });
+  assert.match(confirm, /2×<\/strong> Masala Chaas.*>Yes, send Round 1<.*>Not yet</);
+  assert.doesNotMatch(confirm, /ot-stepper|Change something/);
+  const changed = receipt({ ...meal }, { reviewed: meal });
+  assert.doesNotMatch(changed, /Yes, send|ot-stepper/);
+  assert.match(changed, />Send to your server<.*>Change something</);
+  meal.lines[1].audienceIds = [];
+  assert.match(receipt(meal), /For the other two.*Paneer Tikka.*For the table.*Masala Chaas/);
+});
+
+test("OrderTray: Change something replaces quantity prefixes with named steppers only while editing", () => {
+  const meal = round();
+  const html = receipt(meal, "edit");
+  assert.match(html, /For the other two.*Paneer Tikka.*Mild.*₹420.*Masala Chaas.*₹190/);
+  assert.match(html, /aria-live="polite">1<.*aria-live="polite">2<.*₹610/);
+  assert.equal(html.match(/ot-stepper/g)?.length, 2);
+  assert.doesNotMatch(html, /×|Change something|Yes, send/);
+  for (const name of ["Paneer Tikka", "Masala Chaas"]) {
+    for (const action of ["One less", "One more"]) assert.ok(html.includes(`aria-label="${action} ${name}"`));
+  }
+  assert.match(html, />Send to your server<.*>Done editing</);
+  assert.doesNotMatch(receipt(meal, "view"), /ot-stepper|Done editing/);
+});
+
+test("OrderTray: held items stay visible, outside the count and split, with no release or quantity controls", () => {
+  const meal = round();
+  meal.lines[1].status = "held";
+  assert.match(mini(meal), /1 item · ₹420 · .*≈₹105 each.*₹190 on hold/);
+  const html = receipt(meal);
+  assert.match(html, /Masala Chaas.*On hold.*Total.*About ₹105 each.*₹190 on hold, not counted.*₹420/);
+  const editing = receipt(meal, "edit");
+  assert.match(editing, /One more Paneer Tikka.*2×<\/strong> Masala Chaas.*On hold/);
+  assert.doesNotMatch(editing, /One (more|less) Masala Chaas|Release hold/);
+  meal.lines[0].status = "held";
+  assert.doesNotMatch(receipt(meal), /Send to|ot-stepper|Confirmed/);
+});
+
+test("OrderTray: sent lines lock, the fill waits for the server, a new draft is never presented as confirmed", () => {
+  const meal = round();
+  meal.rounds[0].channel = "shown";
+  for (const l of meal.lines) l.status = "saved";
+  const waiting = receipt(meal);
+  assert.match(waiting, /role="status".*ot-ticket.*Waiting for your server.*ot-fill/);
+  assert.doesNotMatch(waiting, /Confirmed|ot-stepper|Send to/);
+  meal.rounds[0].channel = "confirmed";
+  assert.match(receipt(meal), /role="status".*ot-rise.*ot-spark.*ot-bell.*Confirmed by your server/);
+  assert.doesNotMatch(receipt(meal), /ot-ticket/);
+  assert.doesNotMatch(receipt(meal), /ot-fill|ot-stepper|Send to|minutes/);
+  meal.rounds.push({ roundId: "new", title: "Round 2", channel: "draft", history: [] });
+  meal.lines.push({ ...round().lines[0], roundId: "new", lineId: "next" });
+  assert.match(receipt(meal, { reviewed: meal }), /Confirmed.*Yes, send Round 2/);
+  assert.doesNotMatch(receipt(meal), /ot-stepper/);
+  const editing = receipt(meal, "edit");
+  assert.equal(editing.match(/ot-stepper/g)?.length, 1);
+  assert.equal(editing.match(/×/g)?.length, 2);
+  assert.match(editing, /1×<\/strong> Paneer Tikka.*Confirmed.*2×<\/strong> Masala Chaas/);
+  assert.doesNotMatch(receipt(meal), /Confirmed by your server/);
+});
+
+test("OrderTray: the ticket loops while waiting and stops under reduced motion", () => {
+  const css = readFileSync("src/app/v4/_shell/shell.css", "utf8");
+  assert.match(css, /\.ot-ticket\s*\{[^}]*animation:\s*ot-ticket\s+\.8s ease-in-out infinite/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^{]*\.ot-ticket\b[^{]*\{[^}]*animation:\s*none/);
 });

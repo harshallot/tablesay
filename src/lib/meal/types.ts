@@ -130,6 +130,10 @@ export interface Hold {
 
 // ---------- operations ----------
 
+// An in-memory marker after the staff POST succeeds. A JSON action (including a saved
+// action map or a model reply) cannot carry it. No credential belongs on a meal op.
+export const STAFF_APPROVED = Symbol("staff-approved");
+
 export interface StageLine {
   lineId: string;
   dishId: string;
@@ -164,8 +168,8 @@ export type OpBody = {
   | { kind: "browse"; taskId: string; reject: string[] }
   | { kind: "saveRound"; roundId: string }
   | { kind: "showServer"; roundId: string }
-  | { kind: "serverConfirm"; roundId: string; by: "server-view"; at: number }
-  | { kind: "releaseHold"; holdId: string; by: "server-view"; at: number }
+  | { kind: "serverConfirm"; roundId: string; by: typeof STAFF_APPROVED; reviewedStamp: string; at: number }
+  | { kind: "releaseHold"; holdId: string; by: typeof STAFF_APPROVED; reviewedStamp: string; at: number }
   | { kind: "undo"; roundId?: string }
   | { kind: "restore"; entries: RestoreEntry[] }
   /** Appends a turn (or replaces one with the same id) and folds the others. Keeps the last 20. Not undoable. */

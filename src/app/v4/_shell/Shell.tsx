@@ -1,18 +1,19 @@
 "use client";
 // The V4 shell: header, the turn feed (one column that only grows downward), the docked tray, the composer,
-// the menu sheet, Undo, the two-step Send and the server-facing view. It reads the meal through useMeal and
+// the menu sheet, Undo and the two-step Send. It reads the meal through useMeal and
 // writes only through the dispatcher.
 import { Varela_Round } from "next/font/google";
 import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DietMark, Heat } from "@/components/marks";
 import { DISH_BY_ID, MENU, RESTAURANT } from "@/data/menu";
-import { addFromMenu, composeMode, confirmHeard, releaseHold, removeLine, send, sendTurn, serverConfirm, setComposeMode, setQty, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
-import { audienceLabel, audiencesLabel } from "@/lib/meal/labels";
-import { formatPaise, lineAmount, toPaise } from "@/lib/meal/money";
+import { addFromMenu, composeMode, confirmHeard, removeLine, send, sendTurn, setComposeMode, setQty, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
+import { audiencesLabel } from "@/lib/meal/labels";
+import { formatPaise, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
 import { eligible } from "@/lib/meal/policy";
-import { foldedSummary, lanes, totals } from "@/lib/meal/project";
+import { MiniTray, OrderReceipt, type TrayMode } from "@/lib/meal/openui/OrderTray";
+import { foldedSummary } from "@/lib/meal/project";
 import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
@@ -21,14 +22,15 @@ import "./shell.css";
 
 const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 
-type Sheet = { kind: "none" } | { kind: "menu"; taskId?: string; all?: boolean } | { kind: "tray" } | { kind: "server" };
+type Sheet = { kind: "none" } | { kind: "menu"; taskId?: string; all?: boolean } | { kind: "tray" };
 type Wait = { started: number; text: string | null; ctrl: AbortController; ack?: string | null } | null;
 
 export function Shell() {
   const [sheet, setSheet] = useState<Sheet>({ kind: "none" });
+  const [trayDock, setTrayDock] = useState<HTMLDivElement | null>(null);
   const [wait, setWait] = useState<Wait>(null);
   const [now, setNow] = useState(0);
-  const [toast, setToast] = useState<{ text: string; undo: boolean; at: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo: boolean; at: number; error?: boolean } | null>(null);
   const [glow, setGlow] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [corrects, setCorrects] = useState<string | undefined>(undefined);
@@ -57,7 +59,7 @@ export function Shell() {
       setTimeout(() => setGlow([]), 1600);
     }
     if (o.ok && o.label) setToast({ text: o.label, undo: undoable, at: Date.now() });
-    if (!o.ok && o.problem && o.problem !== "stale") setToast({ text: problemText(o.problem), undo: false, at: Date.now() });
+    if (!o.ok && o.problem && o.problem !== "stale") setToast({ text: problemText(o.problem), undo: false, error: true, at: Date.now() });
     if (o.control === "menu") setSheet({ kind: "menu", taskId: o.taskId });
     if (o.control === "order") setSheet({ kind: "tray" });
     if (o.control === "edit") {
@@ -122,43 +124,51 @@ export function Shell() {
     return () => clearTimeout(id);
   }, [pulse]);
 
-  const tot = useMeal((m) => totals(m), (a, b) => a.totalPaise === b.totalPaise && a.heldPaise === b.heldPaise);
-  const plates = useMeal((m) => m.lines.filter((l) => l.status !== "held").reduce((n, l) => n + l.qty, 0));
   // A folded turn that said nothing and changed nothing (the welcome, a look at a dish) leaves no line.
   const folded = turns.filter((t) => t.status === "folded" && (t.input.text || t.input.kind === "voice" || foldedSummary(meal, t.turnId) !== "No changes"));
 
   return (
     <main className={`app v4-app v4-shell ${varela.variable}`}>
-      <header className="masthead">
-        <div className="wordmark">Tablesay</div>
-        <div className="masthead-side v4-head-side">
-          <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} onClick={() => setSheet({ kind: "menu" })}>Menu</button>
-          <TableChip table={meal.table} />
-        </div>
-      </header>
-
-      <section className="v4-feed" aria-label="Your order so far">
-        {pinned && <p className="v4-pinned"><b>Earlier in this order</b> {pinned}</p>}
-        {folded.map((t) => (
-          <div key={`${meal.mealId}:${t.turnId}`} className="v4-folded">
-            <span className="v4-said">{t.input.text ? `“${t.input.text}”` : t.input.kind === "voice" ? "Voice note" : "Tap"}</span>
-            <span className="v4-summary">{foldedSummary(meal, t.turnId)}</span>
-            {t.input.text && (
-              <button type="button" className="link" onClick={() => { setText(t.input.text!); setCorrects(t.turnId); input.current?.focus(); }}>Edit</button>
-            )}
+      <div className="v4-scroll">
+        <header className="masthead">
+          <div className="wordmark">Tablesay</div>
+          <div className="masthead-side v4-head-side">
+            <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} onClick={() => setSheet({ kind: "menu" })}>Menu</button>
+            <TableChip table={meal.table} />
           </div>
-        ))}
-        {wait && <Bridge meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />}
-        {!wait && active?.program && (
-          <TurnContext.Provider value={{ turn: active, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
-            <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
-              {active.input.text && <p className="v4-said">“{active.input.text}”</p>}
-              <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />
-            </div>
-          </TurnContext.Provider>
-        )}
-      </section>
+        </header>
 
+        <section className="v4-feed" aria-label="Your order so far">
+          {pinned && <p className="v4-pinned"><b>Earlier in this order</b> {pinned}</p>}
+          {folded.map((t) => (
+            <div key={`${meal.mealId}:${t.turnId}`} className="v4-folded">
+              <span className="v4-said">{t.input.text ? `“${t.input.text}”` : t.input.kind === "voice" ? "Voice note" : "Tap"}</span>
+              <span className="v4-summary">{foldedSummary(meal, t.turnId)}</span>
+              {t.input.text && (
+                <button type="button" className="link" onClick={() => { setText(t.input.text!); setCorrects(t.turnId); input.current?.focus(); }}>Edit</button>
+              )}
+            </div>
+          ))}
+          {wait && <Bridge meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />}
+          {!wait && active?.program && (
+            <TurnContext.Provider value={{ turn: active, trayDock, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
+              <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
+                {active.input.text && <p className="v4-said">“{active.input.text}”</p>}
+                <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />
+              </div>
+            </TurnContext.Provider>
+          )}
+        </section>
+      </div>
+
+      {toast && sheet.kind === "none" && (
+        <div className="toast-wrap" role="status">
+          <div className="toast">
+            <span>{toast.text}</span>
+            {toast.undo && <button type="button" onClick={() => { setToast(null); after(undo(), false); }}>Undo</button>}
+          </div>
+        </div>
+      )}
       <form
         className="v4-composer"
         onSubmit={(e) => {
@@ -185,23 +195,13 @@ export function Shell() {
       {rec.state === "empty" && <p className="v4-note small">I didn't hear anything. Try again, or type it.</p>}
       {corrects && <p className="v4-note small">Editing what you said. Send to replace it.</p>}
 
-      <button type="button" className="v4-tray-mini" onClick={() => setSheet({ kind: "tray" })} aria-label={`Your round: ${plates} plates, ${formatPaise(tot.totalPaise)}. Open`}>
-        <span>{plates ? `${plates} ${plates === 1 ? "plate" : "plates"}` : "Nothing added yet"}</span>
-        <span aria-live="polite">{formatPaise(tot.totalPaise)}</span>
-      </button>
-
-      {toast && (
-        <div className="toast-wrap" role="status">
-          <div className="toast">
-            <span>{toast.text}</span>
-            {toast.undo && <button type="button" onClick={() => { setToast(null); after(undo(), false); }}>Undo</button>}
-          </div>
-        </div>
+      <div ref={setTrayDock} />
+      {(wait || !active?.program || !active.actionMap.tray) && (
+        <MiniTray meal={meal} onOpen={() => setSheet({ kind: "tray" })} />
       )}
 
       {sheet.kind === "menu" && <MenuSheet meal={meal} taskId={sheet.taskId} all={!!sheet.all} onAll={() => setSheet({ ...sheet, all: true })} onClose={() => setSheet({ kind: "none" })} onAdd={(id, aud) => after(addFromMenu(id, aud))} />}
-      {sheet.kind === "tray" && <TraySheet meal={meal} glow={glow} onClose={() => setSheet({ kind: "none" })} onResult={after} onServer={() => setSheet({ kind: "server" })} />}
-      {sheet.kind === "server" && <ServerView meal={meal} onClose={() => setSheet({ kind: "tray" })} onResult={(o) => after(o, false)} />}
+      {sheet.kind === "tray" && <TraySheet meal={meal} glow={glow} message={toast?.error ? toast.text : null} onClose={() => setSheet({ kind: "none" })} onResult={after} />}
     </main>
   );
 }
@@ -292,100 +292,31 @@ function MenuSheet({ meal, taskId, all, onAll, onClose, onAdd }: { meal: Meal; t
 
 // ---------- the tray ----------
 
-function TraySheet({ meal, glow, onClose, onResult, onServer }: { meal: Meal; glow: string[]; onClose: () => void; onResult: (o: Outcome, undoable?: boolean) => void; onServer: () => void }) {
-  const [armed, setArmed] = useState(false);
-  const ls = lanes(meal);
-  const tot = totals(meal);
-  const draft = meal.rounds.filter((r) => r.channel === "draft").at(-1);
-  const canSend = !!draft && meal.lines.some((l) => l.roundId === draft.roundId && l.status === "proposed");
+function TraySheet({ meal, glow, message, onClose, onResult }: {
+  meal: Meal; glow: string[]; message: string | null; onClose: () => void;
+  onResult: (o: Outcome, undoable?: boolean) => void;
+}) {
+  const [mode, setMode] = useState<TrayMode>("view");
+  const lastChange = meal.undo.at(-1);
+  const locked = meal.rounds.some((r) => r.roundId === lastChange?.roundId && r.channel !== "draft");
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet full v4-sheet" role="dialog" aria-label="Your order" onClick={(e) => e.stopPropagation()}>
-        <div className="v4-sheet-head">
-          <h2>Your order</h2>
-          <button type="button" className="secondary" onClick={onClose}>Close</button>
-        </div>
-        {!ls.length && <p className="muted">Nothing added yet.</p>}
-        {ls.map((lane) => (
-          <section key={lane.key} className="v4-lane">
-            <h3>For {lane.audienceIds.length ? audiencesLabel(meal, lane.audienceIds) : "the table"}</h3>
-            <ul>
-              {lane.lines.map((l) => {
-                const d = DISH_BY_ID[l.dishId];
-                const round = meal.rounds.find((r) => r.roundId === l.roundId);
-                const locked = round?.channel !== "draft";
-                return (
-                  <li key={`${meal.mealId}:${l.lineId}`} className={glow.includes(l.lineId) ? "v4-row glow" : "v4-row"}>
-                    <span className="v4-name"><DietMark dish={d} /> {d?.name}{l.status === "held" ? " (on hold)" : l.status === "saved" ? " · saved" : ""}</span>
-                    <span className="price">{formatPaise(lineAmount(l.pricePaise, l.qty))}</span>
-                    {!locked && l.status !== "held" ? (
-                      <span className="v4-stepper">
-                        <button type="button" aria-label={`One less ${d?.name}`} onClick={() => onResult(l.qty > 1 ? step(l.lineId, -1) : removeLine(l.lineId))}>−</button>
-                        <span aria-live="polite">{l.qty}</span>
-                        <button type="button" aria-label={`One more ${d?.name}`} onClick={() => onResult(step(l.lineId, 1))}>+</button>
-                      </span>
-                    ) : (
-                      <span>× {l.qty}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-        <p className="v4-total" aria-live="polite">Total {formatPaise(tot.totalPaise)}{tot.heldPaise ? ` · ${formatPaise(tot.heldPaise)} on hold, not counted` : ""}</p>
-        <div className="v4-actions">
-          <button type="button" className="secondary" onClick={() => onResult(undo(), false)}>Undo</button>
-          {canSend && !armed && <button type="button" className="primary" onClick={() => setArmed(true)}>Send to your server</button>}
-          {canSend && armed && (
-            <>
-              <button type="button" className="primary" onClick={() => { setArmed(false); onResult(send(draft!.roundId), false); }}>Yes, send {draft!.title}</button>
-              <button type="button" className="secondary" onClick={() => setArmed(false)}>Not yet</button>
-            </>
-          )}
-          <button type="button" className="link" onClick={onServer}>Server view</button>
-        </div>
+    <dialog className="sheet full ot-sheet" ref={dialog} aria-label="Your order" onCancel={onClose}>
+      <div className="ot-tools">
+        <button type="button" onClick={onClose}>Close</button>
+        {lastChange && !locked && <button type="button" onClick={() => onResult(undo(), false)}>Undo</button>}
       </div>
-    </div>
-  );
-}
-
-// ---------- the server-facing view ----------
-
-function ServerView({ meal, onClose, onResult }: { meal: Meal; onClose: () => void; onResult: (o: Outcome) => void }) {
-  const shown = meal.rounds.filter((r) => r.channel !== "draft");
-  const allergies = meal.constraints.filter((c) => c.type === "allergy" && c.strength === "restriction");
-  const holds = meal.holds.filter((h) => !h.releasedAt && h.reason === "allergy");
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet full v4-sheet v4-server" role="dialog" aria-label="For your server" onClick={(e) => e.stopPropagation()}>
-        <div className="v4-sheet-head">
-          <h2>For your server · Table {meal.table}</h2>
-          <button type="button" className="secondary" onClick={onClose}>Back</button>
-        </div>
-        {!shown.length && <p className="muted">Nothing has been sent yet.</p>}
-        {shown.map((r) => (
-          <section key={r.roundId} className="v4-lane">
-            <h3>{r.title} · {r.channel === "confirmed" ? "Confirmed by your server" : "Waiting for the server"}</h3>
-            <ul>
-              {meal.lines.filter((l) => l.roundId === r.roundId).map((l) => (
-                <li key={l.lineId} className="v4-row">
-                  <span>{l.qty} × {DISH_BY_ID[l.dishId]?.name}{l.prep === "vegan" ? " (vegan)" : ""}</span>
-                  <span className="muted">{l.audienceIds.length ? audiencesLabel(meal, l.audienceIds) : "table"}{l.note ? ` · ${l.note}` : ""}</span>
-                </li>
-              ))}
-            </ul>
-            {r.channel === "shown" && <button type="button" className="primary" onClick={() => onResult(serverConfirm(r.roundId))}>Confirm order</button>}
-          </section>
-        ))}
-        {allergies.length > 0 && (
-          <section className="v4-lane">
-            <h3>Allergy questions</h3>
-            <ul>{allergies.map((c) => <li key={c.id}>{String(c.value).replace("_", " ")} for {typeof c.subject === "object" && "audienceId" in c.subject ? audienceLabel(meal, c.subject.audienceId) : "the table"}</li>)}</ul>
-            {holds.map((h) => <button key={h.id} type="button" className="secondary" onClick={() => onResult(releaseHold(h.id))}>Release hold</button>)}
-          </section>
-        )}
-      </div>
-    </div>
+      <OrderReceipt
+        meal={meal} glow={glow} mode={mode} onMode={setMode}
+        onStep={(line, delta) => onResult(delta === -1 && line.qty === 1 ? removeLine(line.lineId) : step(line.lineId, delta))}
+        onSend={(id) => { setMode("view"); onResult(send(id), false); }}
+      />
+      {message && <p role="status" className="ot-message">{message}</p>}
+    </dialog>
   );
 }
