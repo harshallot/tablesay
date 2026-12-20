@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod/v4";
 import { DISH_BY_ID, MENU, jainOk, jainVersion, type Dish } from "../../../data/menu";
 import { notEnglish } from "../../language";
-import { checkQty, eligible, isOtherGroup, matchScore, resolvePhrase } from "../policy";
+import { checkQty, closestAlternatives, eligible, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
 import { isCandidate, type CompactContext } from "../project";
 import type { Change } from "../rebase";
 import { MENU_VERSION, REGISTRY_VERSION } from "../fresh";
@@ -123,6 +123,8 @@ export interface TurnResponse {
   focus?: string[];
   /** Taste/ingredient prefs the guest stated this turn, for scoring a compare's Best match. Absent when none were stated. */
   prefs?: { taste?: string; ingredient?: string };
+  /** The guest asked about a dish that is not on the menu: their phrase and the closest real alternatives (at most two). */
+  notOnMenu?: { phrase: string; alternatives: string[] };
   /** The single arm only: the program written in the same call, its task refs already rewritten to minted ids. Checked on the phone like any other. */
   program?: string | null;
   /** Evaluation builds only: the provider's error message (never guest data). */
@@ -638,5 +640,16 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
       if (r.kind === "one" && !ids.includes(r.dishId)) ids.push(r.dishId);
     }
     if (ids.length) out.focus = ids.slice(0, 2);
+    else {
+      // Asked about a dish we don't have ("what's mango lassi?"): no focus dish, and an unresolved phrase
+      // that resolves to nothing at all. Ambiguous phrases (options) are not this case. The host says so
+      // plainly over the model's ack, with the closest real alternatives; the model never invents a dish.
+      const missing = reply.unresolved.find((w) => w.trim() && resolvePhrase(w).kind === "missing");
+      if (missing) {
+        const alternatives = closestAlternatives(missing);
+        out.notOnMenu = { phrase: missing.trim(), alternatives };
+        out.ack = notOnMenuLine(missing, alternatives.length > 0);
+      }
+    }
   }
 }

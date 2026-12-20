@@ -4,7 +4,7 @@
 import { DISH_BY_ID, MENU } from "../../../data/menu";
 import { lintText } from "./spec";
 import { candidates } from "../project";
-import { audienceRules, checkQty, eligible, isOtherGroup, matchScore, resolvePhrase } from "../policy";
+import { audienceRules, checkQty, eligible, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
@@ -50,6 +50,8 @@ export interface Brief {
   tasks: BriefTask[];
   /** A compare with no task behind it (asked by speech or typing): exactly these two, the host's Best-match index (-1 for none), and the pick option ids. */
   compare: { dishIds: [string, string]; best: number; options: [string, string] } | null;
+  /** Asked about a dish that is not on the menu: the closest real alternatives (at most two) and their Add option ids. */
+  notOnMenu: { phrase: string; dishIds: string[]; options: string[] } | null;
   explain: string[];
   roundId: string | null;
   /** Every option id the host issued for this turn. */
@@ -81,6 +83,8 @@ export interface ViewInput {
   did?: "added" | "changed" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
   /** Compare these two: inside that task when both are visible in it, otherwise as a task-less compare staged for the whole table. */
   compare?: { taskId?: string; dishIds: string[]; prefs?: { taste?: string; ingredient?: string } } | null;
+  /** The guest asked about a dish that is not on the menu, with the closest real alternatives to offer. */
+  notOnMenu?: { phrase: string; alternatives: string[] } | null;
   explain?: string[];
   /** How many dishes per task a model may choose among (the single arm picks from the whole eligible list). */
   offerMax?: number;
@@ -183,6 +187,44 @@ export function buildView(x: ViewInput): View {
   const stage = (dishId: string, qty: number, audienceIds: string[], key: string, extra: Partial<Extract<OpBody, { kind: "stage" }>> = {}): OpBody => ({
     kind: "stage", roundId: roundFor, lines: [{ lineId: x.newLineId(key), dishId, qty, audienceIds, prep: null, note: null }], source: guest, ...extra,
   });
+  /**
+   * An Add with no task behind it (a task-less compare pick, a not-on-menu alternative): stages the dish
+   * for the whole table under the same audience and eligibility rules as ordering it by name. If it
+   * doesn't suit someone, the tap asks who it's for instead of staging it.
+   */
+  const stageForTable = (dishId: string, id: string, qid: string): string => {
+    const dish = DISH_BY_ID[dishId];
+    const root = m.audiences.find((a) => a.relation.kind === "root")?.id ?? "aud_table";
+    const verdict = eligible(dish, [root], m, { purpose: "stage" });
+    const qty = checkQty(dish, 1, m.party.total);
+    if (verdict.ok && qty.ok) return issue(id, { kind: "op", op: stage(dishId, 1, [root], id), label: "Add" });
+    const createdAt = Math.max(0, ...m.pending.map((p) => p.createdAt)) + 1;
+    const askPending = (payload: Extract<OpBody, { kind: "askPending" }>["question"]["payload"]): BoundAction => ({
+      kind: "ops",
+      ops: [{ kind: "askPending", question: { id: qid, kind: payload.kind, payload, askedTurnId: x.turnId, createdAt } }],
+      label: "Add",
+    });
+    if (!verdict.ok && verdict.problem === "diet") {
+      const fits = m.audiences.filter((a) => a.relation.kind !== "root" && eligible(dish, [a.id], m, { purpose: "stage" }).ok).map((a) => a.id);
+      const partitions = m.audiences.filter((a) => a.relation.kind === "partition" && a.relation.of === root);
+      const parts = partitions.length ? partitions : m.audiences.filter((a) => a.relation.kind === "subset" && a.relation.of.length === 1 && a.relation.of[0] === root && a.rules.some((r) => r !== "nonveg_ok"));
+      const named = parts.reduce((n, a) => n + (a.count ?? NaN), 0);
+      const others = m.party.total !== null && parts.length && Number.isFinite(named) && m.party.total - named > 0 ? m.party.total - named : 0;
+      let rest: Change | undefined;
+      if (others && !m.audiences.some((a) => isOtherGroup(a, root, others))) {
+        const restId = `aud_others_${others}`;
+        const audience: Audience = { id: restId, count: others, relation: { kind: "partition", of: root }, rules: [], source: guest };
+        rest = { id: `${qid}:others`, op: { kind: "audience", audience }, refs: [restId, root], dependsOn: [], evidence: "" };
+        fits.push(restId);
+      }
+      if (fits.length) {
+        const line: Change = { id: qid, op: stage(dishId, 1, [], id), refs: [dishId], dependsOn: [], evidence: "" };
+        return issue(id, askPending({ id: qid, kind: "which_audience", phrase: dish.name, dishId, qty: 1, options: fits, line, ...(rest ? { rest } : {}) }));
+      }
+    }
+    const problem = verdict.ok ? "qty" : verdict.problem;
+    return issue(id, askPending({ id: qid, kind: "refused", phrase: dish.name, dishId, problem, audienceId: verdict.ok ? null : verdict.audienceId ?? null }));
+  };
 
   // ---------- what the turn said ----------
   const r = x.response;
@@ -365,41 +407,7 @@ export function buildView(x: ViewInput): View {
   let compare: Brief["compare"] = null;
   const asked = x.compare?.dishIds ?? [];
   if (asked.length === 2 && asked[0] !== asked[1] && asked.every((d) => DISH_BY_ID[d]) && !tasks.some((t) => t.compare)) {
-    const root = m.audiences.find((a) => a.relation.kind === "root")?.id ?? "aud_table";
-    const pick = (dishId: string): string => {
-      const dish = DISH_BY_ID[dishId];
-      const id = `c_cmp_${sid(dishId)}`;
-      const verdict = eligible(dish, [root], m, { purpose: "stage" });
-      const qty = checkQty(dish, 1, m.party.total);
-      if (verdict.ok && qty.ok) return issue(id, { kind: "op", op: stage(dishId, 1, [root], id), label: "Add" });
-      const qid = `cmp_${sid(x.turnId)}_${sid(dishId)}`;
-      const createdAt = Math.max(0, ...m.pending.map((p) => p.createdAt)) + 1;
-      const askPending = (payload: Extract<OpBody, { kind: "askPending" }>["question"]["payload"]): BoundAction => ({
-        kind: "ops",
-        ops: [{ kind: "askPending", question: { id: qid, kind: payload.kind, payload, askedTurnId: x.turnId, createdAt } }],
-        label: "Add",
-      });
-      if (!verdict.ok && verdict.problem === "diet") {
-        const fits = m.audiences.filter((a) => a.relation.kind !== "root" && eligible(dish, [a.id], m, { purpose: "stage" }).ok).map((a) => a.id);
-        const partitions = m.audiences.filter((a) => a.relation.kind === "partition" && a.relation.of === root);
-        const parts = partitions.length ? partitions : m.audiences.filter((a) => a.relation.kind === "subset" && a.relation.of.length === 1 && a.relation.of[0] === root && a.rules.some((r) => r !== "nonveg_ok"));
-        const named = parts.reduce((n, a) => n + (a.count ?? NaN), 0);
-        const others = m.party.total !== null && parts.length && Number.isFinite(named) && m.party.total - named > 0 ? m.party.total - named : 0;
-        let rest: Change | undefined;
-        if (others && !m.audiences.some((a) => isOtherGroup(a, root, others))) {
-          const restId = `aud_others_${others}`;
-          const audience: Audience = { id: restId, count: others, relation: { kind: "partition", of: root }, rules: [], source: guest };
-          rest = { id: `${qid}:others`, op: { kind: "audience", audience }, refs: [restId, root], dependsOn: [], evidence: "" };
-          fits.push(restId);
-        }
-        if (fits.length) {
-          const line: Change = { id: qid, op: stage(dishId, 1, [], id), refs: [dishId], dependsOn: [], evidence: "" };
-          return issue(id, askPending({ id: qid, kind: "which_audience", phrase: dish.name, dishId, qty: 1, options: fits, line, ...(rest ? { rest } : {}) }));
-        }
-      }
-      const problem = verdict.ok ? "qty" : verdict.problem;
-      return issue(id, askPending({ id: qid, kind: "refused", phrase: dish.name, dishId, problem, audienceId: verdict.ok ? null : verdict.audienceId ?? null }));
-    };
+    const pick = (dishId: string) => stageForTable(dishId, `c_cmp_${sid(dishId)}`, `cmp_${sid(x.turnId)}_${sid(dishId)}`);
     const options: [string, string] = [pick(asked[0]), pick(asked[1])];
     // Best match only against prefs stated this turn; no prefs, no badge.
     const prefs = x.compare?.prefs;
@@ -410,6 +418,19 @@ export function buildView(x: ViewInput): View {
       ? scores.indexOf(bestScore) : -1;
     compare = { dishIds: [asked[0], asked[1]], best, options };
     facts.compare = { kind: "compare", dishIds: [...asked], best, ...(hasPrefs ? { prefs } : {}) };
+  }
+
+  // ---------- asked about a dish that is not on the menu ----------
+  // The host says so plainly over whatever the model acked, and offers the closest real alternatives as
+  // cards whose Add stages for the whole table, exactly like a task-less compare pick.
+  let notOnMenu: Brief["notOnMenu"] = null;
+  if (x.notOnMenu) {
+    const dishIds = [...new Set(x.notOnMenu.alternatives)].filter((d) => DISH_BY_ID[d]).slice(0, 2);
+    const options = dishIds.map((d) => stageForTable(d, `c_alt_${sid(d)}`, `alt_${sid(x.turnId)}_${sid(d)}`));
+    notOnMenu = { phrase: x.notOnMenu.phrase, dishIds, options };
+    facts.notOnMenu = { kind: "notOnMenu", phrase: x.notOnMenu.phrase, dishIds: [...dishIds] };
+    if (r?.ack) messages.delete(r.ack.trim());
+    note("missing", notOnMenuLine(x.notOnMenu.phrase, dishIds.length > 0));
   }
 
   // ---------- holds, the round ----------
@@ -424,7 +445,7 @@ export function buildView(x: ViewInput): View {
   }
   const line = waiterLine(x, tasks, questions.length, notes);
   return {
-    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
+    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
     actionMap,
     facts,
     taskWrites,

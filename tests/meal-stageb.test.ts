@@ -160,7 +160,7 @@ test("splice: the composer's own program passes through unchanged in meaning", (
   fresh();
   setComposeMode("a+composer");
   // Any composer program spliced again still validates against its brief.
-  const brief = { turnId: "t", registry: "tablesay@2", focus: null, openTasks: [], line: "Hi.", holds: ["hold_1"], notes: [], questions: [{ id: "q1", options: ["q1_a"] }], tasks: [], compare: null, explain: [], roundId: null, options: ["q1_a"] };
+  const brief = { turnId: "t", registry: "tablesay@2", focus: null, openTasks: [], line: "Hi.", holds: ["hold_1"], notes: [], questions: [{ id: "q1", options: ["q1_a"] }], tasks: [], compare: null, notOnMenu: null, explain: [], roundId: null, options: ["q1_a"] };
   const prog = compose(brief);
   const spliced = spliceHost(prog, brief)!;
   assert.ok(validateProgram(spliced, brief).ok, validateProgram(spliced, brief).ok ? "" : JSON.stringify(validateProgram(spliced, brief)));
@@ -206,8 +206,8 @@ test("D9: the planning wait covers a 1.7 s reply and ends at the shared deadline
 });
 
 test("D9: Stage B caps output at 700 tokens and only its user message changes", () => {
-  const a = stageBCompletion({ tasks: [], question: { id: "q_first", options: ["q_first_0"] }, compare: null, explain: [] });
-  const b = stageBCompletion({ tasks: [], question: null, compare: null, explain: ["paneer-tikka"] });
+  const a = stageBCompletion({ tasks: [], question: { id: "q_first", options: ["q_first_0"] }, compare: null, notOnMenu: null, explain: [] });
+  const b = stageBCompletion({ tasks: [], question: null, compare: null, notOnMenu: null, explain: ["paneer-tikka"] });
   assert.equal(a.max_tokens, 700);
   assert.deepEqual(a.messages[0], { role: "system", content: STAGE_B_SYSTEM });
   assert.deepEqual(a.messages[0], b.messages[0]);

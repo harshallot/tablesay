@@ -180,6 +180,14 @@ const DietMix = defineComponent({
     const scope = useScope();
     const task = useMeal((m) => m.tasks.find((x) => x.id === props.taskId) ?? null);
     const who = useMeal((m) => (task ? audiencesLabel(m, task.audienceIds) : ""));
+    // No task: the closest alternatives to a dish that is not on the menu. The host note above says so.
+    if (!task && props.taskId === "") {
+      return (
+        <section className="v4-task" aria-label="Closest on the menu">
+          {props.cards.length > 0 && <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:missing`} /></div>}
+        </section>
+      );
+    }
     if (!task) return null;
     return (
       <section className="v4-task" aria-label={`${courseWord(task.course)} for ${who}`}>

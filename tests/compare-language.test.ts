@@ -41,6 +41,8 @@ const active = () => activeTurn(getMeal())!;
 
 type PartialReply = Partial<StageAReply>;
 const replyFor = (text: string): PartialReply => {
+  if (/mango lassi/i.test(text)) return { intents: ["explain"], unresolved: ["mango lassi"], ack: "I can tell you about the mango lassi." };
+  if (/unicorn soup/i.test(text)) return { intents: ["explain"], unresolved: ["unicorn soup"], ack: "I can tell you about the unicorn soup." };
   if (/pav bhaji/i.test(text) && !/or|difference/i.test(text)) return { intents: ["explain"], unresolved: ["pav bhaji"] };
   return { intents: ["compare"], unresolved: ["paneer tikka", "hara bhara kebab"] };
 };
@@ -177,4 +179,73 @@ test("stage B brief carries the task-less compare with its pick ids", () => {
     choose: ["c_cmp_paneer_tikka", "c_cmp_hara_bhara_kabab"],
   });
   assert.equal(validateProgram(compose(view.brief), view.brief).ok, true);
+});
+
+// Asked about a dish that is not on the menu: the host says so plainly over the model's ack and offers
+// the closest real alternatives as cards; it never invents the dish or an explainer for it.
+test("not on menu: \"what's mango lassi?\" says so and offers Sweet Lassi and Aam Panna cards", async () => {
+  start(build({ kind: "party", total: 4, source: g }));
+  const r = await say("what's mango lassi?");
+  assert.deepEqual(r.notOnMenu, { phrase: "mango lassi", alternatives: ["sweet-lassi", "aam-panna"] });
+  assert.equal(r.ack, "Mango lassi isn't on our menu. Closest we have:");
+  assert.equal(r.focus, undefined);
+  const program = active().program!;
+  assert.doesNotMatch(program, /DishExplainer|DishCompare/);
+  assert.match(program, /missing = DietMix\("", \[d__sweet_lassi, d__aam_panna\], \[\]\)/);
+  assert.match(program, /d__sweet_lassi = DishCard\("", "sweet-lassi", "full", @Do\("c_alt_sweet_lassi"\)\)/);
+  assert.match(program, /d__aam_panna = DishCard\("", "aam-panna", "full", @Do\("c_alt_aam_panna"\)\)/);
+  assert.deepEqual(active().facts?.notOnMenu, { kind: "notOnMenu", phrase: "mango lassi", dishIds: ["sweet-lassi", "aam-panna"] });
+  const note = Object.values(active().facts ?? {}).find((f) => f.kind === "note");
+  assert.equal(note?.kind === "note" ? note.text : null, "Mango lassi isn't on our menu. Closest we have:");
+  // Every action id passes validateProgram; dropping or inventing a card does not.
+  const view = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => `ln_${k}`, notOnMenu: { phrase: "mango lassi", alternatives: ["sweet-lassi", "aam-panna"] } });
+  assert.equal(validateProgram(program, view.brief).ok, true, program);
+  assert.equal(validateProgram(compose(view.brief), view.brief).ok, true);
+  assert.equal(validateProgram(program.replace("c_alt_sweet_lassi", "c_alt_made_up"), view.brief).ok, false);
+  assert.equal(validateProgram(program.replace(/\[missing\]|, missing\]/, (m) => m.startsWith("[") ? "[]" : "]"), view.brief).ok, false, "alternatives left off the screen");
+  assert.deepEqual(modelBrief(view.brief, getMeal()).notOnMenu, {
+    dishIds: ["sweet-lassi", "aam-panna"],
+    choose: ["c_alt_sweet_lassi", "c_alt_aam_panna"],
+  });
+  // The Add stages the alternative for the whole table.
+  assert.ok(tap("c_alt_sweet_lassi").ok);
+  const line = getMeal().lines.find((l) => l.dishId === "sweet-lassi");
+  assert.ok(line, "Add staged a line");
+  assert.deepEqual(line.audienceIds, ["aud_table"]);
+  assert.equal(line.qty, 1);
+});
+
+test("not on menu with no close alternative: plain notice, no cards, no crash", async () => {
+  start(build({ kind: "party", total: 4, source: g }));
+  const r = await say("what is the unicorn soup?");
+  assert.deepEqual(r.notOnMenu, { phrase: "unicorn soup", alternatives: [] });
+  assert.equal(r.ack, "Unicorn soup isn't on our menu.");
+  const program = active().program!;
+  assert.doesNotMatch(program, /DishExplainer|DishCompare|DietMix|DishCard/);
+  const note = Object.values(active().facts ?? {}).find((f) => f.kind === "note");
+  assert.equal(note?.kind === "note" ? note.text : null, "Unicorn soup isn't on our menu.");
+});
+
+test("an ambiguous phrase is not a not-on-menu turn", async () => {
+  start(build({ kind: "party", total: 4, source: g }));
+  const r = await say("what is the paneer?", { intents: ["explain"], unresolved: ["paneer"], ack: null });
+  assert.equal(r.notOnMenu, undefined);
+});
+
+test("not-on-menu alternative that doesn't suit someone asks who it's for", async () => {
+  const m = build({ kind: "party", total: 4, source: g }, part("aud_jain", 2, ["veg", "jain"]), part("aud_rest", 2, ["nonveg_ok"]));
+  start(m);
+  const r = await say("what's paneer lassi?", { intents: ["explain"], unresolved: ["paneer lassi"], ack: null });
+  assert.deepEqual(r.notOnMenu?.alternatives, ["paneer-tikka", "jain-paneer-tikka"]);
+  // Paneer Tikka is not on the Jain menu, so its Add asks instead of staging for the table.
+  assert.ok(tap("c_alt_paneer_tikka").ok);
+  assert.equal(getMeal().lines.length, 0);
+  assert.equal(getMeal().pending.at(-1)?.kind, "which_audience");
+  assert.match(active().program!, /ChoiceChips/);
+  const option = Object.entries(active().actionMap).find(([id]) => id.startsWith("q_alt_") && id.endsWith("_0"))?.[0];
+  assert.ok(option, JSON.stringify(Object.keys(active().actionMap)));
+  assert.ok(tap(option).ok);
+  const line = getMeal().lines.find((l) => l.dishId === "paneer-tikka");
+  assert.ok(line, "answer staged the dish");
+  assert.deepEqual(line.audienceIds, ["aud_rest"]);
 });
