@@ -130,3 +130,57 @@ Spoken clips are espeak-ng synthetic speech at 8 kHz, not people. Gemini mishear
 Notes:
 - The plan says 24 starters; the menu has 32, and all 32 are tested.
 - The six-person wording is still my reconstruction of §07.
+
+## Phase 3 · Shell, registry, dispatcher, composer
+
+Branch `v4-p3-shell` → `v4`. With `NEXT_PUBLIC_TABLESAY_V4=1`, `/` is the V4 page (`src/app/v4/page.v4.tsx`, rewritten from `/`). With the flag off, the `.v4.tsx` page isn't even built. Every turn is written by the deterministic composer; stage B is phase 4. Current CSS, with V4's own rules in `src/app/v4/_shell/shell.css`.
+
+What changed:
+- **Shell** (`src/app/v4/_shell/`): header (wordmark, Menu button that pulses once after 20 s idle on a suggestion, table chip with a two-step "New group at this table"); the feed (pinned "Earlier in this order", folded turns with Edit, the active turn under what was said); the bridge (checklist from the meal's constraints, "Still working" with Stop at 6 s, menu picks at 15 s); the composer (mic, "Say anything, or tap", text); the docked tray with lanes by audience, steppers, Undo and two-step Send ("Yes, send Round 1" / "Not yet"); the 5 s undo toast; the menu sheet filtered to the active task's audience with "Show everything"; the server view (rounds, notes, allergy questions, Confirm order, Release hold).
+- **Registry** `tablesay@1` (`src/lib/meal/openui/spec.ts`, `schema.ts`, `registry.tsx`): the 8 components plus `Turn`, props are references only, one custom action `@Do(actionId)`. Adapters read names, prices, quantities, diet marks and photos through `useMeal()` selectors. Snapshots of `library.prompt()` and `toJSONSchema()` in `tests/fixtures/v4/registry/`.
+- **Validator** (`validate.ts`): every rule in Contracts, reject whole. Limits: 40 nodes, depth 4, text ≤ 140 characters with no digits, ₹ or allergy, health, safety, kitchen, wait, stock or popularity words.
+- **Composer** (`brief.ts`, `compose.ts`): holds first, then notes, questions, one section per open or changed task (cards for 1–3 candidates, a compare for exactly 2 when asked, chips for a question), explainers and the tray. The choice depends only on the task's purpose, candidate count and pending question.
+- **Dispatcher** (`dispatch.ts`): the only writer. Text, voice, `@Do` taps, steppers, menu adds, Send and the server-view acts each become guarded commits.
+- **Turn log** (`turnlog.ts`): one active turn, the rest folded, the last 20 kept.
+
+Field refinements (meanings unchanged):
+- New op `turn` (writes the active turn and folds the previous one; not undoable). `Turn` gains `facts` (host-written question prompts, notes and "What I heard") and `did` (what the turn committed, in host words, for its folded line).
+- `stage` gains `fulfils` (a choose tap closes its task in the same write). `BoundAction` gains `label`, an `ops` variant (several ops for one tap) and a `shell` variant (menu, edit, order, dismiss). `Task` gains `visible` (the page and dish ids on screen).
+- `useMeal` caches per meal and per selector. Without it, a reused adapter showed the previous task.
+
+Decisions recorded:
+- Spoken changes, and any typed turn the coverage check held, wait under "What I heard" until the table taps "Looks right". Typed turns commit at once.
+- A dish that some group can't eat offers "For the other two" (or three, four) when the groups are diet subsets, not only when they partition the table.
+- Send is two writes: `saveRound` with one op id per proposal revision, then `showServer`. Confirm order and Release hold exist only in the server view.
+- Op ids: a language turn's changes use `<eventId>:<changeId>`; a tap uses `<turnId>:<actionId>:<program hash>`, so a double tap on the same screen is one write; steppers get a fresh id per tap, so two deliberate taps count twice.
+- React keys are `mealId:turnId:statementName`, and statement names carry the task and dish (`t_<task>`, `d_<task>_<dish>`), so a removed card can't hand its focused button to the next one.
+- When a guest asks for a taste ("something crispy"), dishes with that texture come first among the ideas.
+
+Evidence:
+- `tests/meal-e2e.test.ts` runs §07 turns 1–4 typed, then the same meal by recorded voice (each turn confirmed with "Looks right"), from recorded stage A replies. After each step it asserts the meal: the party and groups, the "for the other two" tap (2 × lollipop), the vegan Jain guest narrowing the Jain ideas, "neither" turning down the vegans' two with no repeats, lollipop set to 3, a Jain choose (a second tap does nothing), a stepper −1, a reload (state identical), Undo (back to 3), and Send twice (saved once, history of one save and one show). It also checks each folded line.
+- `npm run typecheck`, `npm run lint`, `npm test`: 334 pass, 0 fail.
+- Flag off: `next build` of this branch and `v4` give the same JS and CSS files and the same home page HTML apart from the build id.
+- Deploy preview, typed run at phone width (20 Dec). Turn 3 and the Jain add aren't pictured; the tray shows the Jain dish they added.
+
+| Step | Screenshot |
+|---|---|
+| Turn 1: six, a Jain pair, two vegans, lollipop to start | ![](img/p3/01-turn1.png) |
+| Turn 1 after a reload | ![](img/p3/02-turn1-after-reload.png) |
+| Tap "For the other two": 2 × lollipop | ![](img/p3/03-tap-for-the-other-two.png) |
+| Turn 2: one of the Jain pair is also vegan | ![](img/p3/04-turn2.png) |
+| Turn 4: make the lollipop three | ![](img/p3/05-turn4.png) |
+| Correction in the tray: one less lollipop | ![](img/p3/06-correction-one-less.jpg) |
+| Undo: back to 3 | ![](img/p3/07-after-undo.png) |
+| Send, armed | ![](img/p3/08-send-armed.jpg) |
+| Round saved and shown | ![](img/p3/09-round-saved.png) |
+| Server view | ![](img/p3/10-server-view.jpg) |
+| Confirmed by the server | ![](img/p3/11-server-confirmed.png) |
+
+- The preview run used 5 Gemini calls (turn 1 twice, turns 2, 3 and 4).
+
+Fixed after the preview run: screenshot 5 shows turn 1's folded line reading "3 × Chicken Lollipop" (the lines as they are now) and turn 3 reading "No changes". Folded lines now come from `Turn.did`, written when the change commits: "Table of 6 · 3 groups noted · 2 × Chicken Lollipop", "1 group noted", "Asked for something different". A changed quantity now says "Done" rather than "Added". The e2e test checks all three.
+
+Known gaps:
+- The voice run is the recorded-reply e2e test; the preview browser has no microphone. Real recordings are still due before the release gate.
+- The waiter line after the server confirms reads "Your round is saved." The guest-facing lint bans "server" and "confirm", so the status toast says "Confirmed by your server" instead.
+- The six-person wording is still my reconstruction of §07.

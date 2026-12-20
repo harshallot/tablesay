@@ -5,7 +5,7 @@ import type { Meal } from "./types";
 export const MENU_VERSION = "2026-12-19";
 export const REGISTRY_VERSION = "tablesay@1";
 
-const uuid = () =>
+export const uuid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 /** A fresh op id: one per deliberate action. A retry of the same action reuses it. */
 export const newOpId = () => `op_${uuid()}`;

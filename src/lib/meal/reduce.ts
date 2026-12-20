@@ -131,6 +131,8 @@ function loosens(before: Constraint | undefined, after: Constraint | null): bool
   return !same(after.value, before.value);
 }
 
+const TURNS_KEPT = 20;
+
 function stageLines(m: Meal, op: Extract<OpBody, { kind: "stage" }>, replacing?: Line): Reduced {
   let rounds = m.rounds;
   let round = rounds.find((r) => r.roundId === op.roundId);
@@ -165,7 +167,14 @@ function stageLines(m: Meal, op: Extract<OpBody, { kind: "stage" }>, replacing?:
   const label = replacing
     ? `Swapped ${dishName(replacing.dishId)} for ${dishName(added[0].dishId)}`
     : `Added ${added.map((l) => `${l.qty} × ${dishName(l.dishId)}`).join(", ")}`;
-  return { ok: true, next: { ...m, rounds, lines: [...m.lines, ...added] }, inverse: undefined as never, label };
+  // A dish chosen from a suggestion fulfils that suggestion in the same write, so Undo takes both back.
+  let tasks = m.tasks;
+  if (op.fulfils) {
+    const t = m.tasks.find((x) => x.id === op.fulfils);
+    if (!t) return fail("missing", "task");
+    tasks = m.tasks.map((x) => (x.id === t.id ? { ...x, status: "fulfilled" as const, pendingQuestionId: undefined } : x));
+  }
+  return { ok: true, next: { ...m, rounds, lines: [...m.lines, ...added], tasks }, inverse: undefined as never, label };
 }
 
 function lineFor(m: Meal, op: Op & { lineId: string }): Line | Reduced {
@@ -338,6 +347,14 @@ function apply(m: Meal, op: Op): Reduced {
     }
     case "restore":
       return restore(m, op.entries);
+    case "turn": {
+      const t = op.turn;
+      if (!t.turnId || t.status !== "active") return fail("invalid", "turn");
+      const others = m.turns.filter((x) => x.turnId !== t.turnId).map((x) => (x.status === "active" ? { ...x, status: "folded" as const, program: null, actionMap: {} } : x));
+      const at = m.turns.findIndex((x) => x.turnId === t.turnId);
+      const turns = at >= 0 ? [...others.slice(0, at), t, ...others.slice(at)] : [...others, t];
+      return { ok: true, next: { ...m, turns: turns.slice(-TURNS_KEPT) }, inverse: undefined as never, label: "" };
+    }
     case "undo":
       return fail("invalid", "undo is handled by reduce");
   }

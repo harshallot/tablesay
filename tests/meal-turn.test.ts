@@ -338,7 +338,8 @@ test("serve: a dish put on the whole table that doesn't suit everyone asks who i
   const r = await serve("Two plates of chicken lollipop", reply({ changes: [change({ op: "order", phrase: "chicken lollipop", qty: 2, for: ["aud_table"], evidence: "Two plates of chicken lollipop" })] }), compactContext(m));
   assert.equal(r.changes.length, 0);
   const qn = r.questions[0];
-  assert.ok(qn.kind === "which_audience" && qn.qty === 2 && qn.rest === undefined);
+  // The Jain pair is a subset of the table, so "the other four" is offered as a group the guest can confirm.
+  assert.ok(qn.kind === "which_audience" && qn.qty === 2 && qn.rest?.op.kind === "audience" && qn.rest.op.audience.count === 4);
 });
 
 test("serve: a limit that rides on a suggestion becomes its own restriction; a budget is always the meal's", async () => {

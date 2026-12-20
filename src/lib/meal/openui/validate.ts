@@ -1,0 +1,133 @@
+// validateProgram: a program is shown only if every rule holds; otherwise it is rejected whole and the
+// composer's program is shown instead. Nothing is ever patched. The same structure as ask/compose's validateAsk.
+import { createParser } from "@openuidev/lang-core";
+import { DISH_BY_ID } from "../../../data/menu";
+import { cardName, chooseId, sectionName, type Brief } from "./brief";
+import { ENABLED } from "./spec";
+import { tablesaySchema } from "./schema";
+
+export type ProgramFail =
+  | "empty" | "parse" | "incomplete" | "state" | "component" | "size" | "root" | "task_missing" | "dish" | "option" | "action" | "name" | "text" | "ref";
+export type ProgramChecked = { ok: true; program: string } | { ok: false; why: ProgramFail; detail?: string };
+
+const MAX_NODES = 40;
+const MAX_DEPTH = 4;
+/** Text a program may write: short, no digits or rupees, and no allergy, health, safety or kitchen-status words. */
+const BANNED = /\d|₹|rs\.?\s|rupee|allerg|safe|health|medical|kitchen|chef|cook|ready|minute|wait|stock|sold out|popular|bestsell|best-sell|trending|confirm|server|paid|payment|calorie|protein|gluten|nut-free|guarantee/i;
+export const lintText = (s: unknown) => typeof s === "string" && s.trim().length > 0 && s.length <= 140 && !BANNED.test(s);
+
+type Node = { type: "element"; typeName: string; props: Record<string, unknown>; partial?: boolean; statementId?: string };
+type Ast = { k: string; name?: string; fn?: boolean; args?: Ast[]; v?: unknown };
+const isNode = (v: unknown): v is Node => !!v && typeof v === "object" && (v as Node).type === "element";
+const isAst = (v: unknown): v is Ast => !!v && typeof v === "object" && typeof (v as Ast).k === "string";
+
+export function validateProgram(src: string, brief: Brief): ProgramChecked {
+  if (!src || !src.trim()) return { ok: false, why: "empty" };
+  let r: ReturnType<ReturnType<typeof createParser>["parse"]>;
+  try {
+    r = createParser(tablesaySchema as Parameters<typeof createParser>[0], "Turn").parse(src);
+  } catch {
+    return { ok: false, why: "parse" };
+  }
+  if (r.meta.errors.length) return { ok: false, why: "parse", detail: r.meta.errors.map((e) => e.message ?? String(e)).join("; ").slice(0, 200) };
+  if (r.meta.incomplete || r.meta.unresolved.length || r.meta.orphaned.length) return { ok: false, why: "incomplete" };
+  if (Object.keys(r.stateDeclarations).length || r.queryStatements.length || r.mutationStatements.length || r.rootExpression) return { ok: false, why: "state" };
+  const root = r.root as unknown;
+  if (!isNode(root) || root.typeName !== "Turn" || root.partial) return { ok: false, why: "root" };
+  if (!lintText(root.props.line)) return { ok: false, why: "text" };
+
+  // Walk every element: enabled components only, within size limits, and every action a host @Do.
+  const enabled = new Set<string>(ENABLED);
+  const options = new Set(brief.options);
+  const nodes: { n: Node; depth: number }[] = [];
+  let bad: ProgramChecked | null = null;
+  const walk = (v: unknown, depth: number) => {
+    if (bad) return;
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth));
+    if (isNode(v)) {
+      if (!enabled.has(v.typeName)) return void (bad = { ok: false, why: "component", detail: v.typeName });
+      if (v.partial) return void (bad = { ok: false, why: "incomplete" });
+      nodes.push({ n: v, depth });
+      for (const p of Object.values(v.props)) walk(p, depth + 1);
+      return;
+    }
+    if (isAst(v)) {
+      // An action or a function call. Only @Do with one issued option id is allowed.
+      if (v.k === "Comp" && v.fn) {
+        if (v.name !== "Do") return void (bad = { ok: false, why: "action", detail: v.name });
+        const id = v.args?.[0];
+        if (!id || id.k !== "Str" || typeof id.v !== "string" || !options.has(id.v)) return void (bad = { ok: false, why: "option" });
+        return;
+      }
+      return void (bad = { ok: false, why: "action", detail: v.k });
+    }
+    if (v && typeof v === "object") for (const p of Object.values(v)) walk(p, depth);
+  };
+  walk(root, 0);
+  if (bad) return bad;
+  if (nodes.length > MAX_NODES || nodes.some((x) => x.depth > MAX_DEPTH)) return { ok: false, why: "size" };
+
+  const tasks = new Map(brief.tasks.map((t) => [t.taskId, t]));
+  const questions = new Map(brief.questions.map((q) => [q.id, q]));
+  const notes = new Map(brief.notes.map((n) => [n.id, n]));
+  const shownTasks = new Set<string>();
+  const doId = (a: unknown) => (isAst(a) && a.k === "Comp" && a.name === "Do" && a.args?.[0]?.k === "Str" ? String(a.args[0].v) : null);
+  for (const { n } of nodes) {
+    const p = n.props;
+    switch (n.typeName) {
+      case "Turn":
+        if (n !== root) return { ok: false, why: "root" };
+        break;
+      case "StatusNotice":
+        if (!brief.holds.includes(String(p.holdId))) return { ok: false, why: "ref" };
+        break;
+      case "WaiterVoice": {
+        const note = notes.get(String(p.noteId));
+        if (!note || note.reason !== p.reason) return { ok: false, why: "ref" };
+        break;
+      }
+      case "ChoiceChips": {
+        const qq = questions.get(String(p.questionId));
+        const ids = p.optionIds;
+        if (!qq || !Array.isArray(ids) || !ids.length || ids.some((id) => !qq.options.includes(String(id)))) return { ok: false, why: "option" };
+        break;
+      }
+      case "DietMix": {
+        const t = tasks.get(String(p.taskId));
+        if (!t) return { ok: false, why: "ref" };
+        if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
+        const cards = Array.isArray(p.cards) ? p.cards : [];
+        if (cards.length > 3 || (!t.pending && !cards.length)) return { ok: false, why: "dish" };
+        if (!Array.isArray(p.optionIds) || p.optionIds.some((id) => !t.options.includes(String(id)))) return { ok: false, why: "option" };
+        for (const c of cards) if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== t.taskId) return { ok: false, why: "dish" };
+        shownTasks.add(t.taskId);
+        break;
+      }
+      case "DishCard": {
+        const t = tasks.get(String(p.taskId));
+        const d = String(p.dishId);
+        if (!t || !t.eligible.includes(d) || !DISH_BY_ID[d]) return { ok: false, why: "dish" };
+        if (n.statementId !== cardName(t.taskId, d)) return { ok: false, why: "name" };
+        if (doId(p.choose) !== chooseId(t.taskId, d)) return { ok: false, why: "option" };
+        break;
+      }
+      case "DishCompare": {
+        const t = tasks.get(String(p.taskId));
+        const ids = p.dishIds;
+        if (!t || !Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1] || ids.some((d) => !t.eligible.includes(String(d)))) return { ok: false, why: "dish" };
+        if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
+        if (doId(p.chooseA) !== chooseId(t.taskId, String(ids[0])) || doId(p.chooseB) !== chooseId(t.taskId, String(ids[1]))) return { ok: false, why: "option" };
+        shownTasks.add(t.taskId);
+        break;
+      }
+      case "DishExplainer":
+        if (!brief.explain.includes(String(p.dishId)) && !brief.tasks.some((t) => t.visible.includes(String(p.dishId)))) return { ok: false, why: "dish" };
+        break;
+      case "OrderTray":
+        if (!brief.roundId || p.roundId !== brief.roundId || !options.has(String(p.optionId))) return { ok: false, why: "ref" };
+        break;
+    }
+  }
+  for (const t of brief.tasks) if (!shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
+  return { ok: true, program: src.trim() };
+}
