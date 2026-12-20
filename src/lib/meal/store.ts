@@ -7,26 +7,11 @@ import { RESTAURANT } from "../../data/theme";
 import { reduce } from "./reduce";
 import type { Meal, Op, OpBody, OpResult } from "./types";
 
-export const MENU_VERSION = "2026-12-19";
-export const REGISTRY_VERSION = "tablesay@1";
+export { MENU_VERSION, REGISTRY_VERSION, freshMeal, newOpId } from "./fresh";
+import { freshMeal, newOpId } from "./fresh";
 
 const visitKey = (table: string) => `${RESTAURANT.storagePrefix}:visit:${table}`;
 export const mealKey = (mealId: string) => `${RESTAURANT.storagePrefix}:meal:${mealId}`;
-
-const uuid = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-/** A fresh op id: one per deliberate action. A retry of the same action reuses it. */
-export const newOpId = () => `op_${uuid()}`;
-
-/** An empty meal for a table, with one root audience: everyone at the table. */
-export function freshMeal(table: string = RESTAURANT.defaultTable, mealId: string = `meal_${uuid()}`): Meal {
-  return {
-    v: 3, mealId, table, rev: 0, stamp: "", menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en",
-    party: { total: null, source: { kind: "host" } },
-    audiences: [{ id: "aud_table", count: null, relation: { kind: "root" }, rules: [], source: { kind: "host" } }],
-    constraints: [], tasks: [], lines: [], rounds: [], turns: [], holds: [], declined: [], ops: {}, undo: [],
-  };
-}
 
 let state: Meal = freshMeal("server", "meal_server");
 const SERVER_MEAL = state;

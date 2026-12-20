@@ -93,13 +93,26 @@ export function foldedSummary(m: Meal, turnId: string): string {
   return "No changes";
 }
 
+/** The dishes a turn's view showed, in order, read from its bound actions. Action ids are never sent. */
+function viewRefs(t: Meal["turns"][number]): string[] {
+  const out: string[] = [];
+  for (const a of Object.values(t.actionMap)) {
+    const ids = a.kind === "op" && a.op.kind === "stage" ? a.op.lines.map((l) => l.dishId) : a.kind === "intent" ? a.dishIds ?? [] : [];
+    for (const id of ids) if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 export interface CompactContext {
   audiences: { id: string; count: number | null; relation: Meal["audiences"][number]["relation"]; rules: string[] }[];
   restrictions: { id: string; subject: unknown; type: string; value: unknown; confirmed: boolean }[];
   budgetPaise: Paise | null;
   partyTotal: number | null;
   tasks: Pick<Task, "id" | "audienceIds" | "purpose" | "course" | "status" | "shown" | "rejected" | "pendingQuestionId">[];
+  /** Dish ids on the last visible view, in order. */
   lastView: string[];
+  /** The round new lines go to: the newest draft round, or null when there is none yet. */
+  draftRoundId: string | null;
   pendingQuestion: { taskId: string; questionId: string } | null;
   lines: { lineId: string; dishId: string; qty: number; ver: number; audienceIds: string[]; status: Line["status"]; roundId: string }[];
   history: { turnId: string; kind: string }[];
@@ -124,7 +137,8 @@ export function compactContext(m: Meal, caps: { lines?: number; history?: number
     budgetPaise: budget ? Number(budget.value) : null,
     partyTotal: m.party.total,
     tasks: open.map(({ id, audienceIds, purpose, course, status, shown, rejected, pendingQuestionId }) => ({ id, audienceIds, purpose, course, status, shown, rejected, ...(pendingQuestionId ? { pendingQuestionId } : {}) })),
-    lastView: active ? Object.keys(active.actionMap) : [],
+    lastView: active ? viewRefs(active) : [],
+    draftRoundId: m.rounds.filter((r) => r.channel === "draft").at(-1)?.roundId ?? null,
     pendingQuestion: pending ? { taskId: pending.id, questionId: pending.pendingQuestionId! } : null,
     lines: m.lines.slice(-(caps.lines ?? 40)).map((l) => ({ lineId: l.lineId, dishId: l.dishId, qty: l.qty, ver: l.ver, audienceIds: l.audienceIds, status: l.status, roundId: l.roundId })),
     history: m.turns.slice(-(caps.history ?? 6)).map((t) => ({ turnId: t.turnId, kind: t.input.kind })),

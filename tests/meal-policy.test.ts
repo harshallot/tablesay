@@ -107,3 +107,9 @@ test("allergyHold and holdCovers: the allergy's audience, or the whole table whe
   assert.equal(holdCovers(holds[1], audiences, { audienceIds: ["N"] }), true);
   assert.equal(holdCovers({ ...holds[1], releasedAt: 1 }, audiences, { audienceIds: ["N"] }), false);
 });
+
+test("resolvePhrase: a transcript's spelling of a menu word still finds the dish, and finds no new one", () => {
+  assert.deepEqual(resolvePhrase("paneer chilly dry", "plates", 2), { kind: "one", dishId: "paneer-chilli", qty: 2 });
+  assert.equal(resolvePhrase("paneer chili dry", null, 2).kind, "one");
+  assert.equal(resolvePhrase("cumin beer mudi", null, 2).kind, "missing");
+});

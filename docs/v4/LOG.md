@@ -65,3 +65,68 @@ Decisions recorded:
 Evidence:
 - `npm run typecheck`, `npm run lint` and `npm test`: 290 pass, 0 fail, including 53 new tests in `tests/meal-*.test.ts` (money, policy, reduce, rebase, project, store, migrate). Every exported function has a test. Property tests: line sums equal totals over random stage/step/remove sequences; splits always add up.
 - Flag off: building this branch and `v4` gives the same home page HTML apart from Next's random build id, and the same JS and CSS files byte for byte.
+
+## Phase 2 · Stage A (understanding)
+
+Branch `v4-p2-stage-a` → `v4`. `POST /api/v4/turn` turns a typed or spoken turn into proposed changes. The model only proposes; `serve.ts` checks every proposal against the menu and the meal and returns changes, questions and holds. Nothing is written yet. The route answers 404 unless `NEXT_PUBLIC_TABLESAY_V4=1`.
+
+Model: `gemini-3.5-flash-lite` (Harshal's pick, 20 Dec), through the OpenAI-compatible endpoint, `reasoning_effort: "minimal"`, 10 s timeout, no SDK retries.
+
+What changed:
+- `src/lib/meal/turn/`: `schema.ts` (the stage A reply in Zod, per-op rules, and the provider schema), `prompt.ts` (the plan's instruction verbatim, plus field notes and a dish legend for ids in the context), `coverage.ts` (numbers and allergens the reply must account for), `audio.ts` (WAV only, 2 MiB, 30 s), `serve.ts` (envelope, model call, projection into changes and questions).
+- `src/app/api/v4/turn/route.ts`: JSON or multipart (envelope plus WAV). Voice needs `TABLESAY_VOICE_ENABLED` (or an evaluation build). Rate-limited outside evaluation builds. Logs only the outcome and the time, never the text, audio or reply.
+- Evaluation: `src/lib/meal/turn/eval/` (cases, replay, record format), `src/app/v4/eval/` (built only when `NEXT_PUBLIC_TABLESAY_EVAL=1`), `scripts/eval-*.ts|py`. `netlify.toml` turns both flags on for deploy previews only.
+- `policy.resolvePhrase` now needs every food word of a phrase in the dish's name or aliases ("ice cream" no longer finds Cream of Tomato Soup), ignores a leading article, and reads common spellings ("chilly", "chili" → chilli; "kabab" → kebab).
+
+Field refinements (meanings unchanged):
+- New op `browse { taskId, reject }`: "more" and "neither" move a task to its next page; "neither" turns down the dishes on screen. Undoable.
+- `CompactContext.draftRoundId`; `lastView` now lists dish ids.
+- Stage A reply fields beyond the plan's list: `taste`, `constraintType`, `value`, `strength` on changes, and `ref` on audiences, so a suggestion can carry its limit ("spicy starters under ₹1,500") and a new group can be named in the same turn.
+- The response adds `questions` (which dish, missing dish, refused, which group, confirm quantity, which line, which task, confirm loosening, coverage), `hold` (words the reply didn't account for) and `next`.
+
+Decisions recorded:
+- A model's choice of a line or task counts only if the guest's words point to it (one live line, a word only that line's dish has, or a dish on screen). Otherwise Tablesay asks which.
+- A dish for the whole table that some group can't eat asks which group it's for, with the eligible groups as options. Otherwise it's refused with the reason.
+- Loosening a restriction always comes back as a question with `confirmed: false`.
+- An allergen word with an allergy cue that the reply missed is added as a whole-meal restriction from the host, and unexplained words put the turn on hold with a question.
+- "Veg" inside a dish name ("veg spring roll") isn't a diet rule.
+- The acknowledgement is dropped if it has digits, ₹, $, number words or more than 80 characters.
+
+Gemini findings:
+- It refuses a response schema with `maxItems`, `minItems`, `minimum` or `maximum` (HTTP 400 with no body). Nullable fields need `nullable: true`, with no null inside enums and no `additionalProperties`. Sizes and bounds are checked in Zod instead.
+- Without `reasoning_effort: "minimal"` a reply took over 10 s; with it, about 1 to 2 s.
+- It often answers 503 (overloaded); the evaluation page retries 5xx twice. The live route doesn't retry: an error is an error.
+- My first evaluation runs (about 450 calls) used up the key's free daily quota at about 4:10 PM IST on 20 Dec. Harshal turned billing on for that Google project. The final run re-recorded only what was missing: 71 calls.
+
+Evidence (recorded replies in `tests/fixtures/v4/replies/`, replayed in CI with no model calls; times are the model call):
+
+| Typed | holds | p50 | p95 |
+|---|---|---|---|
+| Quantity (32 starters × 3 wordings) | 96 / 96 | 1446 ms | 6062 ms |
+| Distinct counts | 4 / 4 | 1016 ms | 1793 ms |
+| Groups | 5 / 5 | 2012 ms | 4018 ms |
+| Allergy | 3 / 3 | 2022 ms | 2063 ms |
+| Corrections | 4 / 4 | 1584 ms | 3412 ms |
+| Language (Spanish is model-free) | 2 / 2 | 0 ms | 870 ms |
+| Two tasks | 1 / 1 | 1370 ms | 1370 ms |
+| Exploration | 2 / 2 | 1902 ms | 4968 ms |
+| Six-person meal, turns 1–4 | 4 / 4 | 2509 ms | 3374 ms |
+| Canvas S1–S5 | 5 / 5 | 2079 ms | 5737 ms |
+| All typed | 126 / 126 | 1531 ms | 5759 ms |
+
+| Spoken (synthetic) | holds | p50 | p95 |
+|---|---|---|---|
+| Quantity | 67 / 96 | 1373 ms | 4433 ms |
+| Six-person meal | 3 / 4 | 1467 ms | 2260 ms |
+| Canvas S1–S5, silence, noise | 4 / 7 | 1316 ms | 2496 ms |
+| All spoken | 74 / 107 | 1381 ms | 4106 ms |
+
+Spoken clips are espeak-ng synthetic speech at 8 kHz, not people. Gemini mishears the Indian dish names ("kothimbir vadi" → "cumin beer mudi", "masala papad" → "Malai Kofta") and dropped "We're four/8" in canvas S1, S4 and S5 and "for the vegans" in six-person turn 3. "Two" was heard in 93 of 96 quantity clips, and every heard count stayed 2. No spoken reply loosened a restriction, saved anything or staged a dish against its group's diet. Harshal accepted these results for phase 2 on 20 Dec; the 33 misses are listed with their transcripts in `voice-misheard.json`, and a new miss fails the test. Real recordings are still due before the release gate, and phase 3 shows spoken changes under "What I heard" for the table to confirm.
+
+- `npm run typecheck`, `npm run lint`, `npm test`: 325 pass, 0 fail.
+- Flag off: `next build` of this branch and `v4` give the same home page HTML apart from the build id, and the same JS and CSS files.
+- Typed p95 is about 5.8 s of model time, against the release gate's 4 s to first usable action. Phase 3 should acknowledge before the model returns; phase 4 measures the real figure on a phone.
+
+Notes:
+- The plan says 24 starters; the menu has 32, and all 32 are tested.
+- The six-person wording is still my reconstruction of §07.

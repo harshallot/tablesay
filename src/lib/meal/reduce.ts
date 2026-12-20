@@ -280,6 +280,13 @@ function apply(m: Meal, op: Op): Reduced {
       const declined = op.kind === "decline" && !m.declined.includes(kindKey) ? [...m.declined, kindKey] : m.declined;
       return { ok: true, next: { ...m, tasks: m.tasks.map((x) => (x.id === t.id ? { ...x, status } : x)), declined }, inverse: undefined as never, label: op.kind === "decline" ? "Not this time" : "Later" };
     }
+    case "browse": {
+      const t = m.tasks.find((x) => x.id === op.taskId);
+      if (!t) return fail("missing", "task");
+      const rejected = [...t.rejected, ...op.reject.filter((d) => !t.rejected.includes(d))];
+      const next = { ...t, rejected, page: t.page + 1, status: t.status === "fulfilled" ? t.status : ("open" as const) };
+      return { ok: true, next: { ...m, tasks: m.tasks.map((x) => (x.id === t.id ? next : x)) }, inverse: undefined as never, label: op.reject.length ? "Not those" : "Something different" };
+    }
     case "saveRound": {
       const r = m.rounds.find((x) => x.roundId === op.roundId);
       if (!r) return fail("missing", "round");
@@ -337,7 +344,7 @@ function apply(m: Meal, op: Op): Reduced {
 }
 
 /** Kinds that can be taken back with Undo. Server-view acts and restores are not. */
-const UNDOABLE = new Set<OpBody["kind"]>(["party", "audience", "constraint", "stage", "setQty", "step", "remove", "replace", "openTask", "decline", "defer", "saveRound"]);
+const UNDOABLE = new Set<OpBody["kind"]>(["party", "audience", "constraint", "stage", "setQty", "step", "remove", "replace", "openTask", "decline", "defer", "browse", "saveRound"]);
 
 function seal(m: Meal, next: Meal, op: Op, label: string, extra: { undo?: Meal["undo"] } = {}): Meal {
   const ops = { ...m.ops, [op.opId]: { hash: opHash(op), result: { ok: true as const, label } } };
