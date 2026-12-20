@@ -3,7 +3,7 @@
 // allergy details or provider payloads: only the outcome and how long it took.
 import OpenAI from "openai";
 import { serveTurn, type StageACall, type StageAResult } from "../../../../lib/meal/turn/serve";
-import { STAGE_A_JSON_SCHEMA } from "../../../../lib/meal/turn/schema";
+import { STAGE_A_JSON_SCHEMA, providerSchema } from "../../../../lib/meal/turn/schema";
 import { MAX_SECONDS, wavProblem } from "../../../../lib/meal/turn/audio";
 import { VOICE_MAX_BYTES, takeSlot } from "../../../../lib/voiceGate";
 
@@ -23,6 +23,9 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 function clientKey(req: Request) {
   return (req.headers.get("x-nf-client-connection-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "local").trim().slice(0, 64);
 }
+
+const schemaFor = (variant: string) =>
+  (variant === "openai" ? STAGE_A_JSON_SCHEMA : providerSchema(STAGE_A_JSON_SCHEMA, variant === "bare")) as Record<string, unknown>;
 
 export async function GET() {
   if (!v4On()) return fail(404, "not_found");
@@ -80,7 +83,9 @@ export async function POST(req: Request) {
           maxRetries: 0,
         });
         // Evaluation builds may ask for JSON mode without the schema, to compare the two.
-        const schemaOff = /^off$/i.test(process.env.GEMINI_VOICE_SCHEMA ?? "") || (evalOn() && req.headers.get("x-eval-schema") === "off");
+        // Evaluation builds may pick the schema's form, to compare them.
+        const variant = (evalOn() && req.headers.get("x-eval-schema")) || "gemini";
+        const schemaOff = /^off$/i.test(process.env.GEMINI_VOICE_SCHEMA ?? "") || variant === "off";
         const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [{ type: "text", text: c.user }];
         if (c.audio) content.push({ type: "input_audio", input_audio: { data: Buffer.from(c.audio).toString("base64"), format: "wav" } });
         const res = await client.chat.completions.create(
@@ -93,7 +98,7 @@ export async function POST(req: Request) {
             ],
             ...(schemaOff
               ? { response_format: { type: "json_object" as const } }
-              : { response_format: { type: "json_schema" as const, json_schema: { name: "stage_a", strict: true, schema: STAGE_A_JSON_SCHEMA as unknown as Record<string, unknown> } } }),
+              : { response_format: { type: "json_schema" as const, json_schema: { name: "stage_a", strict: true, schema: schemaFor(variant) } } }),
           },
           { signal: ctrl.signal },
         );

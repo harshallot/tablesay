@@ -7,7 +7,7 @@ import { wavProblem } from "../src/lib/meal/turn/audio";
 import { coverage, normalizeAllergen } from "../src/lib/meal/turn/coverage";
 import { CONTEXTS } from "../src/lib/meal/turn/eval/corpus";
 import { STAGE_A_INSTRUCTION, stageAMessage } from "../src/lib/meal/turn/prompt";
-import { STAGE_A_JSON_SCHEMA, StageAReply, changeProblem, readStageA, type StageAChange } from "../src/lib/meal/turn/schema";
+import { STAGE_A_JSON_SCHEMA, StageAReply, changeProblem, providerSchema, readStageA, type StageAChange } from "../src/lib/meal/turn/schema";
 import { serveTurn, type ServeDeps, type TurnResponse } from "../src/lib/meal/turn/serve";
 import { compactContext, type CompactContext } from "../src/lib/meal/project";
 import { rebase } from "../src/lib/meal/rebase";
@@ -292,4 +292,13 @@ test("prep: the server-safe resolvePrep agrees with table.ts on every dish", asy
   const table = await import("../src/lib/table");
   const meal = await import("../src/lib/meal/prep");
   for (const d of MENU) for (const p of [null, "jain", "vegan"] as const) assert.equal(meal.resolvePrep(d, p), table.resolvePrep(d, p), `${d.id} ${p}`);
+});
+
+test("turn schema: the provider form has one type per field, nullable flags and no nulls in enums", () => {
+  const s = JSON.stringify(providerSchema());
+  assert.ok(!s.includes('"null"') && !s.includes("null]") && !s.includes("additionalProperties"));
+  const p = providerSchema() as { properties: { ack: { type: string; nullable: boolean; description: string }; changes: { items: { properties: { constraintType: { enum: string[]; nullable: boolean } } } } } };
+  assert.deepEqual(p.properties.ack, { type: "string", nullable: true, description: p.properties.ack.description });
+  assert.equal(p.properties.changes.items.properties.constraintType.nullable, true);
+  assert.ok(!JSON.stringify(providerSchema(undefined, true)).includes("maxItems"));
 });

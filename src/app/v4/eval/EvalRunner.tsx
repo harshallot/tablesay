@@ -54,7 +54,7 @@ export default function EvalRunner() {
     if (p.get("run") !== "1" || started.current) return;
     started.current = true;
     const mode = p.get("mode") === "voice" ? "voice" : "typed";
-    if (p.get("schema") === "off") schemaHeader = { "x-eval-schema": "off" };
+    if (p.get("schema")) schemaHeader = { "x-eval-schema": p.get("schema")! };
     const group = p.get("group");
     const keys = p.get("keys")?.split(",");
     const list = CASES.filter((c) => (mode === "voice" ? c.voice : c.typed !== false) && (!group || c.group === group) && (!keys || keys.includes(c.key)));
