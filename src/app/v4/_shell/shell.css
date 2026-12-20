@@ -4,7 +4,7 @@
 .v4-menu-btn { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--brand); background: var(--paper); color: var(--brand); font-weight: 650; }
 .v4-menu-btn.pulse { animation: v4pulse 0.9s ease-in-out 2; }
 @keyframes v4pulse { 50% { transform: scale(1.08); box-shadow: 0 0 0 6px var(--mango-soft); } }
-.v4-feed { padding: 0 var(--gutter); display: flex; flex-direction: column; gap: 10px; }
+.v4-feed { padding: 14px var(--gutter) 0; display: flex; flex-direction: column; gap: 10px; }
 .v4-pinned { font-size: 0.85rem; color: var(--curry-2); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .v4-folded { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 0.9rem; color: var(--curry-2); border-bottom: 1px dashed var(--line); padding: 6px 0; }
 .v4-said { font-style: italic; color: var(--curry); }

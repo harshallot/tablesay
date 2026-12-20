@@ -108,7 +108,8 @@ export function Shell() {
 
   const tot = useMeal((m) => totals(m), (a, b) => a.totalPaise === b.totalPaise && a.heldPaise === b.heldPaise);
   const plates = useMeal((m) => m.lines.filter((l) => l.status !== "held").reduce((n, l) => n + l.qty, 0));
-  const folded = turns.filter((t) => t.status === "folded");
+  // A folded turn that said nothing and changed nothing (the welcome, a look at a dish) leaves no line.
+  const folded = turns.filter((t) => t.status === "folded" && (t.input.text || t.input.kind === "voice" || foldedSummary(meal, t.turnId) !== "No changes"));
 
   return (
     <main className="app v4-app">
@@ -135,6 +136,7 @@ export function Shell() {
         {!wait && active?.program && (
           <TurnContext.Provider value={{ turn: active, glow: glow[0] ?? null }}>
             <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
+              {active.input.text && <p className="v4-said">“{active.input.text}”</p>}
               <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />
             </div>
           </TurnContext.Provider>
