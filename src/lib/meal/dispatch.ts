@@ -2,7 +2,7 @@
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
 // meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
-import { buildView, doneText, sid, type Brief, type View, type ViewInput } from "./openui/brief";
+import { buildView, cardName, doneText, sid, type Brief, type View, type ViewInput } from "./openui/brief";
 import { modelBrief, programVisible, spliceHost } from "./openui/modelbrief";
 import { validateProgram } from "./openui/validate";
 import { uuid, MENU_VERSION, REGISTRY_VERSION } from "./fresh";
@@ -371,7 +371,8 @@ export function tap(actionId: string): Outcome {
   if (!t || !a) return { ok: false, problem: "stale", changed: [] };
   const x = inputs.get(t.turnId) ?? {};
   const pending = before.pending.find((q) => actionId.startsWith(`q_${sid(q.id)}_`));
-  const rest = { ...x, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
+  const added = t.facts?.added;
+  const rest = { ...x, addedCard: added?.kind === "added" ? added : undefined, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
   if (pending && (a.kind === "shell" || a.kind === "intent")) {
     const result = commit(opFor({ kind: "resolvePending", id: pending.id }));
     if (!result.ok) return { ok: false, problem: result.problem, changed: [] };
@@ -396,7 +397,12 @@ export function tap(actionId: string): Outcome {
       }
       const after = getMeal();
       if (!last.ok) return { ok: false, problem: last.problem, changed: [] };
-      const kind = ops.at(-1)!.kind;
+      const lastOp = ops.at(-1)!;
+      const kind = lastOp.kind;
+      // Only a tap on a visible card pauses the handoff. A named order still advances immediately.
+      if (lastOp.kind === "stage" && lastOp.fulfils && t.program?.includes(cardName(lastOp.fulfils, lastOp.lines[0].dishId))) {
+        rest.addedCard = { kind: "added", lineId: lastOp.lines[0].lineId, taskId: lastOp.fulfils };
+      }
       const did = kind === "stage" ? "added" : kind === "replace" || kind === "setQty" || kind === "step" || kind === "remove" ? "changed" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : null;
       const browse = ops.find((op) => op.kind === "browse");
       writeTurn(t.turnId, t.input, { ...rest, ...(browse ? { focus: browse.taskId } : {}), did }, done);
@@ -404,7 +410,7 @@ export function tap(actionId: string): Outcome {
     }
     case "intent": {
       if (a.intent === "focus" || a.intent === "focusQuestion") {
-        const selected = a.intent === "focus" ? { focus: a.taskId } : { questionId: a.questionId };
+        const selected = a.intent === "focus" ? { focus: a.taskId, addedCard: undefined } : { questionId: a.questionId };
         writeTurn(t.turnId, t.input, { ...rest, ...selected, did: null });
         return { ok: true, changed: [] };
       }
@@ -430,7 +436,8 @@ export function tap(actionId: string): Outcome {
 
 function refresh(did: ViewInput["did"]) {
   const t = activeTurn(getMeal());
-  if (t) writeTurn(t.turnId, t.input, { ...(inputs.get(t.turnId) ?? {}), did });
+  const added = t?.facts?.added;
+  if (t) writeTurn(t.turnId, t.input, { ...(inputs.get(t.turnId) ?? {}), addedCard: added?.kind === "added" ? added : undefined, did });
   else writeTurn(`turn_${uuid()}`, { kind: "tap" }, { did });
 }
 
@@ -441,6 +448,10 @@ function control(op: OpBody, opId: string, did: ViewInput["did"], expectedVer?: 
   refresh(did);
   return { ok: true, label: r.label, changed: changedLines(before, getMeal()) };
 }
+
+/** The absolute quantity the card showed, guarded by the version the guest saw. */
+export const setQty = (lineId: string, qty: number, expectedVer: number) =>
+  control({ kind: "setQty", lineId, qty }, `qty_${uuid()}`, "changed", expectedVer);
 
 /** A stepper tap. Two deliberate taps count twice: each has its own op id. */
 export const step = (lineId: string, delta: number) => control({ kind: "step", lineId, delta }, `step_${uuid()}`, "changed");

@@ -224,6 +224,10 @@ Known gaps:
 - A separate run confirmed [paneer in all three slots](img/task-3/08-paneer.jpg) and [warm loading copy](img/task-3/09-loading.jpg). One extra attempt returned an unreadable Stage A reply and left the tray empty. Retrying both turns succeeded.
 - Task 6 follow-up. At 375 × 812 the input bar can cover the task option chips at the bottom. The layout is unchanged in this PR.
 
+## 20 Dec 2026 · Task 4 · Voice
+
+- Harshal tested voice on a real phone over mobile data. Both spoken acceptance turns passed.
+
 ## 20 Dec 2026 · Task 5 · [PR #13](https://github.com/harshallot/kesar-lantern-table/pull/13)
 
 - D9. The route and dispatcher now share a 2,500 ms default deadline, configurable at build time with `TABLESAY_STAGE_B_MS`. Only the evaluation build can observe replies after that deadline. The static system prompt stays identical across turns. The 700-token response covers one focused decision. The brief carries the ranked offer and action IDs, selected question and any requested explainer IDs. The host supplies the summary chips and checks the whole screen before display.
@@ -232,3 +236,15 @@ Known gaps:
 - **Send to usable screen** across all 62 typed turns, including fallbacks, was **2,101 ms p50 and 3,086 ms p95**. The p95 met the under-4 s target. Acknowledgement was 1,342/1,818 ms and Stage B server time across 35 attempts was 915/1,091 ms (p50/p95). The evaluator uses nearest-rank percentiles and excludes local taps.
 - Validation caught seven text failures, one incomplete program and one dish failure. Two scripted taps could not find their targets in `smoky-vegan` and `p-jain-friend`. Those sessions did not complete every action. All typed turns are included above.
 - Node 22 at `9fc9688` passed `npm ci`, lint, all 375 baseline tests and the default build. At `7ab31a3`, lint, all 378 tests (0 failed, 0 skipped), the default build and the V4 evaluation build passed. In a local browser with recorded responses the bridge covered a 1.7 s success. With a 3.2 s reply it was visible at 2.23 s, the fallback was visible by 2.56 s and the late reply did not replace it.
+
+- Follow-up for Stage B. Whenever `validateProgram` rejects a program, log its reason code and whether it failed the initial check or the check after rebuilding the brief. This will help diagnose the 9 fallbacks in 35 attempts without logging guest text or model output.
+
+## 20 Dec 2026 · Task 6 · DishCard · [PR #14](https://github.com/harshallot/kesar-lantern-table/pull/14)
+
+- Full and compact DishCards use the existing Wikimedia photo map, the illustrated fallback, catalogue prices, spice, portion and approximate protein. No serving temperature is recorded. “Best match” requires a unique positive top score among the visible offers. A tie or a miss gets no badge. The reason uses catalogue facts selected with the task preferences.
+- Add still fulfils the request. The chosen card stays on screen with its own draft line and a version-checked `setQty` stepper. The next request stays folded and its cards stay out of the shown history until the guest taps Next or sends a turn. The host supplies the added line and the existing focus action. The OpenUI contract and validation are unchanged.
+- The [side-by-side screenshots](https://github.com/harshallot/kesar-lantern-table/pull/14) cover recommended, added, sold out, compact and compact added states at 375 × 812. The canvas runtime was absent, so the comparison uses static reference markup and the isolated React card with identical catalogue fixtures. All dishes were available, so sold out used a local fixture. The compact thumbnail also gets the illustrated fallback. The first comparison caught the full stepper’s plus colour and compact spacing. Both were corrected.
+- Node 22 at `756f2a0` passed `npm ci`, lint, 378 tests and the build. At `2d716dc`, lint, all 384 tests (0 failed, 0 skipped), the default build and V4 build passed. The six-person replay and auto-advance checks now expect the requested Next chip after a card tap.
+- Both acceptance turns passed with live Gemini on the [Vercel preview](https://tablesay-git-ui-canvas-burn-the-chat.vercel.app/) at `2d716dc`, 375 × 812. [Turn 1](img/task-6/dish-card/turn-1.jpg) showed one “For the other two” choice and [three vegan starters](img/task-6/dish-card/turn-1-cards.jpg). [Turn 2](img/task-6/dish-card/turn-2.jpg) kept the chaas question, showed [three different starters](img/task-6/dish-card/turn-2-cards.jpg) in one vegan request and closed the other request. [Paneer Tikka](img/task-6/dish-card/tray.jpg) was ₹420. [Two chaas](img/task-6/dish-card/chaas.jpg) brought the same group to ₹610. Undo and reload restored the question and ₹420 tray.
+- A further live check showed [one Best match](img/task-6/dish-card/badge.jpg) for smoky paneer. [Add kept only Paneer Tikka and the Next chip](img/task-6/dish-card/added-next.jpg). Stepping that line took the tray from ₹840 to ₹1,260 and back. Next opened the vegan request. After choosing Mango Ice Cream, sending a quantity change also opened the vegan request. The compact photo opened the correct dish explanation without changing the tray. Nothing was sent to the server.
+- OrderTray follow-up. Fix the task option chips obscured by the input bar at 375 × 812 in the OrderTray PR.

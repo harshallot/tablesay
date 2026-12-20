@@ -69,6 +69,8 @@ export interface ViewInput {
   newLineId: (key: string) => string;
   focus?: string;
   questionId?: string;
+  /** A guest chose one card. Keep the exact draft line editable until they move on. */
+  addedCard?: Extract<TurnFact, { kind: "added" }>;
   response?: Pick<TurnResponse, "ack" | "status" | "questions" | "hold" | "intents" | "transcript" | "changes"> | null;
   /** Spoken changes waiting for the table's "Looks right". */
   heard?: { changes: Change[]; asks?: OpBody[]; transcript: string; source: "voice" | "text" } | null;
@@ -107,16 +109,18 @@ function taskFocus(open: Task[], x: ViewInput): string | null {
     const id = op.kind === "openTask" ? op.task.id : op.kind === "browse" || op.kind === "updatePrefs" ? op.taskId : null;
     if (available(id)) return id;
   }
+  if (previous?.facts?.added?.kind === "added" && previous.focus && available(previous.focus)) return previous.focus;
   return open.at(-1)?.id ?? null;
 }
 
-function taskSummary(m: Meal, t: Task, count: number): string {
+function taskSummary(m: Meal, t: Task, count?: number): string {
   const who = audiencesLabel(m, t.audienceIds);
   const course = t.course && courseWord(t.course);
   const group = t.audienceIds.length === 1 && m.audiences.find((a) => a.id === t.audienceIds[0]);
   const diet = group && ["jain", "vegan", "veg"].find((r) => group.rules.some((rule) => rule === r));
   const subject = diet && course ? `${diet} ${course}` : course ? `${course} for ${who}` : who;
-  return `${subject[0].toUpperCase()}${subject.slice(1)} · ${count} ${count === 1 ? "idea" : "ideas"}`;
+  const title = subject[0].toUpperCase() + subject.slice(1);
+  return count === undefined ? title : `${title} · ${count} ${count === 1 ? "idea" : "ideas"}`;
 }
 
 // Only short food terms may be echoed in a host note, never unchecked model prose.
@@ -153,8 +157,10 @@ export function buildView(x: ViewInput): View {
   const notes: Brief["notes"] = [];
   const questions: Brief["questions"] = [];
   const openTasks: Brief["openTasks"] = [];
-  const summary = (actionId: string, action: Extract<BoundAction, { intent: "focus" | "focusQuestion" }>) => {
-    openTasks.push({ label: action.label, actionId: issue(actionId, action) });
+  const summary = (actionId: string, action: Extract<BoundAction, { intent: "focus" | "focusQuestion" }>, first = false) => {
+    const item = { label: action.label, actionId: issue(actionId, action) };
+    if (first) openTasks.unshift(item);
+    else openTasks.push(item);
   };
   const taskWrites: OpBody[] = [];
   const draft = m.rounds.filter((r) => r.channel === "draft").at(-1)?.roundId ?? null;
@@ -294,7 +300,11 @@ export function buildView(x: ViewInput): View {
   // ---------- open tasks ----------
   const tasks: BriefTask[] = [];
   const open = m.tasks.filter((t) => t.status === "open" || t.status === "clarify");
-  const focus = taskFocus(open, x);
+  const added = x.addedCard;
+  const lineAdded = added && m.lines.find((l) => l.lineId === added.lineId && l.status === "proposed");
+  if (lineAdded && m.rounds.some((r) => r.roundId === lineAdded.roundId && r.channel === "draft") &&
+      m.tasks.some((t) => t.id === added.taskId && t.status === "fulfilled")) facts.added = added;
+  const focus = added && open.some((t) => t.id === added.taskId) ? added.taskId : taskFocus(open, x);
   for (const t of open) {
     // What the guests asked for ("something crispy") comes first; every dish still has to suit the group.
     const pool = candidates(m, t.id);
@@ -304,9 +314,11 @@ export function buildView(x: ViewInput): View {
     if (t.visible && t.visible.page === t.page) visible = t.visible.ids.filter((id) => pool.includes(id));
     else visible = pool.filter((id) => !t.shown.includes(id)).slice(0, 3);
     const ran = !visible.length;
-    if (t.id !== focus) {
+    if (facts.added || t.id !== focus) {
       // Only cards actually displayed count as shown, can be chosen or can be rejected.
-      summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label: taskSummary(m, t, visible.length) });
+      const next = t.id === focus;
+      const label = next ? `Next: ${taskSummary(m, t)} →` : taskSummary(m, t, visible.length);
+      summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label }, next);
       tasks.push({ taskId: t.id, collapsed: true, purpose: t.purpose, eligible: pool, scores, visible: [], offer: [], compare: null, options: [], pending: ran });
       continue;
     }

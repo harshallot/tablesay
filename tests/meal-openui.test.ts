@@ -3,7 +3,7 @@ import "./setup";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
-import { __setPost, __setPostB, tap, undo, welcome } from "../src/lib/meal/dispatch";
+import { __setPost, __setPostB, setQty, tap, undo, welcome } from "../src/lib/meal/dispatch";
 import { __resetMealStore, adoptMeal, getMeal, hydrateMeal } from "../src/lib/meal/store";
 import { activeTurn } from "../src/lib/meal/turnlog";
 import { modelBrief, spliceHost } from "../src/lib/meal/openui/modelbrief";
@@ -260,6 +260,10 @@ test("D8: fulfilling, declining or deferring the focus advances in asking order 
     const id = kind === "stage" ? Object.keys(active().actionMap).find((key) => key.startsWith("c_starter_"))! : "x_starter";
     assert.ok(tap(id).ok);
     assert.equal(active().focus, "main");
+    if (kind === "stage") {
+      assert.doesNotMatch(active().program!, /DietMix/);
+      assert.ok(tap("f_main").ok);
+    }
     assert.ok(tap("x_main").ok);
     assert.equal(active().focus, "drink");
     assert.ok(tap("x_drink").ok);
@@ -348,4 +352,46 @@ test("a local tap on Neither of these warmly offers new vegan starters", () => {
   start(starters(["vegan"], {}));
   assert.ok(tap("n_starters").ok);
   assert.deepEqual(active().facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters." });
+});
+
+test("DishCard: Add fulfils only its task, retains the question and steps its exact line before Next", () => {
+  start(busy());
+  assert.ok(tap("f_starter").ok);
+  const choice = Object.keys(active().actionMap).find((key) => key.startsWith("c_starter_"))!;
+  assert.ok(tap(choice).ok);
+  const added = active().facts!.added;
+  assert.ok(added.kind === "added" && added.taskId === "starter");
+  const line = getMeal().lines.find((l) => l.lineId === added.lineId)!;
+  assert.deepEqual(line.audienceIds, ["vegan"]);
+  assert.equal(getMeal().tasks[0].status, "fulfilled");
+  assert.match(active().program!, /ChoiceChips\("q_first"/);
+  assert.doesNotMatch(active().program!, /DietMix|DishCard/);
+  assert.match(active().program!, /Next: Mains for the other two →/);
+  assert.deepEqual(getMeal().tasks[1].shown, []);
+  assert.ok(!tap(choice).ok);
+  assert.ok(setQty(line.lineId, 2, line.ver).ok);
+  assert.ok(!setQty(line.lineId, 3, line.ver).ok, "stale version");
+  assert.equal(getMeal().lines[0].qty, 2);
+  assert.deepEqual(active().facts!.added, added);
+  assert.ok(undo().ok);
+  assert.equal(getMeal().lines[0].qty, 1);
+  const history = getMeal().undo;
+  assert.ok(tap("f_main").ok);
+  assert.equal(active().facts!.added, undefined);
+  assert.match(active().program!, /DietMix\("main"/);
+  assert.ok(getMeal().tasks[1].shown.length);
+  assert.deepEqual(getMeal().undo, history, "Next is navigation only");
+});
+
+test("DishCard: Undo restores the chosen task, and zero removes the editable line", () => {
+  for (const action of ["undo", "zero"]) {
+    start(busy());
+    assert.ok(tap("f_starter").ok);
+    assert.ok(tap(Object.keys(active().actionMap).find((key) => key.startsWith("c_starter_"))!).ok);
+    const l = getMeal().lines[0];
+    assert.ok((action === "undo" ? undo() : setQty(l.lineId, 0, l.ver)).ok);
+    assert.equal(getMeal().lines.length, 0);
+    assert.equal(active().facts!.added, undefined);
+    if (action === "undo") assert.match(active().program!, /DietMix\("starter"/);
+  }
 });

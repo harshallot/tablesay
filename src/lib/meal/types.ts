@@ -113,6 +113,7 @@ export interface Turn {
 }
 
 export type TurnFact =
+  | { kind: "added"; taskId: string; lineId: string }
   | { kind: "question"; prompt: string }
   | { kind: "note"; text: string }
   | { kind: "heard"; transcript: string; items: string[]; source: "voice" | "text" };
