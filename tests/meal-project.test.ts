@@ -65,3 +65,23 @@ test("compactContext keeps every audience, restriction and open task, caps only 
   const s = JSON.stringify(c);
   assert.ok(!/Rahul|ghee|evidence|note/.test(s), s.slice(0, 200));
 });
+
+test("D7: keep the Jain twin for a Jain request or when the base is ineligible", () => {
+  const m = run(sixPartition(),
+    { kind: "openTask", task: task("regular", ["N"]) },
+    { kind: "openTask", task: task("jain", ["J"]) },
+    { kind: "openTask", task: task("shared", ["N", "J"]) });
+  assert.ok(candidates(m, "regular").includes("paneer-tikka"));
+  assert.ok(!candidates(m, "regular").some((id) => id.startsWith("jain-")));
+  for (const id of ["jain", "shared"]) {
+    assert.ok(candidates(m, id).includes("jain-paneer-tikka"));
+    assert.ok(!candidates(m, id).includes("paneer-tikka"));
+  }
+  const excluded = run(m, { kind: "constraint", constraint: {
+    id: "no-base", type: "exclude", strength: "restriction", subject: "meal",
+    value: { dishId: "paneer-tikka" }, confirmed: true, source: guest,
+  } });
+  assert.ok(candidates(excluded, "regular").includes("jain-paneer-tikka"));
+  const declined = run(m, { kind: "browse", taskId: "regular", reject: ["paneer-tikka"] });
+  assert.ok(!candidates(declined, "regular").includes("jain-paneer-tikka"));
+});

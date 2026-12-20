@@ -3,7 +3,7 @@
 // compact context sent to stage A. Nothing here writes.
 import { DISH_BY_ID, MENU, type Dish } from "../../data/menu";
 import { addPaise, lineAmount } from "./money";
-import { eligible } from "./policy";
+import { audienceRules, eligible } from "./policy";
 import type { Line, Meal, Paise, Task } from "./types";
 
 const live = (m: Meal) => m.lines;
@@ -64,7 +64,14 @@ export function dishSums(m: Meal): { dishId: string; prep: "vegan" | null; qty: 
 export function candidates(m: Meal, taskId: string): string[] {
   const t = m.tasks.find((x) => x.id === taskId);
   if (!t) return [];
-  return MENU.filter((d) => isCandidate(m, t, d)).map((d) => d.id);
+  // Check the family before removing declined dishes. Turning down a base dish
+  // must not make its Jain version appear on the next page.
+  const request = { ...t, rejected: [] };
+  const course = MENU.filter((d) => isCandidate(m, request, d));
+  const jain = audienceRules(m, t.audienceIds).has("jain");
+  const bases = new Set(course.filter((d) => !d.id.startsWith("jain-")).map((d) => d.familyId));
+  return course.filter((d) => !t.rejected.includes(d.id) &&
+    (jain || !d.familyId || !d.id.startsWith("jain-") || !bases.has(d.familyId))).map((d) => d.id);
 }
 
 /** Also used by the turn service to match a named order without rebuilding the whole meal. */

@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod/v4";
 import { DISH_BY_ID, MENU, jainOk, jainVersion, type Dish } from "../../../data/menu";
 import { notEnglish } from "../../language";
-import { checkQty, eligible, isOtherGroup, resolvePhrase } from "../policy";
+import { checkQty, eligible, isOtherGroup, matchScore, resolvePhrase } from "../policy";
 import { isCandidate, type CompactContext } from "../project";
 import type { Change } from "../rebase";
 import { MENU_VERSION, REGISTRY_VERSION } from "../fresh";
@@ -156,7 +156,7 @@ export type Served = { http: number; body: TurnResponse } | { http: number; erro
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 12);
 /** An ack says what was understood, never how many or how much: no digits, number words or prices. */
-const SAFE_ACK = /^(?![\s\S]*\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|dozen|half|couple|pair|rupees?)\b)[^\d₹$]*$/i;
+const SAFE_ACK = /^(?![\s\S]*\b(?:rejecting|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|dozen|half|couple|pair|rupees?)\b)[^\d₹$]*$/i;
 
 function baseResponse(env: TurnEnvelope, model: string, ms: number): TurnResponse {
   return { seq: env.seq, eventId: env.eventId, status: "ok", changes: [], idMap: {}, intents: [], questions: [], provenance: { a: { model, ms } }, ...(env.correctsTurnId ? { correctsTurnId: env.correctsTurnId } : {}) };
@@ -249,12 +249,7 @@ function matchingTask(ctx: CompactContext, facts: { audiences: Audience[]; const
     (t.course === dish.course || isCandidate(facts, t, dish)),
   );
   if (matches.length === 1) return matches[0].id;
-  const preferred = matches.filter(({ prefs }) => {
-    const ingredient = prefs?.ingredient?.trim().toLowerCase();
-    const taste = prefs?.taste?.trim().toLowerCase();
-    return (ingredient && ingredient === dish.ingredient.toLowerCase()) ||
-      (taste && [...dish.textures, dish.desc].some((s) => s.toLowerCase().includes(taste)));
-  });
+  const preferred = matches.filter(({ prefs }) => matchScore(dish, prefs ?? {}) > 0);
   // If two requests still fit equally well, the dish goes in without closing either.
   return preferred.length === 1 ? preferred[0].id : undefined;
 }
@@ -626,6 +621,9 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     ask({ kind: "coverage", terms: cov.uncovered });
     intents.add("clarify");
   }
+  // The bridge displays this while the next set of cards is being composed.
+  if (out.changes.some(({ op }) => op.kind === "browse" && op.reject.length)) out.ack = "Sure, let me find some other ideas.";
+  else if (out.changes.some(({ op }) => op.kind === "decline")) out.ack = "Of course, we can leave those for now.";
   out.intents = [...intents];
   // "What is the paneer tikka?", "how does it compare with the kebab?": the dishes the reply names, by the catalogue.
   if (intents.has("explain") || intents.has("compare")) {

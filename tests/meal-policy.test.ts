@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DISH_BY_ID, MENU } from "../src/data/menu";
 import {
-  allergenHit, allergyHold, ancestorsOf, cataloguePaise, checkPrice, checkQty, eligible, fedBy, holdCovers, isOtherGroup, jainOk, resolvePhrase, resolvePrep, rulesFor, veganFor,
+  allergenHit, allergyHold, ancestorsOf, cataloguePaise, checkPrice, checkQty, eligible, fedBy, holdCovers, isOtherGroup, jainOk, matchScore, resolvePhrase, resolvePrep, rulesFor, veganFor,
 } from "../src/lib/meal/policy";
 import type { Audience, Constraint } from "../src/lib/meal/types";
 
@@ -122,4 +122,25 @@ test("resolvePhrase: a transcript's spelling of a menu word still finds the dish
   assert.deepEqual(resolvePhrase("paneer chilly dry", "plates", 2), { kind: "one", dishId: "paneer-chilli", qty: 2 });
   assert.equal(resolvePhrase("paneer chili dry", null, 2).kind, "one");
   assert.equal(resolvePhrase("cumin beer mudi", null, 2).kind, "missing");
+});
+
+test("matchScore adds the four signals once each and ignores empty preferences", () => {
+  const d = { ...DISH_BY_ID["paneer-tikka"], name: "Grilled Paneer", ingredient: "paneer",
+    aliases: ["Paneer cubes", "Paneer kebab"], textures: ["lightly smoky", "smoky"], desc: "A smoky finish." };
+  assert.equal(matchScore(d, { ingredient: " PANEER ", taste: "SmOkY" }), 8);
+  assert.equal(matchScore(d, { ingredient: "paneer" }), 5);
+  assert.equal(matchScore(d, { taste: "smoky" }), 3);
+  assert.equal(matchScore({ ...d, textures: [] }, { taste: "smoky" }), 1);
+  assert.equal(matchScore({ ...d, desc: "" }, { taste: "smoky" }), 2);
+  assert.equal(matchScore(d, { ingredient: "", taste: "  " }), 0);
+  assert.equal(matchScore(d, {}), 0);
+});
+
+test("matchScore handles singulars, plurals, aliases and whole ingredient words", () => {
+  const d = { ...DISH_BY_ID["mushroom-tikka"], ingredient: "mushroom", name: "Grilled caps", aliases: ["Grilled mushrooms"] };
+  assert.equal(matchScore(d, { ingredient: "MUSHROOMS" }), 5);
+  assert.equal(matchScore({ ...d, ingredient: "vegetables" }, { ingredient: "mushroom" }), 2);
+  assert.equal(matchScore({ ...d, ingredient: "lentils" }, { ingredient: "lentil" }), 3);
+  assert.equal(matchScore({ ...d, ingredient: "potato" }, { ingredient: "potatoes" }), 3);
+  assert.equal(matchScore({ ...d, name: "Popcorn" }, { ingredient: "corn" }), 0);
 });

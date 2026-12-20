@@ -1,10 +1,10 @@
 // What a turn's screen must cover, worked out from the meal alone: open tasks with their eligible dishes and
 // the ones on screen, questions with host-issued options, holds, notes, and every action a tap may take. The
 // composer writes a program from this; a model's program (phase 4) is checked against it. Pure: nothing writes.
-import { DISH_BY_ID } from "../../../data/menu";
+import { DISH_BY_ID, MENU } from "../../../data/menu";
 import { lintText } from "./spec";
 import { candidates } from "../project";
-import { checkQty, isOtherGroup, resolvePhrase } from "../policy";
+import { audienceRules, checkQty, eligible, isOtherGroup, matchScore, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
@@ -24,6 +24,8 @@ export interface BriefTask {
   purpose: Task["purpose"];
   /** Every dish the task may offer right now. */
   eligible: string[];
+  /** Model picks may differ on a tie, but cannot skip a stronger match. */
+  scores: Record<string, number>;
   /** The dishes the host would show, at most three. The composer shows exactly these. */
   visible: string[];
   /** The dishes a model may show instead: the visible ones first, then the next eligible ones, at most eight. Each has its own choose and explain options. */
@@ -115,6 +117,32 @@ function taskSummary(m: Meal, t: Task, count: number): string {
   const diet = group && ["jain", "vegan", "veg"].find((r) => group.rules.some((rule) => rule === r));
   const subject = diet && course ? `${diet} ${course}` : course ? `${course} for ${who}` : who;
   return `${subject[0].toUpperCase()}${subject.slice(1)} · ${count} ${count === 1 ? "idea" : "ideas"}`;
+}
+
+// Only short food terms may be echoed in a host note, never unchecked model prose.
+function foodTerm(value: unknown): string {
+  const text = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return /^[a-z]+(?:[ -][a-z]+){0,3}$/.test(text) && lintText(text) ? text : "";
+}
+
+function suggestionLine(m: Meal, t: Task, matched: boolean, browsing: boolean): string | null {
+  const ingredient = foodTerm(t.prefs.ingredient);
+  const taste = foodTerm(t.prefs.taste);
+  const vegan = audienceRules(m, t.audienceIds).has("vegan");
+  const course = courseWord(t.course);
+  if (ingredient) {
+    const matches = MENU.filter((d) => matchScore(d, { ingredient }) > 0);
+    if (!matches.some((d) => eligible(d, t.audienceIds, m).ok)) {
+      if (vegan && matches.length && matches.every((d) => d.ingredient === "paneer")) {
+        return `Paneer isn't vegan, so here are vegan ${course} instead.`;
+      }
+      return `No ${ingredient} ${t.course ? course.replace(/s$/, "") : "dish"} suits ${audiencesLabel(m, t.audienceIds)}. Here are the closest.`;
+    }
+  }
+  if (browsing) return `Sure, here are other ${vegan ? "vegan " : ""}${course}.`;
+  if (matched || (!taste && !ingredient)) return null;
+  const request = [taste, ingredient, t.course ? course.replace(/s$/, "") : "dish"].filter(Boolean).join(" ");
+  return `No ${request} suits ${audiencesLabel(m, t.audienceIds)}. Here are the closest.`;
 }
 
 export function buildView(x: ViewInput): View {
@@ -269,9 +297,9 @@ export function buildView(x: ViewInput): View {
   const focus = taskFocus(open, x);
   for (const t of open) {
     // What the guests asked for ("something crispy") comes first; every dish still has to suit the group.
-    const taste = typeof t.prefs.taste === "string" ? t.prefs.taste.toLowerCase() : null;
-    const base = candidates(m, t.id);
-    const pool = taste ? [...base.filter((d) => DISH_BY_ID[d]?.textures.some((x) => x.toLowerCase().includes(taste))), ...base.filter((d) => !DISH_BY_ID[d]?.textures.some((x) => x.toLowerCase().includes(taste)))] : base;
+    const pool = candidates(m, t.id);
+    const scores = Object.fromEntries(pool.map((id) => [id, matchScore(DISH_BY_ID[id], t.prefs)]));
+    pool.sort((a, b) => scores[b] - scores[a]); // Stable ties keep catalogue order.
     let visible: string[];
     if (t.visible && t.visible.page === t.page) visible = t.visible.ids.filter((id) => pool.includes(id));
     else visible = pool.filter((id) => !t.shown.includes(id)).slice(0, 3);
@@ -279,15 +307,24 @@ export function buildView(x: ViewInput): View {
     if (t.id !== focus) {
       // Only cards actually displayed count as shown, can be chosen or can be rejected.
       summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label: taskSummary(m, t, visible.length) });
-      tasks.push({ taskId: t.id, collapsed: true, purpose: t.purpose, eligible: pool, visible: [], offer: [], compare: null, options: [], pending: ran });
+      tasks.push({ taskId: t.id, collapsed: true, purpose: t.purpose, eligible: pool, scores, visible: [], offer: [], compare: null, options: [], pending: ran });
       continue;
     }
     if (!t.visible || t.visible.page !== t.page || t.visible.ids.join() !== visible.join() || visible.some((id) => !t.shown.includes(id))) {
       taskWrites.push({ kind: "showTask", taskId: t.id, page: t.page, ids: visible });
     }
+    if (!ran && !x.heard) {
+      // A typed follow-up can browse and add another dish in the same turn.
+      const browsing = x.did === "browsed" || !!r?.ack && r.changes.some(({ op }) => op.kind === "browse" && op.taskId === t.id);
+      const line = suggestionLine(m, t, scores[pool[0]] > 0, browsing);
+      if (line) {
+        if (r?.ack) messages.delete(r.ack.trim());
+        note("kept", line);
+      }
+    }
     const people = audiencePeople(m, t.audienceIds);
     // A model may pick from a few more than the host shows; every one still suits the group and has its own Add.
-    const offer = [...visible, ...pool.filter((id) => !visible.includes(id) && !t.rejected.includes(id))].slice(0, x.offerMax ?? OFFER_MAX);
+    const offer = [...visible, ...pool.filter((id) => !visible.includes(id) && !t.shown.includes(id))].slice(0, x.offerMax ?? OFFER_MAX);
     for (const d of offer) {
       const q = checkQty(DISH_BY_ID[d], 1, people);
       if (!q.ok) continue;
@@ -303,7 +340,7 @@ export function buildView(x: ViewInput): View {
       opts.unshift(issue(`w_${sid(t.id)}`, { kind: "shell", control: "menu", taskId: t.id, label: "Show the menu" }));
     }
     const compare = x.compare && x.compare.taskId === t.id && x.compare.dishIds.length === 2 && x.compare.dishIds.every((d) => visible.includes(d)) ? x.compare.dishIds : null;
-    tasks.push({ taskId: t.id, collapsed: false, purpose: t.purpose, eligible: pool, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
+    tasks.push({ taskId: t.id, collapsed: false, purpose: t.purpose, eligible: pool, scores, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
   }
 
   // ---------- holds, the round ----------
