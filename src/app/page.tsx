@@ -31,7 +31,7 @@ const AskSheet = dynamic(() => import("@/components/AskSheet"), { ssr: false, lo
 const SweetsSheet = dynamic(() => import("@/components/SweetsSheet"), { ssr: false });
 const DietHold = dynamic(() => import("@/components/DietHold").then((m) => m.DietHold), { ssr: false });
 const ProposalSheet = dynamic(() => import("@/components/ProposalSheet"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" /><div className="skeleton" /></div></div> });
-const KuchBhi = dynamic(() => import("@/components/KuchBhi"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
+const SurpriseMe = dynamic(() => import("@/components/SurpriseMe"), { ssr: false, loading: () => <div className="sheet-backdrop"><div className="sheet full"><div className="skeleton" style={{ height: 360 }} /></div></div> });
 
 type Overlay =
   | { kind: "none" }
@@ -40,7 +40,7 @@ type Overlay =
   | { kind: "order"; server?: boolean }
   | { kind: "ask"; text: string }
   | { kind: "planner"; text: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number }
-  | { kind: "kuchbhi" }
+  | { kind: "surprise" }
   | { kind: "proposal"; text: string }
   | { kind: "sweets"; dishIds?: string[] };
 
@@ -74,7 +74,7 @@ export default function TablePage() {
     const pending = Boolean(tb.proposal && tb.proposal.meal === tb.session);
     if (!text) return setOverlay({ kind: "planner", text: "" });
     const req = readRequest(text, tb.party);
-    const placed = /\b(ordered|already|pehle se|le liya|mangwa liya)\b/i.test(text);
+    const placed = /\b(ordered|already)\b/i.test(text);
     const proteinAsk = req.protein && !req.noProtein && req.protein.kind !== "fact";
     if (!pending && !placed && !req.read.more && !req.read.service && !req.read.allergyAsk && !req.read.fact && !req.read.choosing) {
       if (isMixed(req) || isItemsOnly(req) || proteinAsk || (req.advice && !req.items.length && req.read.craving.length > 0 && !req.read.budget)) {
@@ -132,7 +132,7 @@ export default function TablePage() {
       <HelpBand
         onType={routeText}
         onVoice={(voice, voiceMs) => routeText(voice.transcript, voice, voiceMs)}
-        onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
+        onSurprise={() => setOverlay({ kind: "surprise" })}
         onSweets={() => setOverlay({ kind: "sweets" })}
         onOrder={() => setOverlay({ kind: "order" })}
         onMains={() => setOverlay({ kind: "planner", text: "", course: "mains" })}
@@ -197,14 +197,14 @@ export default function TablePage() {
           voice={overlay.voice}
           voiceMs={overlay.voiceMs}
           onClose={close}
-          onKuchBhi={() => setOverlay({ kind: "kuchbhi" })}
+          onSurprise={() => setOverlay({ kind: "surprise" })}
           onReviewOrder={() => setOverlay({ kind: "order" })}
           onDesserts={() => setOverlay({ kind: "sweets" })}
         />
       )}
       {overlay.kind === "sweets" && <SweetsSheet dishIds={overlay.dishIds} onClose={close} />}
       <DietHold />
-      {overlay.kind === "kuchbhi" && <KuchBhi onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
+      {overlay.kind === "surprise" && <SurpriseMe onClose={close} onPlan={() => setOverlay({ kind: "planner", text: "" })} />}
     </main>
   );
 }

@@ -19,16 +19,16 @@ import { Arrow, Mic } from "./icons";
 import { Pad, type PadPhase } from "./Pad";
 import { money } from "./marks";
 
-const EXAMPLES = ["Do masala chaas dena.", "Kuch crispy hai?", "Hum chaar hain. Do masala chaas aur koi mild, crispy starter?"];
+const EXAMPLES = ["Two masala chaas, please.", "Anything crispy?", "Four of us. Two masala chaas and a mild, crispy starter?"];
 const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 
 /** Ask the menu to open and scroll to a section. The menu owns its own state; this only asks. */
 export const jumpToSection = (section: string) => window.dispatchEvent(new CustomEvent("menu:jump", { detail: section }));
 
-export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMains }: {
+export function HelpBand({ onType, onVoice, onSurprise, onSweets, onOrder, onMains }: {
   onType: (text?: string) => void;
   onVoice: (v: VoiceIntent, ms: number) => void;
-  onKuchBhi: () => void;
+  onSurprise: () => void;
   onSweets: () => void;
   onOrder: () => void;
   onMains?: () => void;
@@ -131,7 +131,7 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
   return (
     <section className={returning ? "help help-compact" : "help help-pad"} aria-labelledby="help-title">
       {!returning && (
-        <h1 id="help-title" className="invite">{v.phase === "recording" ? "Listening…" : v.phase === "sending" ? "Got it…" : "Kya mangaye?"}</h1>
+        <h1 id="help-title" className="invite">{v.phase === "recording" ? "Listening…" : v.phase === "sending" ? "Got it…" : "What would you like?"}</h1>
       )}
 
       {returning && stale && (
@@ -154,13 +154,13 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
           {startersOnly && (
             <div className="return-next">
               <button type="button" className="btn-talk" onClick={() => (onMains ? onMains() : jumpToSection("Veg mains"))}>Explore mains</button>
-              <button type="button" className="kuch" onClick={() => jumpToSection("Starters")}>More starters</button>
+              <button type="button" className="quiet-link" onClick={() => jumpToSection("Starters")}>More starters</button>
             </div>
           )}
           {shown === "offer-dessert" && (
             <div className="return-next">
               <button type="button" className="btn-talk" onClick={onSweets}>Something sweet?</button>
-              <button type="button" className="kuch" onClick={onOrder}>Review order</button>
+              <button type="button" className="quiet-link" onClick={onOrder}>Review order</button>
             </div>
           )}
           {(shown === "review" || shown === "resolve-restriction") && (
@@ -270,7 +270,7 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
       )}
 
       <span className="sr-only" aria-live="polite">{said}</span>
-      {returning && <button type="button" className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>}
+      {returning && <button type="button" className="quiet-link" onClick={onSurprise}>Surprise me</button>}
       <button type="button" className="menu-row" onClick={viewMenu}><span>View full menu</span><Arrow /></button>
     </section>
   );

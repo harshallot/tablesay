@@ -19,7 +19,7 @@ export const TastingProps = z.object({
 });
 export const GuideProps = (piece: z.core.$ZodType) =>
   z.object({
-    headline: z.string().describe("One short line in LANGUAGE, 60 characters at most, no prices, numbers or links"),
+    headline: z.string().describe("One short line in English, 60 characters at most, no prices, numbers or links"),
     lead: piece,
     support: z.array(piece).describe("At most 2 more pieces that help this choice"),
   });
@@ -40,7 +40,7 @@ export const GUIDE_RULES = [
   "Use only dish ids listed in CANDIDATES. Use each id at most once in DishFocus.",
   "GOAL tells you the job. discover: lead with DishFocus(angle discover) on LEAD, support with EatingTip and Contrast with PARTNER if given. " +
     "compare: lead with Contrast on the two COMPARE ids. tasting: lead with Tasting on the TASTING ids. identify: lead with DishFocus(angle identify) on LEAD.",
-  "Write the headline in LANGUAGE (en English, es Spanish). No prices, numbers, ₹, links or markup in it.",
+  "Write the headline in English. No prices, numbers, ₹, links or markup in it.",
   "At most 2 support pieces. Fewer is better.",
   "Never claim a dish is safe for an allergy, boneless, or enough for a full meal.",
 ];

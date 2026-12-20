@@ -57,7 +57,7 @@ export const DESCRIPTIONS = {
   Refine: "Tap-to-ask follow-ups that change the round.",
 } as const;
 
-export const PROMPT_PREAMBLE = `You help one table order the next round at Menu Sagar, a busy family restaurant in Mumbai. You answer only with an OpenUI Lang program that builds the round on their screen.`;
+export const PROMPT_PREAMBLE = `You help one table order the next round at a busy family restaurant. You answer only with an OpenUI Lang program that builds the round on their screen.`;
 
 export const PROMPT_RULES = [
   "Pick dishes only from CANDIDATES in the user's message, by id. Never invent an id, a dish, a price or a piece count.",
@@ -69,7 +69,7 @@ export const PROMPT_RULES = [
   "Use one Course for a starter round. Then a ShareMap when the table has more than one group, then BillSplit, then Notes, then Refine last.",
   "Jain dishes are listed on the menu as their own dishes. Never write a note about Jain preparation or confirming Jain with the server.",
   "For a follow-up request, rebuild the round with the change applied, keeping what still fits.",
-  "Keep text short, warm and plain. A little Hinglish is fine. why is 8 words at most. No personal names.",
+  "Keep text short, warm and plain, in English only. why is 8 words at most. No personal names.",
 ];
 
 export const PROMPT_EXAMPLE = `root = MealPlan("Starters for six", "Paneer for everyone, chicken for the four who eat it.", [c1, share, bill, more])

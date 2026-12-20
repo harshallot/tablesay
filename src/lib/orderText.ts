@@ -103,7 +103,7 @@ export function readOrderItems(text: string, recent: string[] = [], index: DishI
     const said = u.phrase.replace(/\b\w/g, (c) => c.toUpperCase());
     out.push({ at: u.at, item: { phrase: said, qty: Math.max(1, Math.min(20, u.qty ?? 1)), person: null, mode: "add", dishId: null, options: [], missing: true, alt: closestDish(u.phrase), explicitQty: u.qty !== null, at: u.at } });
   }
-  // "Harshal ko ek naan": a bread named only by its kind.
+  // "One naan for Harshal": a bread named only by its kind.
   for (const b of breads) {
     if (out.some((o) => o.item.dishId === b.dishId)) continue;
     out.push({ at: Number.MAX_SAFE_INTEGER, item: asLine(b.dishId, b.qty, DISH_BY_ID[b.dishId].name, b.who) });
@@ -130,10 +130,10 @@ export function matchSpoken(items: { phrase: string; qty: number; person: string
   });
 }
 
-const CHANGE = /\b(change|swap|replace|instead|rather|make (?:it|that|the)|badal|badlo|ki jagah|ke badle)\b/;
-const MORE = /\b(more|another|extra|aur ek|one more|ek aur)\b/;
+const CHANGE = /\b(change|swap|replace|instead|rather|make (?:it|that|the))\b/;
+const MORE = /\b(more|another|extra|one more)\b/;
 /** "Keep the naans and rice": what stays is named only to say so, never as a new count. */
-const KEEP = /\b(?:keep|rakho|rakhna|rehne do)\b.*?(?=[.;!?]|\b(?:change|swap|replace|but|make|badal\w*|instead)\b|$)/g;
+const KEEP = /\b(?:keep|leave)\b.*?(?=[.;!?]|\b(?:change|swap|replace|but|make|instead)\b|$)/g;
 
 /** Dishes of the same kind and main ingredient as a line, for "change only the paneer". */
 function sameKind(dishId: string): string[] {
@@ -161,7 +161,7 @@ export function correctItems(prev: ItemMatch[], text: string, recent: string[] =
   const changing = CHANGE.test(t);
   const used = new Set<ItemMatch>();
   if (changing) {
-    // "Replace A with B", "B instead of A", "A ki jagah B": the line already there becomes the new dish.
+    // "Replace A with B", "B instead of A": the line already there becomes the new dish.
     const olds = next.filter((n) => out.some((p) => sameLine(p, n)));
     const news = next.filter((n) => !out.some((p) => sameLine(p, n)));
     for (let k = 0; k < Math.min(olds.length, news.length); k++) {
@@ -213,12 +213,12 @@ export function correctItems(prev: ItemMatch[], text: string, recent: string[] =
 // ever ask: the menu decides whether a dish can be made that way, and staff confirm it. A dish that can't is held
 // with a choice (a dish that fits, Skip, or a word that it is for someone else); it is never swapped or dropped quietly.
 
-const EXCL: [RegExp, string][] = [[/^(onions?|pyaa?z|kanda)$/, "onion"], [/^(garlic|lehsun|lahsun|lasun|lehsan)$/, "garlic"], [/^(ginger|adrak)$/, "ginger"], [/^(potato(?:es)?|aloo|alu)$/, "potato"]];
+const EXCL: [RegExp, string][] = [[/^(onions?)$/, "onion"], [/^(garlic)$/, "garlic"], [/^(ginger)$/, "ginger"], [/^(potato(?:es)?)$/, "potato"]];
 const exclWord = (w: string) => EXCL.find(([re]) => re.test(w))?.[1] ?? null;
-const NO = /^(no|without|bina|nahi|nahin|minus|skip)$/;
-const LINK = /^(or|and|aur|ya|nor|no|bina|without|nahi|nahin|bhi)$/;
-const PARTY_BEFORE = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|both|all|sab|sabhi|are|hai|hain|is|we|us|everyone|everybody|only)$/;
-const PARTY_AFTER = /^(people|diners?|guests?|of|included|hain|hai|log|friends?|members?|wale|waale)$/;
+const NO = /^(no|without|minus|skip)$/;
+const LINK = /^(or|and|nor|no|without|also)$/;
+const PARTY_BEFORE = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|both|all|are|is|we|us|everyone|everybody|only)$/;
+const PARTY_AFTER = /^(people|diners?|guests?|of|included|friends?|members?)$/;
 
 const listWords = (ws: string[]) => (ws.length <= 1 ? ws.join("") : `${ws.slice(0, -1).join(", ")} or ${ws[ws.length - 1]}`);
 export const exclusionNote = (ws: string[]) => (ws.length ? `No ${listWords(ws)}` : null);
@@ -361,9 +361,9 @@ export function readDiet(items0: ItemMatch[], text: string, party: Party | null)
   });
 }
 
-const REGULAR_WORD = "(?:regular|normal|plain|simple|sada|non[- ]?jain|usual)";
-const COUNT_WORD = "(\\d{1,2}|one|two|three|four|ek|do|teen|char|chaar)";
-const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, ek: 1, do: 2, teen: 3, char: 4, chaar: 4 };
+const REGULAR_WORD = "(?:regular|normal|plain|simple|non[- ]?jain|usual)";
+const COUNT_WORD = "(\\d{1,2}|one|two|three|four)";
+const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4 };
 const countOf = (w: string) => (/^\d+$/.test(w) ? Number(w) : COUNT[w] ?? NaN);
 
 /**
@@ -428,12 +428,12 @@ export function mergeDiet(items: ItemMatch[], text: string, party: Party | null)
 /** "We already ordered the starters with our server": only these words mark earlier plates as ordered. */
 export function placedClaim(text: string): { claimed: boolean; course: "starters" | "mains" | "all" | null } {
   const t = fold(text);
-  const claimed = /\b(already|pehle(?: hi)?|abhi)\b[^.;!?]*\b(ordered|order kiya|order kar (?:diya|chuke)|placed|told|bata (?:diya|chuke))\b/.test(t) || /\bordered\b[^.;!?]*\bwith (?:our|the|your) (?:server|waiter|captain)\b/.test(t);
+  const claimed = /\b(already|just)\b[^.;!?]*\b(ordered|placed|told)\b/.test(t) || /\bordered\b[^.;!?]*\bwith (?:our|the|your) (?:server|waiter|captain)\b/.test(t);
   if (!claimed) return { claimed, course: null };
-  const sentence = t.split(/[.;!?]/).find((x) => /\b(ordered|placed|order kiya|told|bata)\b/.test(x)) ?? t;
+  const sentence = t.split(/[.;!?]/).find((x) => /\b(ordered|placed|told)\b/.test(x)) ?? t;
   const starters = /\b(starters?|snacks?|appeti[sz]ers?)\b/.test(sentence);
   const mains = /\b(mains?|main course|curr(?:y|ies)|biryani)\b/.test(sentence);
-  const everything = /\b(everything|all of it|sab kuch|whole order|everything so far)\b/.test(sentence);
+  const everything = /\b(everything|all of it|whole order|everything so far)\b/.test(sentence);
   return { claimed, course: everything || (starters && mains) ? "all" : starters ? "starters" : mains ? "mains" : null };
 }
 
@@ -462,14 +462,14 @@ export const keepAsServed = (items: ItemMatch[], n: number): ItemMatch[] =>
   });
 
 /** Words that ask for dishes rather than ideas: a count, an order word, a Jain or "no garlic" ask, or a change. */
-const ORDER_WORDS = /\b(add|order|want|we'?ll have|i'?ll have|get us|give us|please|chahiye|de do|dedo|lao|lena|replace|swap|change|instead|keep|ordered|jain|without|no onion|no garlic|bina)\b/;
+const ORDER_WORDS = /\b(add|order|want|we'?ll have|i'?ll have|get us|give us|please|replace|swap|change|instead|keep|ordered|jain|without|no onion|no garlic)\b/;
 export function asksForItems(text: string, hasProposal = false): boolean {
   const t = fold(text);
   const items = readOrderItems(text);
   if (hasProposal && (CHANGE.test(t) || /\b(keep|only|make it)\b/.test(t))) return true;
   if (!items.length) return false;
   // "Gulab jamun or rasmalai for four?" is a choice between dishes, not an order for four of the first one.
-  if (items.length >= 2 && /\b(or|ya|vs|versus|which|kaunsa|better)\b/.test(t) && !ORDER_WORDS.test(t)) return false;
+  if (items.length >= 2 && /\b(or|vs|versus|which|better)\b/.test(t) && !ORDER_WORDS.test(t)) return false;
   return items.some((i) => i.explicitQty) || ORDER_WORDS.test(t);
 }
 

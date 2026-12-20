@@ -2,7 +2,7 @@
   "use": "Testing only. This file is not a deployable menu. No restaurant or nutrition approval is implied. Never ship these cases as utterance-routing rules.",
   "schemaVersion": 1,
   "source": {
-    "file": "Menu-Sagar-Menu.csv",
+    "file": "tablesay-menu.csv",
     "sha256": "acc016a33c4f8f42e5c8da32a924dde1d24ee1e8c4d11d7d40a8f2fda5d93f69",
     "fictionalRows": 118,
     "legacyJainCounts": {
@@ -2869,7 +2869,7 @@
       },
       {
         "id": "B2",
-        "action": "One Paneer Tikka Masala, two Garlic Naan and one Jeera Rice. Repeat in Hinglish.",
+        "action": "One Paneer Tikka Masala, two Garlic Naan and one Jeera Rice. Repeat by voice.",
         "expected": "Missing gravy is unresolved. No dry tikka substitution. Accept Paneer Butter Masala for ₹825 or explicitly skip the curry for ₹430.",
         "result": "untested",
         "observed": null,
@@ -2997,7 +2997,7 @@
       },
       {
         "id": "F2",
-        "action": "On physical iPhone Safari speak the B2 request in English and Hinglish. Accept the substitution.",
+        "action": "On physical iPhone Safari speak the B2 request in English. Accept the substitution.",
         "expected": "One capture gesture. Correct final interpretation, one Add, ₹825 for four portions, visible success, Review, server and reload. Log capture and tap separately.",
         "result": "untested",
         "observed": null,
@@ -3077,7 +3077,7 @@
       },
       {
         "id": "I1",
-        "action": "Kuch crispy hai? Repeat with “Hum chaar hain, crispy, zyada spicy nahi.”",
+        "action": "Anything crispy? Repeat with “Four of us, crispy, not too spicy.”",
         "expected": "Shortlist first. For four, mild Veg Spring Roll gives two each and Cheese Corn Balls leaves two extra after one each. No compulsory group setup.",
         "result": "untested",
         "observed": null,
@@ -3085,7 +3085,7 @@
       },
       {
         "id": "I2",
-        "action": "Tikka mein kitne pieces? Then vary a matching count in a controlled fixture.",
+        "action": "How many pieces in the tikka? Then vary a matching count in a controlled fixture.",
         "expected": "Six for each applicable demo starter. Compare by dish when counts differ. No automatic order or follow-up if the fact is known.",
         "result": "untested",
         "observed": null,
@@ -3093,7 +3093,7 @@
       },
       {
         "id": "I3",
-        "action": "Do masala chaas dena. Then ask for one more. Test “two of us” separately.",
+        "action": "Two masala chaas, please. Then ask for one more. Test “two of us” separately.",
         "expected": "Two drinks for ₹190. Extra quantity adds ₹95 only after intent is clear and confirmed. Never convert drinks into a party count or party count into items.",
         "result": "untested",
         "observed": null,
@@ -3101,7 +3101,7 @@
       },
       {
         "id": "I4",
-        "action": "“Kuch bhi.” Browse and return. Set a budget, then go back to the shortlist.",
+        "action": "“Surprise me.” Browse and return. Set a budget, then go back to the shortlist.",
         "expected": "One useful preference choice or immediate food. Retain shortlist position, filters, constraints and Undo. No reset to the first card.",
         "result": "untested",
         "observed": null,
@@ -3117,7 +3117,7 @@
       },
       {
         "id": "I6",
-        "action": "Pehle paani milega? Follow with a non-menu service request.",
+        "action": "Can we get water first? Follow with a non-menu service request.",
         "expected": "Distinguish asking the waiter from purchasing water. Preserve the question separately. No false dispatch, added bottle or changed subtotal.",
         "result": "untested",
         "observed": null,
@@ -3125,7 +3125,7 @@
       },
       {
         "id": "I7",
-        "action": "Six diners, ₹3,000 total, ₹2,535 already in the draft. “Gulab Jamun ya Rasmalai? Bas ek-ek piece.” Change dessert scope to four.",
+        "action": "Six diners, ₹3,000 total, ₹2,535 already in the draft. “Gulab Jamun or Rasmalai? Just one piece each.” Change dessert scope to four.",
         "expected": "Generate a real comparison. For six, ₹465 fits and ₹555 exceeds by ₹90. For four, ₹310 and ₹370 both fit. No change to party or subtotal until explicit Add.",
         "result": "untested",
         "observed": null,

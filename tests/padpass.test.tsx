@@ -42,7 +42,7 @@ function sampleCatalog(opts: { tags?: boolean; numbers?: boolean } = { tags: tru
   return { dishes, records, tags, rule: null, revisions: Object.fromEntries(dishes.map((d) => [d.id, "r1"])) };
 }
 
-const M1 = "Hum chaar hain. Do masala chaas toh le aao, aur kuch crispy starter suggest karo. Zyada spicy nahi.";
+const M1 = "Four of us. Bring two masala chaas, and suggest a crispy starter. Not too spicy.";
 const price = (id: string) => DISH_BY_ID[id].price;
 
 // ---------- M: mixed requests ----------
@@ -68,14 +68,14 @@ test("M2: five diners keep ₹790 at 2 each + 4; three chaas with both plates is
   assert.equal(3 * price("chaas"), 285);
 });
 
-test("M3: paraphrases keep both parts, and 'kuch naya' avoids what was named", () => {
-  for (const t of ["Two masala chaas and please suggest a mild crunchy starter for four", "Hum chaar hain. Do masala chaas aur koi mild, crispy starter?"]) {
+test("M3: paraphrases keep both parts, and 'something new' avoids what was named", () => {
+  for (const t of ["Two masala chaas and please suggest a mild crunchy starter for four", "Four of us. Two masala chaas and a mild, crispy starter?"]) {
     const r = readRequest(t, EMPTY_PARTY);
     assert.ok(isMixed(r), t);
     assert.deepEqual(r.items.map((i) => [i.dishId, i.qty]), [["chaas", 2]], t);
     assert.equal(suggestFor(r, EMPTY_PARTY).length, 2, t);
   }
-  const r = readRequest("Ek paneer tikka toh pakka. Aur kuch naya try karte hain, kya achha hai?", EMPTY_PARTY);
+  const r = readRequest("One paneer tikka for sure. And let's try something new, what's good?", EMPTY_PARTY);
   assert.ok(isMixed(r));
   assert.deepEqual(r.items.map((i) => [i.dishId, i.qty]), [["paneer-tikka", 1]]);
   const s = suggestFor(r, EMPTY_PARTY);
@@ -90,13 +90,13 @@ test("M4: an unknown dish is kept as said and the known ₹210 of naan stays", (
 });
 
 test("H3: the three home examples are drinks only, discovery only and mixed", () => {
-  const a = readRequest("Do masala chaas dena.", EMPTY_PARTY);
+  const a = readRequest("Two masala chaas, please.", EMPTY_PARTY);
   assert.ok(isItemsOnly(a) && !a.advice && a.people === null);
   assert.equal(itemsTotal(a.items), 190);
-  const b = readRequest("Kuch crispy hai?", EMPTY_PARTY);
+  const b = readRequest("Anything crispy?", EMPTY_PARTY);
   assert.ok(!b.items.length && b.advice && b.people === null);
   assert.equal(suggestFor(b, EMPTY_PARTY).length, 2);
-  const c = readRequest("Hum chaar hain. Do masala chaas aur koi mild, crispy starter?", EMPTY_PARTY);
+  const c = readRequest("Four of us. Two masala chaas and a mild, crispy starter?", EMPTY_PARTY);
   assert.ok(isMixed(c) && c.people === 4);
 });
 
@@ -130,7 +130,7 @@ test("render: the mixed proposal shows the named chaas, two starters at zero and
 // ---------- P8, T: protein visibility and scope ----------
 
 test("P8: ordinary requests and opt-outs carry no protein intent; negation wins", () => {
-  for (const t of ["Chicken tikka", "Jain dinner", "Something light", "Do chaas", "Two paneer tikka", "Kuch crispy hai?"]) assert.equal(readRequest(t, EMPTY_PARTY).protein, null, t);
+  for (const t of ["Chicken tikka", "Jain dinner", "Something light", "Two chaas", "Two paneer tikka", "Anything crispy?"]) assert.equal(readRequest(t, EMPTY_PARTY).protein, null, t);
   for (const t of ["Skip protein, just the price", "No protein, just two chaas"]) {
     const r = readRequest(t, EMPTY_PARTY);
     assert.equal(r.protein, null, t);
@@ -142,9 +142,9 @@ test("P8: ordinary requests and opt-outs carry no protein intent; negation wins"
 test("T1, T2, T3: scope comes from the words; no target, split or personal controls in a group", () => {
   const t1 = readRequest("High-protein starters for all four", EMPTY_PARTY);
   assert.deepEqual([t1.protein?.kind, scopeLabel(t1.scope, t1.people)], ["group", "For all 4"]);
-  const t1b = readRequest("Hum chaar hain, sab ke liye protein waale starters", EMPTY_PARTY);
+  const t1b = readRequest("Four of us, protein starters for all of us", EMPTY_PARTY);
   assert.equal(t1b.protein?.kind, "group");
-  const t2 = readRequest("Hum chhe hain. Do logon ke liye high-protein veg starters, aur do masala chaas.", EMPTY_PARTY);
+  const t2 = readRequest("Six of us. High-protein veg starters for two of us, and two masala chaas.", EMPTY_PARTY);
   assert.deepEqual([t2.protein?.kind, scopeLabel(t2.scope, t2.people), t2.advice?.veg], ["group", "For 2 of 6", true]);
   assert.deepEqual(t2.items.map((i) => [i.dishId, i.qty]), [["chaas", 2]]);
   const t3 = readRequest("We're five. Only I want a protein meal.", EMPTY_PARTY);
@@ -167,7 +167,7 @@ test("T10, P11: today's menu has no approved evidence, so protein requests get t
   const live = liveCatalog();
   assert.equal(coverage(live), "none");
   assert.deepEqual(groupPicks(live, { course: "starter" }), []);
-  const html = renderToStaticMarkup(<ProposalSheet text="Hum chhe hain. Do logon ke liye high-protein veg starters, aur do masala chaas." onClose={() => {}} onReview={() => {}} onMains={() => {}} onMenu={() => {}} onDish={() => {}} />).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+  const html = renderToStaticMarkup(<ProposalSheet text="Six of us. High-protein veg starters for two of us, and two masala chaas." onClose={() => {}} onReview={() => {}} onMains={() => {}} onMenu={() => {}} onDish={() => {}} />).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
   assert.match(html, /We don't have verified high-protein options for this menu yet/);
   assert.match(html, /Add 2 drinks · ₹190/, "the drinks stay editable and addable");
   assert.match(html, /For 2 of 6/);
@@ -243,7 +243,7 @@ test("P2, P3, P6: plate A portion maths from the isolated sample", () => {
 
 test("fixtures stay out of the app: no sample dish, sample id or fixture file is referenced from src", () => {
   // Sample names that are also ordinary words on the real menu (like "Yellow dal") don't prove a leak.
-  const real = readFileSync(new URL("../data/menu-sagar.csv", import.meta.url), "utf8").toLowerCase();
+  const real = readFileSync(new URL("../data/tablesay-menu.csv", import.meta.url), "utf8").toLowerCase();
   const names = Object.values(iso.menu as Record<string, { displayName: string }>).map((m) => m.displayName).filter((n) => !real.includes(n.toLowerCase()));
   const files: string[] = [];
   const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx|css)$/.test(f)) files.push(p); } };
@@ -299,7 +299,7 @@ test("T8, T12: a later 'skip protein' turn clears protein and keeps the chaas; h
 });
 
 test("P7, P9, P10: macros and healthy keep the target optional; short on protein is one solo question; drinks don't make a group", () => {
-  for (const t of ["I want to complete my macros.", "Kuch healthy khana hai"]) {
+  for (const t of ["I want to complete my macros.", "We want something healthy"]) {
     const r = readRequest(t, EMPTY_PARTY);
     assert.equal(r.protein?.kind, "general", t);
     assert.equal(r.protein?.target, null, t);
@@ -309,12 +309,12 @@ test("P7, P9, P10: macros and healthy keep the target optional; short on protein
   assert.deepEqual([p10.items.map((i) => [i.dishId, i.qty]), p10.scope?.kind, p10.people], [[["chaas", 2]], "self", null]);
 });
 
-test("M5: 'Aur ek starter le kya?' after rolls and corn balls for four counts the 14 pieces first and adds nothing", async () => {
+test("M5: 'Should we get one more starter?' after rolls and corn balls for four counts the 14 pieces first and adds nothing", async () => {
   const { readAsk, decide } = await import("../src/lib/ask/decide");
   addLines([{ dishId: "veg-spring-roll", qty: 1, price: 275 }, { dishId: "corn-cheese-balls", qty: 1, price: 325 }], { id: "m5", title: "M1", course: "proposal" });
   const party = { ...EMPTY_PARTY, total: 4 };
   const before = foodTotal(getTable());
-  const d = decide(readAsk("Aur ek starter le kya?", party), { party, subtotal: before, startersNow: 14 });
+  const d = decide(readAsk("Should we get one more starter?", party), { party, subtotal: before, startersNow: 14 });
   assert.equal(d.headline, "You have 14 pieces, 3 each + 2 extra. Having mains? This could be enough.");
   assert.equal(foodTotal(getTable()), before);
 });
@@ -328,6 +328,6 @@ test("R2, R3, R4, R7: the quantity sequences reach the brief's totals", () => {
   assert.deepEqual([190, 190 + 275, 190 + 550, 190 + 275, 190], [190, 465, 740, 465, 190]);
   assert.deepEqual([9 * ch, 10 * ch, 9 * ch], [855, 950, 855]);
   assert.deepEqual([190, 190 + 360, 190], [190, 550, 190]);
-  const html = text(<ProposalSheet text="Do masala chaas dena." onClose={() => {}} onReview={() => {}} onMains={() => {}} onMenu={() => {}} onDish={() => {}} />);
+  const html = text(<ProposalSheet text="Two masala chaas, please." onClose={() => {}} onReview={() => {}} onMains={() => {}} onMenu={() => {}} onDish={() => {}} />);
   assert.match(html, /Add 2 drinks · ₹190/);
 });

@@ -49,7 +49,7 @@ test("macros: every order has estimated energy that agrees with its protein, car
   }
 });
 
-test("photos: Wikimedia only, with full credits, kept out of the menu data", () => {
+test("photos: Wikimedia only, credits kept as data, kept out of the menu data", () => {
   for (const [id, p] of Object.entries(PHOTOS)) {
     assert.ok(DISH_BY_ID[id], id);
     assert.match(p.url, /^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//, id);
@@ -63,4 +63,16 @@ test("legacy: saved Kesar Lantern ids move to the same dish, others are flagged"
   assert.deepEqual(lines, [{ dishId: "garlic-naan", qty: 2 }, { dishId: "paneer-tikka", qty: 1 }]);
   assert.deepEqual(review, ["Kesar Phirni"]);
   for (const id of Object.values(LEGACY_ID)) assert.ok(DISH_BY_ID[id], id);
+});
+
+test("photos: one photoFor helper gives the url only, and no screen renders a credit line", async () => {
+  const { photoFor } = await import("../src/lib/photo");
+  const id = Object.keys(PHOTOS)[0];
+  assert.deepEqual(Object.keys(photoFor(id)!), ["url"]);
+  assert.equal(photoFor("not-a-dish"), null);
+  const { readFileSync, readdirSync } = await import("node:fs");
+  for (const f of readdirSync("src/components").filter((x) => x.endsWith(".tsx"))) {
+    const src = readFileSync(`src/components/${f}`, "utf8");
+    assert.doesNotMatch(src, /className="credit"|\.author\b|licenseUrl|credited/, f);
+  }
 });

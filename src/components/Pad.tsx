@@ -4,7 +4,7 @@
 // when the note is sent. The ink follows the real microphone level from the same stream as the recorder;
 // with no level there is no ink. It never starts, delays or gates recording or a reply.
 import { useEffect, useRef } from "react";
-import { createMenuSagarPad } from "@/lib/pad/notepad";
+import { createTablesayPad } from "@/lib/pad/notepad";
 
 export type PadPhase = "idle" | "listen" | "exit";
 
@@ -17,7 +17,7 @@ export function Pad({ phase, subscribe, onTap }: {
   onTap?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const pad = useRef<ReturnType<typeof createMenuSagarPad> | null>(null);
+  const pad = useRef<ReturnType<typeof createTablesayPad> | null>(null);
   const energy = useRef(0);
   const phaseRef = useRef(phase);
   const since = useRef(0);
@@ -39,7 +39,7 @@ export function Pad({ phase, subscribe, onTap }: {
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    pad.current ??= createMenuSagarPad();
+    pad.current ??= createTablesayPad();
     const p = pad.current;
     let raf = 0;
     let last = performance.now();

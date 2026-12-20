@@ -1,5 +1,5 @@
 "use client";
-// "Yeh kya hai?": one dish. Price beside the name, one quiet line of facts, the description, and a
+// "What is this?": one dish. Price beside the name, one quiet line of facts, the description, and a
 // preparation request that stays on the plate it was made for. Loaded only when a row is opened.
 import { useEffect, useRef, useState } from "react";
 import { DISH_BY_ID, jainOk, jainVersion, regularVersion } from "@/data/menu";

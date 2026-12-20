@@ -2,7 +2,7 @@
   "use": "Test catalogue only. Prices and arithmetic are fixed for this suite. Substitute actual catalogue IDs and values in the deployed product. Never use these inputs for phrase matching in production.",
   "schemaVersion": 3,
   "source": {
-    "file": "Menu-Sagar-Menu.csv",
+    "file": "tablesay-menu.csv",
     "sha256": "acc016a33c4f8f42e5c8da32a924dde1d24ee1e8c4d11d7d40a8f2fda5d93f69",
     "fictionalRows": 118,
     "legacyJainCounts": {
@@ -2742,7 +2742,7 @@
       },
       {
         "id": "B2",
-        "action": "One Paneer Tikka Masala, two Garlic Naan and one Jeera Rice. Repeat in Hinglish.",
+        "action": "One Paneer Tikka Masala, two Garlic Naan and one Jeera Rice. Repeat by voice.",
         "expected": "Missing gravy is unresolved. No dry tikka substitution. Accept Paneer Butter Masala for ₹825 or explicitly skip the curry for ₹430.",
         "result": "untested",
         "observed": null,
@@ -2870,7 +2870,7 @@
       },
       {
         "id": "F2",
-        "action": "On physical iPhone Safari speak the B2 request in English and Hinglish. Accept the substitution.",
+        "action": "On physical iPhone Safari speak the B2 request in English. Accept the substitution.",
         "expected": "One capture gesture. Correct final interpretation, one Add, ₹825 for four portions, visible success, Review, server and reload. Log capture and tap separately.",
         "result": "untested",
         "observed": null,
@@ -2950,7 +2950,7 @@
       },
       {
         "id": "I1",
-        "action": "Kuch crispy hai? Repeat with “Hum chaar hain, crispy, zyada spicy nahi.”",
+        "action": "Anything crispy? Repeat with “Four of us, crispy, not too spicy.”",
         "expected": "Shortlist first. For four, mild Veg Spring Roll gives two each and Cheese Corn Balls leaves two extra after one each. No compulsory group setup.",
         "result": "untested",
         "observed": null,
@@ -2958,7 +2958,7 @@
       },
       {
         "id": "I2",
-        "action": "Tikka mein kitne pieces? Then vary a matching count in a controlled fixture.",
+        "action": "How many pieces in the tikka? Then vary a matching count in a controlled fixture.",
         "expected": "Six for each applicable demo starter. Compare by dish when counts differ. No automatic order or follow-up if the fact is known.",
         "result": "untested",
         "observed": null,
@@ -2966,7 +2966,7 @@
       },
       {
         "id": "I3",
-        "action": "Do masala chaas dena. Then ask for one more. Test “two of us” separately.",
+        "action": "Two masala chaas, please. Then ask for one more. Test “two of us” separately.",
         "expected": "Two drinks for ₹190. Extra quantity adds ₹95 only after intent is clear and confirmed. Never convert drinks into a party count or party count into items.",
         "result": "untested",
         "observed": null,
@@ -2974,7 +2974,7 @@
       },
       {
         "id": "I4",
-        "action": "“Kuch bhi.” Browse and return. Set a budget, then go back to the shortlist.",
+        "action": "“Surprise me.” Browse and return. Set a budget, then go back to the shortlist.",
         "expected": "One useful preference choice or immediate food. Retain shortlist position, filters, constraints and Undo. No reset to the first card.",
         "result": "untested",
         "observed": null,
@@ -2990,7 +2990,7 @@
       },
       {
         "id": "I6",
-        "action": "Pehle paani milega? Follow with a non-menu service request.",
+        "action": "Can we get water first? Follow with a non-menu service request.",
         "expected": "Distinguish asking the waiter from purchasing water. Preserve the question separately. No false dispatch, added bottle or changed subtotal.",
         "result": "untested",
         "observed": null,
@@ -2998,7 +2998,7 @@
       },
       {
         "id": "I7",
-        "action": "Six diners, ₹3,000 total, ₹2,535 already in the draft. “Gulab Jamun ya Rasmalai? Bas ek-ek piece.” Change dessert scope to four.",
+        "action": "Six diners, ₹3,000 total, ₹2,535 already in the draft. “Gulab Jamun or Rasmalai? Just one piece each.” Change dessert scope to four.",
         "expected": "Generate a real comparison. For six, ₹465 fits and ₹555 exceeds by ₹90. For four, ₹310 and ₹370 both fit. No change to party or subtotal until explicit Add.",
         "result": "untested",
         "observed": null,
@@ -3054,7 +3054,7 @@
       },
       {
         "id": "M1",
-        "action": "Hum chaar hain. Do masala chaas toh le aao, aur kuch crispy starter suggest karo. Zyada spicy nahi.",
+        "action": "Four of us. Bring two masala chaas, and suggest a crispy starter. Not too spicy.",
         "expected": "Two chaas at ₹190, four people and two optional mild crispy choices simultaneously. Rolls ₹465, corn balls ₹515, both ₹790. Fourteen pieces for four gives three each and two spare.",
         "result": "untested",
         "observed": null,
@@ -3070,7 +3070,7 @@
       },
       {
         "id": "M3",
-        "action": "Two masala chaas and please suggest a mild crunchy starter for four. Repeat with Ek paneer tikka toh pakka. Aur kuch naya try karte hain, kya achha hai?",
+        "action": "Two masala chaas and please suggest a mild crunchy starter for four. Repeat with One paneer tikka for sure. And let's try something new, what's good?",
         "expected": "Keep the named lines selected and answer the discovery part. Rephrasing or changing the dish must not erase the other intent.",
         "result": "untested",
         "observed": null,
@@ -3078,7 +3078,7 @@
       },
       {
         "id": "M4",
-        "action": "Kuch achha batao. Then try One Truffle Burrata and two Garlic Naan.",
+        "action": "What's good here? Then try One Truffle Burrata and two Garlic Naan.",
         "expected": "One short preference question for vague discovery. For the missing item preserve ₹210 naan, name burrata and require a deliberate skip or correction.",
         "result": "untested",
         "observed": null,
@@ -3086,7 +3086,7 @@
       },
       {
         "id": "M5",
-        "action": "Aur ek starter le kya? Test after a four-person choice of spring rolls and corn balls.",
+        "action": "Should we get one more starter? Test after a four-person choice of spring rolls and corn balls.",
         "expected": "Count the existing 14 pieces, three each plus two. Suggest starting here if mains are coming. No auto-add.",
         "result": "untested",
         "observed": null,
@@ -3158,7 +3158,7 @@
       },
       {
         "id": "P7",
-        "action": "I want to complete my macros. Repeat with Kuch healthy khana hai.",
+        "action": "I want to complete my macros. Repeat with We want something healthy.",
         "expected": "Verified protein per selected portion appears. Target optional. No inferred macro or protein target and no claim of complete macro coverage.",
         "result": "untested",
         "observed": null,
@@ -3174,7 +3174,7 @@
       },
       {
         "id": "P9",
-        "action": "I am short on protein. Try a high-protein meal. Repeat in Hinglish and give a target in a follow-up.",
+        "action": "I am short on protein. Try a high-protein meal. Repeat by voice and give a target in a follow-up.",
         "expected": "One optional meal question. Apply the answer in context. Hide on unrelated follow-up, dismissal and new table.",
         "result": "untested",
         "observed": null,
@@ -3207,7 +3207,7 @@
       {
         "id": "U1",
         "action": "Return to the editable group summary before saving at both phone widths. Use a long Jain and chicken-only summary and 200% text.",
-        "expected": "Keep at least 12 px clear between summary and Plan starters again. Use a labelled pencil icon with a 44 px target. Text wraps without overlapping the icon. Show “You decide” and remove the old Hinglish label.",
+        "expected": "Keep at least 12 px clear between summary and Plan starters again. Use a labelled pencil icon with a 44 px target. Text wraps without overlapping the icon. Show “You choose”.",
         "result": "untested",
         "observed": null,
         "evidence": []
@@ -3270,7 +3270,7 @@
       },
       {
         "id": "T1",
-        "action": "“High-protein starters for all four.” Repeat “Hum chaar hain, sab ke liye protein waale starters.”",
+        "action": "“High-protein starters for all four.” Repeat “Four of us, protein starters for all of us.”",
         "expected": "Show the table scope and eligible high-protein options immediately with prices, units and arm labels. Both quantities zero. No personal controls or automatic save.",
         "result": "untested",
         "observed": null,
@@ -3278,7 +3278,7 @@
       },
       {
         "id": "T2",
-        "action": "“Hum chhe hain. Do logon ke liye high-protein veg starters, aur do masala chaas.” Pick the ₹360 test plate. Save, Review, Undo and reload.",
+        "action": "“Six of us. High-protein veg starters for two of us, and two masala chaas.” Pick the ₹360 test plate. Save, Review, Undo and reload.",
         "expected": "For 2 of 6. Drinks ₹190 → ₹550 with one plate. Only these three purchases across two lines. Preserve the other four and any prior draft. Undo removes exactly this round.",
         "result": "untested",
         "observed": null,

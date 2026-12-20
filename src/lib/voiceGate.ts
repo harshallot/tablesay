@@ -7,10 +7,10 @@ const MAX_ACTIVE = 4;
 const SITE_PER_MINUTE = 30; // all phones together, to keep a free-tier key inside its quota
 
 const on = (v: string | undefined) => /^(1|true|on|yes)$/i.test(v ?? "");
-export const voiceEnabled = () => on(process.env.MENU_SAGAR_VOICE_ENABLED) && !!process.env.GEMINI_API_KEY;
+export const voiceEnabled = () => on(process.env.TABLESAY_VOICE_ENABLED) && !!process.env.GEMINI_API_KEY;
 /** Names of the settings that keep voice off, for the setup check. Never a value. */
 export const voiceMissing = () => [
-  ...(on(process.env.MENU_SAGAR_VOICE_ENABLED) ? [] : ["MENU_SAGAR_VOICE_ENABLED"]),
+  ...(on(process.env.TABLESAY_VOICE_ENABLED) ? [] : ["TABLESAY_VOICE_ENABLED"]),
   ...(process.env.GEMINI_API_KEY ? [] : ["GEMINI_API_KEY"]),
 ];
 

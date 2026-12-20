@@ -11,7 +11,7 @@ import {
   __failWrites, __hydrateForTest, __raceBeforeWrite, __resetTable, addLines, addOne, foodTotal, getTable, lineCheck, lineRequest,
   markPlaced, refreshTable, setLineQty, setParty, setProposal, splitPlaced, startNewTable, stepLine, undo, undoRound,
 } from "../src/lib/table";
-import fixture from "./fixtures/menu-sagar-test-data.json" with { type: "json" };
+import fixture from "./fixtures/tablesay-test-data.json" with { type: "json" };
 
 beforeEach(() => {
   __resetTable();
@@ -141,7 +141,7 @@ test("A6: regular + Jain Pav Bhaji is ₹465; with the Jain one sold out it is h
 });
 
 test("A7: restoring older drafts moves only the unambiguous Jain line, keeps doubt and history, and a second read adds nothing", () => {
-  const key = `menu-sagar:table:${getTable().table}`;
+  const key = `tablesay:table:${getTable().table}`;
   const old = {
     v: 1, rev: 4, table: getTable().table, session: "oldmeal",
     lines: [
@@ -201,7 +201,7 @@ test("C2: rice − in A and naan + in B at the same moment: ₹1,580 becomes ₹
   // B has read the table; A's change lands before B writes. B's write replaces A's in storage.
   b.__raceBeforeWrite(() => assert.ok(stepLine(rice, -1).ok));
   assert.ok(b.stepLine(naan, 1).ok);
-  const stored = () => JSON.parse(localStorage.getItem(`menu-sagar:table:${getTable().table}`)!);
+  const stored = () => JSON.parse(localStorage.getItem(`tablesay:table:${getTable().table}`)!);
   assert.equal(stored().lines.find((l: { dishId: string }) => l.dishId === "jeera-rice").qty, 3, "the race happened: A's change was overwritten");
   refreshTable(); // A hears B's write, sees its own change missing, and applies it again on top
   b.refreshTable();
@@ -220,7 +220,7 @@ test("C3: rice + from both tabs at once makes three rice (₹1,265); replaying a
   const rice = lineOf("jeera-rice")!.key;
   b.__raceBeforeWrite(() => assert.ok(stepLine(rice, 1, { id: "a-plus" }).ok));
   assert.ok(b.stepLine(rice, 1, { id: "b-plus" }).ok);
-  assert.equal(JSON.parse(localStorage.getItem(`menu-sagar:table:${getTable().table}`)!).lines.find((l: { dishId: string }) => l.dishId === "jeera-rice").qty, 2, "the race happened");
+  assert.equal(JSON.parse(localStorage.getItem(`tablesay:table:${getTable().table}`)!).lines.find((l: { dishId: string }) => l.dishId === "jeera-rice").qty, 2, "the race happened");
   refreshTable();
   b.refreshTable();
   assert.equal(lineOf("jeera-rice")!.qty, 3);

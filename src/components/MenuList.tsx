@@ -82,7 +82,7 @@ const DishCard = memo(function DishCard({ dish, inOrder, saved, onOpen, prep, pl
   }, [has]);
   return (
     <li ref={cardRef} className={`dish-card${dish.available ? "" : " off"}`}>
-      <button className="card-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}${dish.available ? "" : ", not available today"}. Yeh kya hai?`}>
+      <button className="card-main" onClick={() => onOpen(dish, prep)} aria-label={`${dish.name}, ${money(dish.price)}${dish.available ? "" : ", not available today"}. What is this?`}>
         <CardPhoto dish={dish} />
         <span className="card-title">
           <DietMark dish={dish} />
@@ -233,7 +233,6 @@ export function MenuList({ onOpen, onSweets }: { onOpen: (d: Dish, prep?: Prep |
             <span><span className="diet-mark veg" aria-hidden="true"><span /></span> Veg</span>
             <span><span className="diet-mark nonveg" aria-hidden="true"><span /></span> Non-veg (egg counts here)</span>
             <span>Allergens: please ask the kitchen</span>
-            <span>Reference photos from Wikimedia Commons, credited on each dish.</span>
           </div>
         </>
       )}

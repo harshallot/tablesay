@@ -4,12 +4,13 @@
 // Diet and spice tolerance are never guessed from the language someone writes in.
 import type { Allergen, Dish } from "../../data/types";
 import type { Lang } from "../i18n";
+import { notEnglish } from "../language";
 
 export type Goal = "discover" | "compare" | "tasting" | "direct" | "identify" | "allergy" | "plan" | "unknown";
 
 export interface GuideState {
   lang: Lang;
-  /** The last request was in a language we don't support yet (not English or Hinglish). Nothing was read from it. */
+  /** The last request was not in English. Nothing was read from it. */
   unsupported: boolean;
   people: number | null;
   goal: Goal;
@@ -41,47 +42,27 @@ export const EMPTY_GUIDE: GuideState = {
 export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 const NUMBERS: Record<string, number> = {
-  one: 1, a: 1, an: 1, two: 2, do: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, both: 2,
-  ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6, saat: 7, aath: 8, nau: 9, das: 10,
-  un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
+  one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, both: 2,
 };
-const NUM = `(\\d{1,2}|${Object.keys(NUMBERS).filter((k) => k.length > 1 && k !== "an" && k !== "both" && k !== "do" && k !== "das" && k !== "char").join("|")})`;
+const NUM = `(\\d{1,2}|${Object.keys(NUMBERS).filter((k) => k.length > 1 && k !== "an" && k !== "both").join("|")})`;
 const num = (w: string | undefined) => (w === undefined ? NaN : /^\d+$/.test(w) ? Number(w) : NUMBERS[w] ?? NaN);
 
-const ES_WORDS = /\b(somos|queremos|quiero|por favor|que|se|come|mejor|sean|hasta|para|tipos|probar|alergia|podemos|pedir|cual|os|gracias|suaves?|picante|personas?|platos?|nos|una?|los|las|el|de|y|en|es|hay|tiene|lleva)\b/g;
-const EN_WORDS = /\b(we|us|i|the|what|how|please|want|try|allergic|allergy|can|eat|don't|dont|is|it|of|and|for|have|good|people|dishes|something|which)\b/g;
-
-// Romanised Hindi counts as English for us: it is read with the same rules.
-const HI_WORDS = /\b(hai|hain|kya|kyaa|ek|bas|aur|nahi|nahin|chahiye|wala|wale|log|hum|mujhe|humko|thoda|zyada|kitna|kuch|bhi|ya|mein|karo|dena|lao|mangaye|accha|theek|dikhao)\b/g;
-
-/**
- * "en" for English or Hinglish, "other" for a language we don't serve yet (Spanish words, or a script
- * other than Latin), null when it can't tell. Only "other" changes anything: such a request is not read.
- */
+/** "en" for English, "other" for a request we can't read (another language or script). Only "other" changes anything. */
 export function detectLang(text: string): "en" | "other" | null {
-  const letters = text.replace(/[^\p{L}]/gu, "");
-  const latin = text.replace(/[^\p{Script=Latin}]/gu, "");
-  if (letters.length >= 3 && latin.length < letters.length / 2) return "other";
-  const t = fold(text);
-  let es = (t.match(ES_WORDS) ?? []).length + (/[¿¡ñ]/.test(text) ? 3 : 0) + (/[áéíóú]/.test(text) ? 1 : 0);
-  let en = (t.match(EN_WORDS) ?? []).length + (t.match(HI_WORDS) ?? []).length;
-  if (/\b(i'm|we're|don't|what's|it's)\b/.test(t)) en += 2;
-  if (es === en) return null;
-  if (Math.max(es, en) < 2) return null;
-  return es > en ? "other" : "en";
+  return notEnglish(text) ? "other" : "en";
 }
 
 const ALLERGY_WORDS: [RegExp, Allergen][] = [
-  [/cacahuet|\bmani\b|peanut|groundnut|moongphali/, "peanut"],
-  [/frutos secos|tree ?nut|\bnuts?\b|almond|cashew|almendra|anacardo/, "tree_nut"],
-  [/lact|leche|\bmilk|dairy/, "milk"],
-  [/gluten|trigo|wheat/, "wheat"],
-  [/marisco|shellfish|prawn|gamba|crustace/, "crustacean"],
-  [/huevo|\beggs?\b/, "egg"],
+  [/peanut|groundnut/, "peanut"],
+  [/tree ?nut|\bnuts?\b|almond|cashew/, "tree_nut"],
+  [/lact|\bmilk|dairy/, "milk"],
+  [/gluten|wheat/, "wheat"],
+  [/shellfish|prawn|crustace/, "crustacean"],
+  [/\beggs?\b/, "egg"],
   [/sesam/, "sesame"],
-  [/pescado|\bfish\b/, "fish"],
-  [/soja|\bsoy/, "soy"],
-  [/mostaza|mustard/, "mustard"],
+  [/\bfish\b/, "fish"],
+  [/\bsoy/, "soy"],
+  [/mustard/, "mustard"],
 ];
 
 /** Words in dish names too general to point at one dish on their own. */
@@ -98,7 +79,7 @@ export interface DishIndex {
 }
 
 /** Words that never start or continue a dish name in a request, even when a dish name uses them. */
-const NOT_DISH = new Set(["and", "aur", "or", "ya", "with", "the", "a", "an", "of", "for", "please", "veg", "vegetarian", "vegetarians", "jain", "vegan", "people", "us", "only", "eaters", "kids", "more", "plate", "plates", "portion", "portions", "each"]);
+const NOT_DISH = new Set(["and", "or", "with", "the", "a", "an", "of", "for", "please", "veg", "vegetarian", "vegetarians", "jain", "vegan", "people", "us", "only", "eaters", "kids", "more", "plate", "plates", "portion", "portions", "each"]);
 
 /** Names and aliases, longest first, plus first words that name exactly one dish. */
 export function buildIndex(menu: Dish[]): DishIndex {
@@ -137,8 +118,12 @@ export function buildIndex(menu: Dish[]): DishIndex {
 
 export interface UnknownAsk { phrase: string; qty: number | null; at: number }
 
+/** Words for one serving of a dish: "two plates of X" counts plates of X. Pieces are not plates, so they never count. */
+const SERVING = /^(plates?|portions?|orders?|servings?|bowls?|glass(?:es)?|cups?|bottles?)$/;
 const qtyBefore = (t: string, at: number) => {
   const before = t.slice(0, at).trim().split(" ");
+  if (before[before.length - 1] === "of") before.pop();
+  if (SERVING.test(before[before.length - 1] ?? "")) before.pop();
   const q = num(before[before.length - 1]);
   return Number.isFinite(q) ? q : null;
 };
@@ -206,8 +191,7 @@ export function namedDishes(text: string, index: DishIndex): { dishId: string; q
 
 function people(t: string): number | null {
   const pats = [
-    new RegExp(`\\bsomos\\s+${NUM}\\b`), new RegExp(`\\bpara\\s+${NUM}(?!\\s*(?:\\d|rupias|rs|₹|euros))\\b(?!\\s*(?:vada|plato|unidad))`),
-    new RegExp(`\\b${NUM}\\s+(?:personas|people|persons|of us|adults|guests)\\b`), new RegExp(`\\bwe(?: are|'re)\\s+${NUM}\\b`),
+    new RegExp(`\\b${NUM}\\s+(?:people|persons|of us|adults|guests)\\b`), new RegExp(`\\bwe(?: are|'re)\\s+${NUM}\\b`),
     new RegExp(`\\btable for\\s+${NUM}\\b`), new RegExp(`\\bfor\\s+${NUM}(?:\\s+(?:people|of us))?\\s*$`),
   ];
   for (const re of pats) {
@@ -219,22 +203,22 @@ function people(t: string): number | null {
 }
 
 function budget(t: string, ppl: number | null): number | null {
-  const m = t.match(/(?:₹|\brs\.?\s*|\binr\s*)(\d[\d,]{1,6})/) ?? t.match(/(\d[\d,]{1,6})\s*(?:rupees|rupias|rs\b|₹)/) ?? t.match(/\b(?:hasta|under|below|max(?:imum)?|budget|presupuesto|menos de|up to)\s+(\d{2,6})\b/);
+  const m = t.match(/(?:₹|\brs\.?\s*|\binr\s*)(\d[\d,]{1,6})/) ?? t.match(/(\d[\d,]{1,6})\s*(?:rupees|rs\b|₹)/) ?? t.match(/\b(?:under|below|max(?:imum)?|budget|up to)\s+(\d{2,6})\b/);
   if (!m) return null;
   const n = Number(m[1].replace(/,/g, ""));
   if (!Number.isFinite(n) || n <= 0) return null;
-  const perHead = /por persona|per person|per head|each\b|cada uno/.test(t);
+  const perHead = /per person|per head|each\b/.test(t);
   return perHead && ppl ? n * ppl : n;
 }
 
-const DISCOVER = /que se come|que (nos )?recomiend|que (esta|es) (bueno|tipico)|que pedimos|que probamos|primera vez|tipico|what('s| is) good|recommend|what should we (try|eat|order|have)|first time|what do (people|you) eat|what to (eat|try)|something (local|typical)|local food|surprise us|sorprend/;
-const COMPARE = /compar|diferencia|difference|\bvs\b|versus|cual (es )?(mejor|mas)|which (one|is)|or the\b| o el /;
-const TASTING = /tipos|tipo de|kinds|types|varieties|variedades|degusta|tasting|sampler|probar (los )?(dos|tres|ambos|varios)|try (two|both|a few|three)|probar dos|probar tres/;
-const ORDER = /\b(add|order|quiero|queremos|dame|danos|ponme|ponnos|por favor|please|we'?ll have|i'?ll have|we want|i want|get us|traenos|traeme)\b/;
-const IDENTIFY = /que es|que lleva|what is|what's|is it|is that|eat fish|eat meat|como es|es pescado|es carne|i don'?t eat|no como|\?/;
-const PLAN = /\b(veg|vegetarian|vegetarianos?|non.?veg|jain|vegan|veganos?|starters|mains|entrantes|principales|chicken|pollo|kids|ninos)\b/;
-const WIDEN = /mas aperitivos|otros aperitivos|otro aperitivo|other snacks|more snacks|more mild|mas suaves|something else|algo mas/;
-const RESET = /empezar de nuevo|start over|nueva mesa|new table|olvida|forget that/;
+const DISCOVER = /what('s| is) good|recommend|what should we (try|eat|order|have)|first time|what do (people|you) eat|what to (eat|try)|something (local|typical)|local food|surprise us/;
+const COMPARE = /compar|difference|\bvs\b|versus|which (one|is)|or the\b/;
+const TASTING = /kinds|types|varieties|tasting|sampler|try (two|both|a few|three)/;
+const ORDER = /\b(add|order|please|we'?ll have|i'?ll have|we want|i want|get us)\b/;
+const IDENTIFY = /what is|what's|is it|is that|eat fish|eat meat|i don'?t eat|\?/;
+const PLAN = /\b(veg|vegetarians?|non.?veg|jain|vegans?|starters|mains|chicken|kids)\b/;
+const WIDEN = /other snacks|more snacks|more mild|something else/;
+const RESET = /start over|new table|forget that/;
 
 /**
  * Reads one request against the current state. Returns the new state; nothing outside it changes.
@@ -244,8 +228,7 @@ export function normalize(text: string, prev: GuideState, index: DishIndex): Gui
   const t = fold(text).replace(/\s+/g, " ").trim();
   let s: GuideState = { ...prev, seq: prev.seq + 1, direct: [], allergens: [...prev.allergens], focus: [...prev.focus], seen: [...prev.seen] };
   if (!t) return s;
-  // A language we don't serve: keep what we knew, read nothing from it, and let the view offer English,
-  // Hinglish, typing or the menu. Guessing an order from half-understood words is worse than asking.
+  // Not English: keep what we knew, read nothing from it, and let the view offer typing in English or the menu. Guessing an order from half-understood words is worse than asking.
   if (detectLang(text) === "other") return { ...s, unsupported: true, lang: "en" };
   s.unsupported = false;
   s.lang = "en";
@@ -255,12 +238,12 @@ export function normalize(text: string, prev: GuideState, index: DishIndex): Gui
   if (n) s.people = n;
   const b = budget(t, s.people);
   if (b) s.budget = b;
-  if (/\bsuaves?\b|poco picante|sin picante|no (muy )?picante|nada picante|\bmild\b|not spicy|less spicy|no spice|not too spicy/.test(t)) s.mild = true;
-  else if (/picante (esta|va) bien|spicy is (fine|ok)|we like (it )?spicy|nos gusta (el )?picante/.test(t)) s.mild = false;
+  if (/\bmild\b|not spicy|less spicy|no spice|not too spicy/.test(t)) s.mild = true;
+  else if (/spicy is (fine|ok)|we like (it )?spicy/.test(t)) s.mild = false;
   if (/\bchaat\b/.test(t)) s.scope = "chaat";
   else if (/bombay|mumbai|maharashtra/.test(t) && !s.scope) s.scope = "region";
 
-  const allergyTalk = /alergi|alergic|allerg|intoleran/.test(t);
+  const allergyTalk = /allerg|intoleran/.test(t);
   if (allergyTalk) for (const [re, a] of ALLERGY_WORDS) if (re.test(t) && !s.allergens.includes(a)) s.allergens.push(a);
 
   const named = namedDishes(text, index);
@@ -269,8 +252,8 @@ export function normalize(text: string, prev: GuideState, index: DishIndex): Gui
   if (WIDEN.test(t)) s.widen = true;
 
   let goal: Goal | null = null;
-  const prepAsk = /\bjain\b/.test(t) ? "jain" : /\bvegan[oa]?s?\b/.test(t) ? "vegan" : null;
-  const addAsk = /\b(add|anade|anadir|another|otro|otra|one more|uno mas|una mas)\b/.test(t);
+  const prepAsk = /\bjain\b/.test(t) ? "jain" : /\bvegans?\b/.test(t) ? "vegan" : null;
+  const addAsk = /\b(add|another|one more)\b/.test(t);
   if (allergyTalk && s.allergens.length) goal = "allergy";
   else if (prepAsk && addAsk && named.length === 1) {
     goal = "direct";
@@ -284,8 +267,8 @@ export function normalize(text: string, prev: GuideState, index: DishIndex): Gui
     if (named.length === 1) s.focus = [...new Set([...prev.focus, named[0].dishId])].slice(-2);
   } else if (TASTING.test(t)) {
     goal = "tasting";
-    const k = t.match(new RegExp(`${NUM}\\s+(?:tipos|tipo|kinds|types|varieties|variedades)`));
-    const kk = num(k?.[1]) || (/both|ambos|los dos|las dos/.test(t) ? 2 : NaN);
+    const k = t.match(new RegExp(`${NUM}\\s+(?:kinds|types|varieties)`));
+    const kk = num(k?.[1]) || (/\bboth\b/.test(t) ? 2 : NaN);
     if (Number.isFinite(kk) && kk >= 2 && kk <= 4) s.kinds = kk;
   } else if (DISCOVER.test(t)) goal = "discover";
   else if (named.length && IDENTIFY.test(t)) goal = "identify";

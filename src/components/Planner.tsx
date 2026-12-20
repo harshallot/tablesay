@@ -42,7 +42,7 @@ function Counter({ label, value, set, min = 0, max = 30, hint }: { label: string
   );
 }
 
-interface Props { initialText?: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number; onClose: () => void; onKuchBhi: () => void; onReviewOrder?: () => void; onDesserts?: () => void }
+interface Props { initialText?: string; course?: RoundCourse; voice?: VoiceIntent; voiceMs?: number; onClose: () => void; onSurprise: () => void; onReviewOrder?: () => void; onDesserts?: () => void }
 
 /** The deck needs to know who can eat what, but not how many people there are. */
 const deckReady = (p: Party) => {
@@ -90,7 +90,7 @@ function start(initialText: string, voice: VoiceIntent | undefined, startCourse:
   return { p, items, id, from: pending?.from ?? said, placed };
 }
 
-export default function Planner({ initialText = "", course: startCourse, voice, voiceMs, onClose, onKuchBhi, onReviewOrder, onDesserts }: Props) {
+export default function Planner({ initialText = "", course: startCourse, voice, voiceMs, onClose, onSurprise, onReviewOrder, onDesserts }: Props) {
   const table = useTable();
   const { arm: armItems, guard: itemsGuard } = useTapGuard();
   const first = useRef<ReturnType<typeof start> | null>(null);
@@ -140,7 +140,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     const p = first.current!.p;
     if (initialText || voice) setParty(p); // the note's facts are the table's now, as if tapped
     if (voiceMs !== undefined) performance.mark?.("voice-summary-shown");
-    if (p.kuchBhi && (initialText || voice) && deckReady(p) && !first.current!.items.length) onKuchBhi();
+    if (p.surprise && (initialText || voice) && deckReady(p) && !first.current!.items.length) onSurprise();
     else if (editing) textRef.current?.focus();
     return () => abortRef.current?.abort();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,10 +157,10 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     if (nextItems) setItems(applyParty(nextItems, p));
     else if (!getRound(itemsId)) setItems((prev) => (prev.length ? applyParty(prev, p) : prev));
   };
-  /** After a note or an answer: Kuch bhi goes to the deck as soon as we know who can eat what. */
+  /** After a note or an answer: "Surprise me" goes to the deck as soon as we know who can eat what. */
   const settle = (p: Party) => {
     update(p);
-    if (p.kuchBhi && deckReady(p) && !response) onKuchBhi();
+    if (p.surprise && deckReady(p) && !response) onSurprise();
     else requestAnimationFrame(() => askRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   };
   const showItems = (list: ItemMatch[], from: string) => {
@@ -329,7 +329,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     setRoundId("");
     setFollowUps([]);
     setItems([]);
-    update({ ...party, course: "mains", hunger: null, kuchBhi: false });
+    update({ ...party, course: "mains", hunger: null, surprise: false });
     requestAnimationFrame(() => {
       askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       questionRef.current?.focus();
@@ -393,8 +393,8 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
       <div className="question">
         <h3>Chicken waale paneer bhi khaayenge?</h3>
         <div className="chips">
-          {chip("Haan, dono", () => settle({ ...party, others: "both" }))}
-          {chip("Sirf chicken", () => settle({ ...party, others: "chicken" }))}
+          {chip("Yes, both", () => settle({ ...party, others: "both" }))}
+          {chip("Just chicken", () => settle({ ...party, others: "chicken" }))}
         </div>
       </div>
     );
@@ -419,7 +419,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
     );
     if (needsHunger) return (
       <div className="question">
-        <h3>Aur kitni bhook hai?</h3>
+        <h3>How hungry are you?</h3>
         <div className="chips">
           {(["light", "regular", "hungry"] as const).map((h) => chip(h === "light" ? "Light" : h === "regular" ? "Regular" : "Hungry", () => settle({ ...party, hunger: h }), h))}
         </div>
@@ -624,7 +624,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
               <label htmlFor="note" className="label">What you said</label>
               <textarea id="note" ref={textRef} rows={2} value={text} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); applyNote(); } }}
-                placeholder={course === "mains" ? "Mains light rakhna. Harshal ko ek garlic naan." : "Six of us, two veg. Starters first."} />
+                placeholder={course === "mains" ? "Keep mains light. One garlic naan for Harshal." : "Six of us, two veg. Starters first."} />
               {pending && <p className="tiny muted">The summary updates when you use this note.</p>}
               <div className="note-actions">
                 <button type="submit" className="primary" disabled={!text.trim()}>Use this note</button>
@@ -699,7 +699,7 @@ export default function Planner({ initialText = "", course: startCourse, voice, 
             <button type="button" className={response ? "secondary wide" : "primary wide"} disabled={!canPlan || streaming} onClick={plan}>
               {streaming ? "Planning…" : response ? `Plan ${course} again` : `Plan ${course}`}
             </button>
-            <button type="button" className="link wide" onClick={() => settle({ ...party, kuchBhi: true })}>
+            <button type="button" className="link wide" onClick={() => settle({ ...party, surprise: true })}>
               You decide
             </button>
           </div>

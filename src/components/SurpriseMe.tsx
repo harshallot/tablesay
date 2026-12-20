@@ -1,5 +1,5 @@
 "use client";
-// Kuch bhi: a short, varied deck for one phone. Right shortlists, left passes for this round.
+// Surprise me: a short, varied deck for one phone. Right shortlists, left passes for this round.
 // Nothing here adds to the order or calls the network.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DISH_BY_ID, SPICE_LABEL, type Dish } from "@/data/menu";
@@ -14,9 +14,9 @@ const DECK = 6;
 
 function craving(d: Dish): [string, string] {
   if (d.textures.some((t) => /grilled|smoky|tandoor|roasted|charred/.test(t))) return ["tandoor", "Tandoor se?"];
-  if (d.textures.some((t) => /crispy|crunchy|fried/.test(t))) return ["crispy", "Kuch crispy?"];
-  if (d.spice === "mild" || d.spice === "none" || d.textures.includes("mild") || d.textures.includes("creamy")) return ["mild", "Kuch mild?"];
-  return ["any", "Kuch naya?"];
+  if (d.textures.some((t) => /crispy|crunchy|fried/.test(t))) return ["crispy", "Something crispy?"];
+  if (d.spice === "mild" || d.spice === "none" || d.textures.includes("mild") || d.textures.includes("creamy")) return ["mild", "Something mild?"];
+  return ["any", "Something new?"];
 }
 
 function suits(d: Dish, p: Party): string {
@@ -30,7 +30,7 @@ function suits(d: Dish, p: Party): string {
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPlan: () => void }) {
+export default function SurpriseMe({ onClose, onPlan }: { onClose: () => void; onPlan: () => void }) {
   const table = useTable();
   const [course, setCourse] = useState<RoundCourse>(table.party.course === "mains" ? "mains" : "starters");
   const [batch, setBatch] = useState(0);
@@ -130,8 +130,8 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
         aria-hidden={!top}
         {...(top ? { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: () => { start.current = null; setDx(0); } } : {})}
       >
-        {top && dx > 40 && <span className="stamp yes">Yeh chalega</span>}
-        {top && dx < -40 && <span className="stamp no">Aaj nahi</span>}
+        {top && dx > 40 && <span className="stamp yes">Sounds good</span>}
+        {top && dx < -40 && <span className="stamp no">Not today</span>}
         {photoFor(d.id) ? <div style={{ flex: "1 1 52%", minHeight: 0, display: "flex", flexDirection: "column" }}><Photo dishId={d.id} name={d.name} eager={top} fallback={fallback} /></div> : fallback}
         <div className="card-body">
           <h3 style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><DietMark dish={d} /> {d.name}</h3>
@@ -149,7 +149,7 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
     <div className="sheet-backdrop">
       <div className="sheet full" role="dialog" aria-modal="true" aria-labelledby="kb-title">
         <div className="sheet-head">
-          <h2 id="kb-title">Kuch bhi?</h2>
+          <h2 id="kb-title">Surprise me</h2>
           <button ref={headRef} className="link" onClick={onClose}>Close</button>
         </div>
         <div className="chips" role="group" aria-label="Course" style={{ marginBottom: 8 }}>
@@ -160,7 +160,7 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
 
         {likes.length >= 2 && current && (
           <div className="nudge">
-            <strong>Inmein se order banaye?</strong>
+            <strong>Build a round from these?</strong>
             <button className="primary" onClick={onPlan}>Plan it</button>
           </div>
         )}
@@ -173,11 +173,11 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
             </div>
             <p className="sr-only">Card {deck.indexOf(current) + 1} of {deck.length}. Swipe right or press the right arrow to shortlist, left to pass.</p>
             <div className="deck-actions">
-              <button className="secondary" onClick={() => decide("pass")}>Aaj nahi</button>
+              <button className="secondary" onClick={() => decide("pass")}>Not today</button>
               <button className="link" onClick={back} disabled={!reactions.length}>Undo</button>
-              <button className="primary" onClick={() => decide("like")}>Yeh chalega</button>
+              <button className="primary" onClick={() => decide("like")}>Sounds good</button>
             </div>
-            <p className="tiny muted" style={{ textAlign: "center" }}>Yeh chalega saves it as an idea. Nothing is ordered until you add it.</p>
+            <p className="tiny muted" style={{ textAlign: "center" }}>Sounds good saves it as an idea. Nothing is ordered until you add it.</p>
           </>
         ) : (
           <div className="question" style={{ marginTop: 12 }}>
@@ -191,7 +191,7 @@ export default function KuchBhi({ onClose, onPlan }: { onClose: () => void; onPl
             {!deck.length && reactions.length > 0 && <p className="tiny muted">Start over brings back the dishes you passed.</p>}
           </div>
         )}
-        <button className="link wide" onClick={onPlan}>Kuch bhi? You decide.</button>
+        <button className="link wide" onClick={onPlan}>You choose</button>
       </div>
     </div>
   );

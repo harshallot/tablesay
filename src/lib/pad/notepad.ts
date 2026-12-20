@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 // Use one instance per mounted home. Only supply finite numeric input.
-export function createMenuSagarPad(){
+export function createTablesayPad(){
 const ink='#C0391F', paper='#FFFAF0', mango='#FFD06A', dark='#7E2111', blue='#224588'
 const {sin,cos,PI,abs,min,max,pow}=Math,clamp=x=>max(0,min(1,x)),ease=x=>1-(1-clamp(x))**3,smooth=x=>clamp(x)**2*(3-2*clamp(x)),seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join(''), mix=(a,b,t)=>a+(b-a)*t
 const g=(tr,body,o=1,id='')=>o<=0?'':'<g '+(tr?'transform="'+tr+'" ':'')+(id?'id="'+id+'" ':'')+'opacity="'+min(1,o)+'">'+body+'</g>'
@@ -57,8 +57,8 @@ function basis(P,x,y){
  return 'matrix('+[u-a,v-b,s-a,t-b,a,b].join(' ')+')'
 }
 function wordmark(P){
- const row=(text,y)=>g(basis(P,0,y)+' skewX(-9)',txt(0,0,text,40,700,paper,'middle','Georgia'))
- return row('Menu',99)+row('Sagar',134)+g(basis(P,0,146),p('M-46 1Q-11 -8 40 -2Q46 0 40 1Q-6 -1 -46 4Z',mango))
+ const row=(text,y,size)=>g(basis(P,0,y)+' skewX(-9)',txt(0,0,text,size,700,paper,'middle','Georgia'))
+ return row('Tablesay',128,34)+g(basis(P,0,146),p('M-46 1Q-11 -8 40 -2Q46 0 40 1Q-6 -1 -46 4Z',mango))
 }
 const rings=seq(9,i=>{
  const x=-68+i*17
@@ -193,7 +193,7 @@ function curl(u,q){
  const fold='M'+edgePoint(-80,30)+'L'+edgePoint(sx,30)+'Q'+edgePoint(sx-10,34)+' '+edgePoint(-80,31+12*light)+'Z'
  return p(sheetPath(u),'url(#sheet)')+ruling+appInk(q)+g('',p(fold,'#ffda8e'),light*.88)
 }
-const mast=box(0,0,390,48,0,mango)+seq(15,i=>oval(13+i*26,47,13,12,mango))+txt(21,34,'Menu Sagar',22,700,dark,'start','Georgia')+txt(368,33,'Table 7',15,700,dark,'end')
+const mast=box(0,0,390,48,0,mango)+seq(15,i=>oval(13+i*26,47,13,12,mango))+txt(21,34,'Tablesay',22,700,dark,'start','Georgia')+txt(368,33,'Table 7',15,700,dark,'end')
 const mic=box(-6,-14,12,19,6,mango)+mark('M-10 -2a10 10 0 0 0 20 0M0 8v6M-5 14H5',paper,2.4)
 
   let q=newInk();

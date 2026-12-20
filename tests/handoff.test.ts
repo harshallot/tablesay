@@ -33,17 +33,17 @@ function sixAtTheTable() {
 
 // ---------- P0.1 ----------
 
-test("P0.1: a saved Spanish setting becomes English, the stale key goes, and the draft is untouched", async () => {
-  localStorage.setItem("menu-sagar:lang", "es");
+test("P0.1: a saved non-English setting becomes English, the stale key goes, and the draft is untouched", async () => {
+  localStorage.setItem("tablesay:lang", "es");
   sixAtTheTable();
   await flush();
-  const saved = localStorage.getItem(`menu-sagar:table:${getTable().table}`);
+  const saved = localStorage.getItem(`tablesay:table:${getTable().table}`);
   __resetTable();
   hydrateTable();
   assert.equal(getLang(), "en");
-  assert.equal(localStorage.getItem("menu-sagar:lang"), null);
+  assert.equal(localStorage.getItem("tablesay:lang"), null);
   assert.equal(foodTotal(getTable()), 2535);
-  assert.equal(localStorage.getItem(`menu-sagar:table:${getTable().table}`), saved);
+  assert.equal(localStorage.getItem(`tablesay:table:${getTable().table}`), saved);
   // Nothing can switch it back.
   setLang("es" as never);
   assert.equal(getLang(), "en");
@@ -155,7 +155,7 @@ test("a changed price is refused at Add, a missing dish drops out, no cap means 
 
 test("the open-ended dessert question names both desserts, so the guide can scope the same decision", async () => {
   const { buildIndex, EMPTY_GUIDE, normalize } = await import("../src/lib/guide/state");
-  const s = normalize("Gulab Jamun ya Rasmalai? Bas ek-ek piece.", EMPTY_GUIDE, buildIndex(MENU));
+  const s = normalize("Gulab Jamun or Rasmalai? Just one piece each.", EMPTY_GUIDE, buildIndex(MENU));
   assert.equal(s.unsupported, false);
   assert.deepEqual([...s.focus].sort(), ["gulab-jamun", "rasmalai"]);
   sixAtTheTable();
