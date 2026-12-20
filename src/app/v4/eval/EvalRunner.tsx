@@ -87,12 +87,12 @@ async function runArms(p: URLSearchParams, setState: (s: string) => void, setLin
 
 /**
  * Draws the saved lines, gzipped, as coloured 6 px cells (3 bits each) over the page, so a screenshot carries them
- * out of the browser. Part n holds bytes n × 11250 onwards, after a 4-byte length.
+ * out of the browser. Part n holds bytes n × 11242 onwards, after a 4-byte length.
  */
 async function drawExport(canvas: HTMLCanvasElement, part: number) {
   const text = saved().join("\n");
   const gz = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
-  const per = 11250;
+  const per = 11242; // 30,000 cells × 3 bits, less the 8-byte header
   const chunk = gz.subarray(part * per, (part + 1) * per);
   const bytes = new Uint8Array(8 + chunk.length);
   new DataView(bytes.buffer).setUint32(0, gz.length);
