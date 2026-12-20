@@ -227,11 +227,11 @@ function commitOp(op: OpBody, opId: string): OpResult {
 /** A typed or spoken turn. Resolves once the reply is in and committed (or shown as a question). */
 export async function sendTurn(
   input: { text: string } | { audio: Blob },
-  opts: { signal?: AbortSignal; correctsTurnId?: string; onAck?: (ack: string | null) => void } = {},
+  opts: { signal?: AbortSignal; correctsTurnId?: string; onAck?: (ack: string | null) => void; /** Replays only: the recorded event id, so minted ids repeat. */ eventId?: string } = {},
 ): Promise<{ turnId: string; response: TurnResponse | null; applied: number; held: number; timing: TurnTiming }> {
   const m = getMeal();
   const sent = Date.now();
-  const eventId = `evt_${uuid()}`;
+  const eventId = opts.eventId ?? `evt_${uuid()}`;
   // The same id the route gives the turn's changes, so a folded turn can find what it did.
   const turnId = `turn_${eventId}`;
   const voice = "audio" in input;

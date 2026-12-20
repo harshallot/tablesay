@@ -15,6 +15,8 @@ import type { MealFacts, Session, Tap } from "./sessions";
 
 export interface StepRecord {
   i: number;
+  /** The turn's event id, so a replay mints the same ids. */
+  eid?: string;
   kind: "say" | "tap";
   ok: boolean;
   why?: string;
@@ -93,7 +95,7 @@ function tapFor(t: Tap): string | null {
 
 const pair = (x?: { in: number; out: number }): [number, number] | undefined => (x ? [x.in, x.out] : undefined);
 
-export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "voice", clip: (key: string) => Blob | null, gap = 0): Promise<SessionRecord> {
+export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "voice", clip: (key: string) => Blob | null, gap = 0, eventIds?: (i: number) => string | undefined): Promise<SessionRecord> {
   setComposeMode(arm);
   startNewMeal();
   welcome();
@@ -111,7 +113,7 @@ export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "
       steps.push({ i, kind: "say", ok: false, why: "no_clip", wrongShown: 0, wrongTried: 0 });
       continue;
     }
-    const r = await sendTurn(audio ? { audio } : { text: step.say });
+    const r = await sendTurn(audio ? { audio } : { text: step.say }, { eventId: eventIds?.(i) });
     let t: TurnTiming = r.timing;
     // Spoken changes wait for the table: the run says "Looks right", as a guest would after reading them.
     if (audio && activeTurn(getMeal())?.actionMap.q_heard_yes) {
@@ -124,6 +126,7 @@ export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "
     steps.push({
       i,
       kind: "say",
+      eid: r.turnId.replace(/^turn_/, ""),
       ok: !!r.response && r.response.status === "ok",
       ...(r.response && r.response.status === "ok" ? {} : { why: r.response ? `${r.response.status}${r.response.reason ? `:${r.response.reason}` : ""}` : "error" }),
       ack: t.ackMs,
