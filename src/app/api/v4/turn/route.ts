@@ -148,7 +148,8 @@ async function stageB(req: Request, raw: unknown): Promise<Response> {
   const parsed = StageBRequest.safeParse(raw);
   if (!parsed.success) return fail(400, "envelope");
   if (composeMode() !== "a+b" && !evalOn()) return fail(409, "compose_mode");
-  const slot = evalOn() ? { release: () => {} } : takeSlot(clientKey(req), started);
+  // Stage B is the second half of a turn: it has its own allowance, so it never uses up the guest's turns.
+  const slot = evalOn() ? { release: () => {} } : takeSlot(`${clientKey(req)}:b`, started);
   if (slot === "busy" || slot === "rate") return fail(429, slot);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), evalOn() ? STAGE_B_EVAL_MS : STAGE_B_MS);
