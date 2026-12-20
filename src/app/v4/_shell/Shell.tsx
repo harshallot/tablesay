@@ -12,7 +12,7 @@ import { audienceLabel, audiencesLabel } from "@/lib/meal/labels";
 import { formatPaise, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
 import { eligible } from "@/lib/meal/policy";
-import { MiniTray, OrderReceipt } from "@/lib/meal/openui/OrderTray";
+import { MiniTray, OrderReceipt, type TrayMode } from "@/lib/meal/openui/OrderTray";
 import { foldedSummary } from "@/lib/meal/project";
 import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
@@ -297,8 +297,7 @@ function TraySheet({ meal, glow, message, onClose, onResult, onServer }: {
   meal: Meal; glow: string[]; message: string | null; onClose: () => void;
   onResult: (o: Outcome, undoable?: boolean) => void; onServer: () => void;
 }) {
-  // Any edit (including one in another tab) invalidates the guest's first tap.
-  const [reviewed, setReviewed] = useState<Meal | null>(null);
+  const [mode, setMode] = useState<TrayMode>("view");
   const lastChange = meal.undo.at(-1);
   const locked = meal.rounds.some((r) => r.roundId === lastChange?.roundId && r.channel !== "draft");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -315,11 +314,9 @@ function TraySheet({ meal, glow, message, onClose, onResult, onServer }: {
         <button type="button" onClick={onServer}>Server view</button>
       </div>
       <OrderReceipt
-        meal={meal} glow={glow} armed={reviewed === meal}
-        onArm={(armed) => setReviewed(armed ? meal : null)}
+        meal={meal} glow={glow} mode={mode} onMode={setMode}
         onStep={(line, delta) => onResult(delta === -1 && line.qty === 1 ? removeLine(line.lineId) : step(line.lineId, delta))}
-        onSend={(id) => { setReviewed(null); onResult(send(id), false); }}
-        onEdit={onClose}
+        onSend={(id) => { setMode("view"); onResult(send(id), false); }}
       />
       {message && <p role="status" className="ot-message">{message}</p>}
     </dialog>

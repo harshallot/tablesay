@@ -77,18 +77,22 @@ function Ticket({ confirmed }: { confirmed: boolean }) {
   );
 }
 
+// Editing and confirming a send are mutually exclusive. A confirmation applies to one meal snapshot.
+export type TrayMode = "view" | "edit" | { reviewed: Meal };
+
 type TrayProps = {
   meal: Meal;
   glow: string[];
-  armed: boolean;
+  mode: TrayMode;
   onStep: (line: Line, delta: -1 | 1) => void;
-  onArm: (armed: boolean) => void;
+  onMode: (mode: TrayMode) => void;
   onSend: (roundId: string) => void;
-  onEdit: () => void;
 };
 
-export function OrderReceipt({ meal, glow, armed, onStep, onArm, onSend, onEdit }: TrayProps) {
+export function OrderReceipt({ meal, glow, mode, onStep, onMode, onSend }: TrayProps) {
   if (!meal.lines.length) return <EmptyTray />;
+  const editing = mode === "edit";
+  const armed = typeof mode === "object" && mode.reviewed === meal;
   const { table, total, each, held } = summary(meal);
   const rounds = meal.rounds.filter((r) => meal.lines.some((l) => l.roundId === r.roundId && l.status !== "held"));
   const draft = rounds.findLast((r) => r.channel === "draft");
@@ -111,7 +115,7 @@ export function OrderReceipt({ meal, glow, armed, onStep, onArm, onSend, onEdit 
                 {lane.lines.map((l) => {
                   const dish = DISH_BY_ID[l.dishId];
                   const channel = meal.rounds.find((r) => r.roundId === l.roundId)?.channel;
-                  const editable = dish && channel === "draft" && l.status !== "held";
+                  const showStepper = editing && dish && channel === "draft" && l.status !== "held";
                   const status = l.status === "held" ? "On hold" : rounds.length > 1 &&
                     (channel === "confirmed" ? "Confirmed" : channel === "shown" ? "With your server" : null);
                   const note = [l.prep === "vegan" && "Vegan", l.note, status].filter(Boolean).join(" · ");
@@ -119,10 +123,10 @@ export function OrderReceipt({ meal, glow, armed, onStep, onArm, onSend, onEdit 
                     <li key={l.lineId} className={glow.includes(l.lineId) ? "glow" : undefined}>
                       {dish && <DietMark dish={dish} />}
                       <span className="ot-dish">
-                        <strong>{l.qty}×</strong> {dish?.name}
+                        {!showStepper && <><strong>{l.qty}×</strong>{" "}</>}{dish?.name}
                         {note && <small>{note}</small>}
                       </span>
-                      {editable && (
+                      {showStepper && (
                         <span className="ot-stepper">
                           <button type="button" aria-label={`One less ${dish.name}`} onClick={() => onStep(l, -1)}>−</button>
                           <span aria-live="polite">{l.qty}</span>
@@ -143,11 +147,11 @@ export function OrderReceipt({ meal, glow, armed, onStep, onArm, onSend, onEdit 
         </div>
         {canSend && (
           <div className="ot-actions">
-            <button type="button" onClick={() => armed ? onSend(draft.roundId) : onArm(true)}>
+            <button type="button" onClick={() => armed ? onSend(draft.roundId) : onMode({ reviewed: meal })}>
               {armed ? `Yes, send ${draft.title}` : "Send to your server"}
             </button>
-            <button type="button" onClick={() => armed ? onArm(false) : onEdit()}>
-              {armed ? "Not yet" : "Change something"}
+            <button type="button" onClick={() => onMode(armed || editing ? "view" : "edit")}>
+              {armed ? "Not yet" : editing ? "Done editing" : "Change something"}
             </button>
           </div>
         )}
