@@ -302,3 +302,11 @@ test("turn schema: the provider form has one type per field, nullable flags and 
   assert.equal(p.properties.changes.items.properties.constraintType.nullable, true);
   assert.ok(!JSON.stringify(providerSchema(undefined, true)).includes("description"));
 });
+
+test("recordings: a minified reply expands back to the same reply", async () => {
+  const { minifyReply, expandReply } = await import("../src/lib/meal/turn/eval/record");
+  const r = reply({ transcript: "two naan", partyTotal: 2, changes: [change({ op: "order", phrase: "naan", qty: 2, evidence: "two naan" })], next: { focus: "breads", decision: null } });
+  assert.deepEqual(expandReply(JSON.parse(JSON.stringify(minifyReply(r, "two naan"))), "two naan"), r);
+  const v = reply({ status: "unclear", transcript: "…" });
+  assert.deepEqual(expandReply(minifyReply(v, null), null), v);
+});

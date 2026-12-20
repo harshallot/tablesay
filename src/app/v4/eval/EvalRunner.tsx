@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { CASES, type EvalCase } from "../../../lib/meal/turn/eval/corpus";
 import { MENU_VERSION, REGISTRY_VERSION } from "../../../lib/meal/fresh";
+import { minifyReply } from "../../../lib/meal/turn/eval/record";
 
-type Line = { k: string; m: "typed" | "voice"; h: number; ms: number | null; r: string | null; e?: string };
+type Line = { k: string; m: "typed" | "voice"; h: number; ms: number | null; r: unknown; e?: string; tries?: number };
 
 const loadAudio = (group: string): Promise<Record<string, string>> =>
   group === "quantity"
@@ -38,7 +39,7 @@ async function runOne(c: EvalCase, mode: "typed" | "voice", seq: number): Promis
     }
     const body = await res.json().catch(() => null);
     const wall = Math.round(performance.now() - t0);
-    return { k: c.key, m: mode, h: res.status, ms: body?.provenance?.a?.ms ?? wall, r: body?.stageA ? JSON.stringify(body.stageA) : null, ...(body?.error || body?.reason ? { e: body.error ?? body.reason } : {}), ...(body?.status && !body?.stageA ? { e: `${body.status}${body.reason ? `:${body.reason}` : ""}${body.detail ? ` ${body.detail}` : ""}` } : {}) };
+    return { k: c.key, m: mode, h: res.status, ms: body?.provenance?.a?.ms ?? wall, r: body?.stageA ? minifyReply(body.stageA, mode === "typed" ? c.text : null) : null, ...(body?.error || body?.reason ? { e: body.error ?? body.reason } : {}), ...(body?.status && !body?.stageA ? { e: `${body.status}${body.reason ? `:${body.reason}` : ""}${body.detail ? ` ${body.detail}` : ""}` } : {}) };
   } catch (e) {
     return { k: c.key, m: mode, h: 0, ms: null, r: null, e: String((e as Error).message).slice(0, 80) };
   }
@@ -66,7 +67,12 @@ export default function EvalRunner() {
     (async () => {
       for (let i = 0; i < todo.length; i++) {
         setState(`running ${i + 1}/${todo.length}`);
-        const line = await runOne(todo[i], mode, i);
+        // A provider that's busy (503), rate-limited or slow is retried twice; the recording is the reply itself.
+        let line = await runOne(todo[i], mode, i);
+        for (let t = 1; t <= 2 && !line.r && /provider 5\d\d|quota|timeout|provider 429/.test(line.e ?? ""); t++) {
+          await new Promise((r) => setTimeout(r, 6000));
+          line = { ...(await runOne(todo[i], mode, i)), tries: t + 1 };
+        }
         setLines((x) => [...x, line]);
         if (i < todo.length - 1) await new Promise((r) => setTimeout(r, gap));
       }
