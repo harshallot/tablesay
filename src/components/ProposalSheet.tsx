@@ -184,7 +184,7 @@ export default function ProposalSheet({ text, onClose, onReview, onMains, onMenu
     const t = s.trim();
     if (!t) return;
     setChange("");
-    if (/\b(just|only|sirf)\s+(the\s+)?drinks?\b|\bno starters?\b|\bstarters? (nahi|nahin|mat)\b/i.test(t)) {
+    if (/\b(just|only)\s+(the\s+)?drinks?\b|\bno starters?\b|\bskip (?:the )?starters?\b/i.test(t)) {
       setHideIdeas(true);
       setSel({});
       return;

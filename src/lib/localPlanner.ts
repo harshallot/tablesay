@@ -12,12 +12,12 @@ export function applyFollowUps(party: Party, followUps: string[]): { party: Part
   const mods: Mods = { lessSpicy: false, moreChicken: false, cheaper: false };
   for (const raw of followUps) {
     const t = raw.toLowerCase();
-    if (/less spic|milder|mild|kam teekha|no spice/.test(t)) {
+    if (/less spic|milder|mild|no spice/.test(t)) {
       mods.lessSpicy = true;
       p.spice = "mild";
     }
-    if (/spicier|more spic|teekha/.test(t) && !mods.lessSpicy) p.spice = "hot";
-    if (/more chicken|chicken zyada|extra chicken/.test(t)) mods.moreChicken = true;
+    if (/spicier|more spic/.test(t) && !mods.lessSpicy) p.spice = "hot";
+    if (/more chicken|extra chicken/.test(t)) mods.moreChicken = true;
     if (/cheap|budget|kam paise|less money/.test(t)) mods.cheaper = true;
   }
   return { party: p, mods };

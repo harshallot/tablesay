@@ -74,7 +74,7 @@ export default function TablePage() {
     const pending = Boolean(tb.proposal && tb.proposal.meal === tb.session);
     if (!text) return setOverlay({ kind: "planner", text: "" });
     const req = readRequest(text, tb.party);
-    const placed = /\b(ordered|already|pehle se|le liya|mangwa liya)\b/i.test(text);
+    const placed = /\b(ordered|already)\b/i.test(text);
     const proteinAsk = req.protein && !req.noProtein && req.protein.kind !== "fact";
     if (!pending && !placed && !req.read.more && !req.read.service && !req.read.allergyAsk && !req.read.fact && !req.read.choosing) {
       if (isMixed(req) || isItemsOnly(req) || proteinAsk || (req.advice && !req.items.length && req.read.craving.length > 0 && !req.read.budget)) {

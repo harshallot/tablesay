@@ -36,7 +36,7 @@ export interface Advice {
   spicy: boolean;
   veg: boolean;
   jain: boolean;
-  /** "Kuch naya": something unlike what they named. */
+  /** "Something new": something unlike what they named. */
   fresh: boolean;
 }
 
@@ -56,23 +56,23 @@ export interface Request {
   read: Read;
 }
 
-const NUM_WORDS: Record<string, number> = { one: 1, ek: 1, a: 1, an: 1, two: 2, do: 2, three: 3, teen: 3, four: 4, char: 4, chaar: 4, five: 5, paanch: 5, panch: 5, six: 6, chhe: 6, che: 6, cheh: 6, seven: 7, saat: 7, eight: 8, aath: 8 };
+const NUM_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const NUM = `(\\d{1,2}|${Object.keys(NUM_WORDS).filter((w) => w.length > 1).join("|")})`;
 const toNum = (w: string) => (/^\d+$/.test(w) ? Number(w) : NUM_WORDS[w] ?? NaN);
 
 const COURSE_WORD: [RegExp, Advice["course"]][] = [
-  [/\b(starters?|appetizers?|snacks?|nashta)\b/, "starter"],
-  [/\b(mains?|main course|sabzi|curry|meal|dinner|lunch|khana)\b/, "main"],
-  [/\b(desserts?|sweets?|meetha|mithai)\b/, "dessert"],
-  [/\b(drinks?|beverages?|peene)\b/, "drink"],
+  [/\b(starters?|appetizers?|snacks?)\b/, "starter"],
+  [/\b(mains?|main course|sabzi|curry|meal|dinner|lunch)\b/, "main"],
+  [/\b(desserts?|sweets?)\b/, "dessert"],
+  [/\b(drinks?|beverages?)\b/, "drink"],
 ];
 /** Words that ask for ideas rather than name a dish. */
-const ADVICE = /\b(suggest\w*|recommend\w*|batao|bata do|bataiye|kya (achha|accha|acha|achchha) hai|kya (le|lein|loon|mangaye)|try karte|try karna|kuch naya|something new|koi|any|kuch|something|ideas?|options?|what'?s good|which is good)\b/;
-const NO_PROTEIN = /\b(no|skip|without|bina|nahi|nahin|not)\s+(the\s+|any\s+)?protein\b|\bprotein\s+(nahi|nahin|skip|chhodo|rehne do)\b/;
+const ADVICE = /\b(suggest\w*|recommend\w*|something new|any|something|ideas?|options?|what'?s good|which is good|what should we (?:get|have|try|order))\b/;
+const NO_PROTEIN = /\b(no|skip|without|not)\s+(the\s+|any\s+)?protein\b|\bprotein,?\s+(skip|leave it)\b/;
 const PROTEIN = /\b(protein|proteins|high[- ]protein|protien)\b/;
-const HEALTHY = /\b(healthy|healthier|sehatmand|macros?|nutritious|balanced)\b/;
-const GROUP_WORDS = /\b(we|we'?re|we are|us|our|hum|humare|hamare|humein|sab|sabke|sab ke|everyone|all of us|for all|the table|table ke)\b/;
-const SELF_WORDS = /\b(i|i'?m|i am|me|my|myself|mera|meri|mere|mujhe|main|mai|apne liye|just me|only me|sirf mere)\b/;
+const HEALTHY = /\b(healthy|healthier|macros?|nutritious|balanced)\b/;
+const GROUP_WORDS = /\b(we|we'?re|we are|us|our|everyone|all of us|for all|the table)\b/;
+const SELF_WORDS = /\b(i|i'?m|i am|me|my|myself|just me|only me)\b/;
 
 /** The protein part of a request, or null. Other grams ("100 g paneer", "30 g carbs") never become a goal. */
 export function readProtein(text: string, people: number | null, subset: boolean): { ask: ProteinAsk | null; none: boolean } {
@@ -81,18 +81,18 @@ export function readProtein(text: string, people: number | null, subset: boolean
   const protein = PROTEIN.test(t);
   const healthy = HEALTHY.test(t);
   if (!protein && !healthy) return { ask: null, none: false };
-  const fact = /\b(how much|kitna|kitni|kitne)\b[^.?!]*\bprotein\b|\bprotein\b[^.?!]*\b(kitna|kitni|in (this|it|that)|hai\?)/.test(t) && !/\b(want|need|chahiye|complete|short)\b/.test(t);
+  const fact = /\b(how much)\b[^.?!]*\bprotein\b|\bprotein\b[^.?!]*\bin (this|it|that)\b/.test(t) && !/\b(want|need|complete|short)\b/.test(t);
   // A protein amount: "45 g more protein", "protein 30g", "30 grams of protein". Not carbs, fat or a dish weight.
-  const m = t.match(/(\d{1,3}(?:\.\d+)?)\s*(?:g|gm|gms|grams?)\b\s*(?:(?:more|aur|of|ka|ki)\s+)?protein\b/) ?? t.match(/\bprotein\s*(?:of\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:g|gm|gms|grams?)\b/);
-  const perServing = /\b(per (serving|plate|portion)|each serving|har serving)\b/.test(t) ? Number(t.match(/(\d{1,3})\s*(?:g|gm|grams?)/)?.[1]) : NaN;
-  const dailyM = t.match(/\b(\d{2,3})\s*(?:g|grams?)\b[^.]*\b(a day|daily|per day|roz)\b[^.]*\b(?:had|eaten|kha liya|already)\b[^.\d]*(\d{1,3})\s*(?:g|grams?)?/);
+  const m = t.match(/(\d{1,3}(?:\.\d+)?)\s*(?:g|gm|gms|grams?)\b\s*(?:(?:more|of)\s+)?protein\b/) ?? t.match(/\bprotein\s*(?:of\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:g|gm|gms|grams?)\b/);
+  const perServing = /\b(per (serving|plate|portion)|each serving)\b/.test(t) ? Number(t.match(/(\d{1,3})\s*(?:g|gm|grams?)/)?.[1]) : NaN;
+  const dailyM = t.match(/\b(\d{2,3})\s*(?:g|grams?)\b[^.]*\b(a day|daily|per day)\b[^.]*\b(?:had|eaten|already)\b[^.\d]*(\d{1,3})\s*(?:g|grams?)?/);
   const target = Number.isFinite(perServing) ? null : m ? Number(m[1]) : null;
   const group = subset || (people !== null && people > 1) || GROUP_WORDS.test(t);
-  const self = SELF_WORDS.test(t) && !/\b(for (all|the table|everyone)|sab ke liye)\b/.test(t);
-  const meal = /\b(meal|dinner|lunch|khana|complete|full)\b/.test(t);
-  const kind: ProteinAsk["kind"] = fact ? "fact" : protein && (!group || (self && !subset && /\b(only|just|sirf)\b/.test(t))) ? (group ? "group" : "solo") : protein ? "group" : "general";
+  const self = SELF_WORDS.test(t) && !/\bfor (all|the table|everyone)\b/.test(t);
+  const meal = /\b(meal|dinner|lunch|complete|full)\b/.test(t);
+  const kind: ProteinAsk["kind"] = fact ? "fact" : protein && (!group || (self && !subset && /\b(only|just)\b/.test(t))) ? (group ? "group" : "solo") : protein ? "group" : "general";
   // "There are five of us. Just I want a protein meal": personal intent inside a group stays a group response.
-  const soloInGroup = protein && group && self && /\b(only|just|sirf)\b/.test(t);
+  const soloInGroup = protein && group && self && /\b(only|just)\b/.test(t);
   const finalKind: ProteinAsk["kind"] = kind === "solo" && !group ? "solo" : soloInGroup ? "group" : kind === "general" && !protein ? "general" : kind;
   return {
     ask: {
@@ -118,7 +118,7 @@ export function readScope(text: string, people: number | null): Scope | null {
     if (n > 0 && of > n) return { kind: "subset", n, of };
   }
   // "the two Jain guests", "for the two Jain diners".
-  const named = t.match(new RegExp(`\\bthe\\s+${NUM}\\s+(?:[a-z-]+\\s+){0,2}(?:guests|diners|people|log|of them)\\b`));
+  const named = t.match(new RegExp(`\\bthe\\s+${NUM}\\s+(?:[a-z-]+\\s+){0,2}(?:guests|diners|people|of them)\\b`));
   if (named) {
     const n = toNum(named[1]);
     if (n > 0 && (people === null || n < people)) return { kind: "subset", n, of: people };
@@ -129,13 +129,13 @@ export function readScope(text: string, people: number | null): Scope | null {
     const n = toNum(forN[1]);
     if (n > 0 && n < people) return { kind: "subset", n, of: people };
   }
-  const sub = t.match(new RegExp(`\\b(?:for|sirf)\\s+${NUM}\\s+(?:of us|of them|people|log|logon|guests)\\b|\\b${NUM}\\s+(?:logon|log|people|guests)\\s+(?:ke liye|for)\\b|\\bfor\\s+${NUM}\\s+of\\s+(?:us|the)\\b|\\b(?:just|only)\\s+${NUM}\\s+of\\s+us\\b|\\bthose\\s+${NUM}\\b|\\bfor\\s+the\\s+${NUM}\\b`));
+  const sub = t.match(new RegExp(`\\b(?:for|only)\\s+${NUM}\\s+(?:of us|of them|people|guests)\\b|\\bfor\\s+${NUM}\\s+of\\s+(?:us|the)\\b|\\b(?:just|only)\\s+${NUM}\\s+of\\s+us\\b|\\bthose\\s+${NUM}\\b|\\bfor\\s+the\\s+${NUM}\\b`));
   if (sub) {
     const n = toNum(sub.slice(1).find(Boolean) ?? "");
     if (n > 0 && (people === null || n < people)) return { kind: "subset", n, of: people };
   }
   const groupSaid = (people !== null && people > 1) || GROUP_WORDS.test(t);
-  if (/\b(just|only|sirf)\s+(i|me|mere|mujhe|main)\b|\b(for me|mere liye|apne liye|for myself)\b|\bi (want|need|am short|'m short)\b|\bmujhe\b/.test(t)) return { kind: "self", inGroup: groupSaid };
+  if (/\b(just|only)\s+(i|me)\b|\b(for me|for myself)\b|\bi (want|need|am short|'m short)\b/.test(t)) return { kind: "self", inGroup: groupSaid };
   if (groupSaid) return { kind: "table", n: people };
   return null;
 }
@@ -143,11 +143,11 @@ export function readScope(text: string, people: number | null): Scope | null {
 /** Words after a count that name nothing on the menu ("One Truffle Burrata"), when the request is a list of dishes. */
 function unnamed(text: string, items: ItemMatch[]): string[] {
   if (!items.some((i) => i.explicitQty && i.dishId)) return [];
-  const STOP = /^(of|us|them|people|log|logon|guests|jain|veg|vegan|plates?|pieces?|more|each|ke|liye|for|and|aur|the|with|minutes?|hours?|sabzi|starters?|mains?|drinks?|desserts?|chaas|masala)$/;
+  const STOP = /^(of|us|them|people|guests|jain|veg|vegan|plates?|pieces?|more|each|for|and|the|with|minutes?|hours?|sabzi|starters?|mains?|drinks?|desserts?|chaas|masala)$/;
   const t = fold(text).replace(/[^\p{L}\p{N} ]+/gu, " , ");
   const named = items.map((i) => fold(i.phrase));
   const out: string[] = [];
-  for (const seg of t.split(/\s*,\s*|\s+(?:and|aur|plus|with|also)\s+/)) {
+  for (const seg of t.split(/\s*,\s*|\s+(?:and|plus|with|also)\s+/)) {
     const m = seg.trim().match(new RegExp(`^${NUM}\\s+([a-z]+(?:\\s+[a-z]+){0,2})$`));
     if (!m) continue;
     const words = m[2].split(" ");
@@ -177,7 +177,7 @@ export function readRequest(text: string, party: Party = EMPTY_PARTY): Request {
   const courseWord = COURSE_WORD.find(([re]) => re.test(rest))?.[1] ?? null;
   const asked = read.craving.length > 0 || ADVICE.test(rest) || Boolean(protein && protein.kind !== "fact");
   let advice: Advice | null = null;
-  if (asked && (courseWord || read.craving.length || protein || /\b(naya|new|achha|accha|good|suggest\w*|recommend\w*)\b/.test(rest))) {
+  if (asked && (courseWord || read.craving.length || protein || /\b(new|good|suggest\w*|recommend\w*)\b/.test(rest))) {
     const namedCourse = named.length ? DISH_BY_ID[named[named.length - 1]].course : null;
     const course: Advice["course"] = courseWord ?? (read.craving.includes("sweet") ? "dessert" : read.craving.includes("cold") ? "drink" : namedCourse && namedCourse !== "drink" && ["starter", "main", "dessert"].includes(namedCourse) ? (namedCourse as Advice["course"]) : "starter");
     advice = {
@@ -187,7 +187,7 @@ export function readRequest(text: string, party: Party = EMPTY_PARTY): Request {
       spicy: read.spicy,
       veg: read.veg,
       jain: read.jain,
-      fresh: /\b(naya|new|different|kuch aur)\b/.test(rest),
+      fresh: /\b(new|different|something else)\b/.test(rest),
     };
   }
   return { said: text.trim(), items, unknown, advice, people, scope, protein, noProtein, read: { ...read, dishes: read.dishes.filter((d) => named.includes(d.dishId)) } };
@@ -228,5 +228,5 @@ export function suggestFor(r: Request, party: Party, exclude: string[] = []): st
   return second ? [first.id, second.id] : [first.id];
 }
 
-/** "Do masala chaas dena": named dishes only, nothing to suggest. */
+/** "Two masala chaas, please": named dishes only, nothing to suggest. */
 export const isItemsOnly = (r: Request) => r.items.some((i) => i.dishId || i.missing) && !r.advice && !r.protein;
