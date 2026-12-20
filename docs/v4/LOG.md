@@ -184,3 +184,11 @@ Known gaps:
 - The voice run is the recorded-reply e2e test; the preview browser has no microphone. Real recordings are still due before the release gate.
 - The waiter line after the server confirms reads "Your round is saved." The guest-facing lint bans "server" and "confirm", so the status toast says "Confirmed by your server" instead.
 - The six-person wording is still my reconstruction of §07.
+
+## Phase 4 · Shipped short (20 Dec, Harshal's call: budget nearly out)
+
+- Shipped: stage B with the composer as fallback (a+b) is the default arm, and V4 is on in production (`netlify.toml`, PR #8 and 9d887e8). A model's program shows only if it passes the validator within 1.5 s; otherwise the composer's does.
+- Fixed in production: stage B now has its own rate allowance, so it no longer uses up the guest's six turns a minute (turn 4 of the smoke test was refused before the fix).
+- Smoke test on tablesay.netlify.app, typed, six-person meal: turns 1–4, "For the other two", the Jain add, a reload, two-step Send and the server's Confirm order all worked, ending at "Confirmed by your server".
+- Experiment stopped: only a+b typed ran (40 sessions, about 150 Gemini calls in phase 4). In it stage B usually landed near 1.6–1.8 s and missed the budget or dropped a task, so most screens came from the composer. Not run: the single arm, the spoken runs, the a+composer replay, the results table and the 1–5 helpfulness scoring.
+- Untested: voice in production (TABLESAY_VOICE_ENABLED is unset there), real phones over 4G, the held-out paraphrase set, and phases 5 and 6, which are skipped.
