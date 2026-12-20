@@ -38,33 +38,44 @@ function Bell({ state }: { state: VoiceState }) {
   );
 }
 
-function VoiceEdge({ state, onMic }: { state: VoiceState; onMic: () => void }) {
-  const listening = state === "listening";
-  const moving = listening || state === "speaking";
+// Keep the four glow layers and controls container mounted across turn changes.
+// Only the status, waveform and button move between the recorder and the renderer.
+export function VoiceStrip({ mount, children }: {
+  mount?: (node: HTMLDivElement | null) => void;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="wv-edge" data-state={state}>
+    <div className="wv-edge">
       <div className="wv-embers" aria-hidden="true">
         <span className="wv-base" />
         <span className="wv-b wv-b1" /><span className="wv-b wv-b2" />
         <span className="wv-b wv-b3" /><span className="wv-b wv-b4" />
       </div>
-      <div className="wv-controls">
-        <span role="status">{labels[state]}</span>
-        <div className="wv-wave" aria-hidden="true">
-          {state === "thinking"
-            ? [0, 0.2, 0.4].map((delay) => <span className="wv-dot" key={delay} style={{ animationDelay: `${delay}s` }} />)
-            : heights.map((h, i) => <span className={moving ? "wv-bar" : "wv-rest"} key={i}
-                style={{ height: moving ? h : 4, animationDelay: `${(i % 5) * 0.12}s` }} />)}
-        </div>
-        <button type="button" className={listening ? "wv-mic wv-ring" : "wv-mic"}
-          aria-label={listening ? "Stop listening" : "Speak"} onClick={onMic} disabled={state === "thinking"}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          </svg>
-        </button>
-      </div>
+      <div className="wv-controls" ref={mount}>{children}</div>
     </div>
+  );
+}
+
+function MicControls({ state, onMic }: { state: VoiceState; onMic: () => void }) {
+  const listening = state === "listening";
+  const moving = listening || state === "speaking";
+  return (
+    <>
+      <span data-voice={state} role="status">{labels[state]}</span>
+      <div className="wv-wave" aria-hidden="true">
+        {state === "thinking"
+          ? [0, 0.2, 0.4].map((delay) => <span className="wv-dot" key={delay} style={{ animationDelay: `${delay}s` }} />)
+          : heights.map((h, i) => <span className={moving ? "wv-bar" : "wv-rest"} key={i}
+              style={{ height: moving ? h : 4, animationDelay: `${(i % 5) * 0.12}s` }} />)}
+      </div>
+      <button type="button" className={listening ? "wv-mic wv-ring" : "wv-mic"}
+        aria-label={listening ? "Stop listening" : "Speak"} onClick={onMic} disabled={state === "thinking"}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+        </svg>
+      </button>
+    </>
   );
 }
 
@@ -72,7 +83,7 @@ type VoiceProps = VoiceControls & { state: VoiceState; message: string; transcri
 
 export function WaiterVoiceFace({ state, message, transcript, onMic, onSuggestion, dock }: VoiceProps) {
   const missed = state === "missed";
-  const edge = <VoiceEdge state={state} onMic={onMic} />;
+  const controls = <MicControls state={state} onMic={onMic} />;
   return (
     <div className="wv-panel" data-state={state}>
       {transcript && (
@@ -98,7 +109,7 @@ export function WaiterVoiceFace({ state, message, transcript, onMic, onSuggestio
           </div>
         </div>
       )}
-      {dock ? createPortal(edge, dock) : edge}
+      {dock ? createPortal(controls, dock) : dock === undefined && <VoiceStrip>{controls}</VoiceStrip>}
     </div>
   );
 }

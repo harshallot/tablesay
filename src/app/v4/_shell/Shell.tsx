@@ -13,7 +13,7 @@ import { formatPaise, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
 import { eligible } from "@/lib/meal/policy";
 import { MiniTray, OrderReceipt, type TrayMode } from "@/lib/meal/openui/OrderTray";
-import { WaiterVoiceFace, type VoiceControls } from "@/lib/meal/openui/WaiterVoice";
+import { VoiceStrip, WaiterVoiceFace, type VoiceControls } from "@/lib/meal/openui/WaiterVoice";
 import { foldedSummary } from "@/lib/meal/project";
 import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
@@ -196,7 +196,7 @@ export function Shell() {
           </div>
         </div>
       )}
-      <div ref={setVoiceDock} className="wv-dock" />
+      <VoiceStrip mount={setVoiceDock} />
       <form
         className="v4-composer"
         onSubmit={(e) => {
@@ -220,10 +220,14 @@ export function Shell() {
       </form>
       {corrects && <p className="v4-note small">Editing what you said. Send to replace it.</p>}
 
-      <div ref={setTrayDock} />
-      {(!showTurn || !active.actionMap.tray) && (
-        <MiniTray meal={meal} onOpen={() => setSheet({ kind: "tray" })} />
-      )}
+      <div className="ot-dock" data-open={meal.lines.length > 0}>
+        <div className="ot-viewport">
+          <div ref={setTrayDock} />
+          {(!showTurn || !active.actionMap.tray) && (
+            <MiniTray meal={meal} onOpen={() => setSheet({ kind: "tray" })} />
+          )}
+        </div>
+      </div>
 
       {sheet.kind === "menu" && <MenuSheet meal={meal} taskId={sheet.taskId} all={!!sheet.all} onAll={() => setSheet({ ...sheet, all: true })} onClose={() => setSheet({ kind: "none" })} onAdd={(id, aud) => after(addFromMenu(id, aud))} />}
       {sheet.kind === "tray" && <TraySheet meal={meal} glow={glow} message={toast?.error ? toast.text : null} onClose={() => setSheet({ kind: "none" })} onResult={after} />}

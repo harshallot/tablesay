@@ -163,8 +163,15 @@ test("OrderTray: empty plate, no invented party size, and a named mini button wi
   const empty = freshMeal("12");
   assert.match(receipt(empty), /<h2>The table is still empty/);
   assert.doesNotMatch(receipt(empty), /Send|stepper/);
-  assert.match(mini(empty), /Table 12.*0 items · ₹0/);
-  assert.doesNotMatch(mini(empty), /each|For null/);
+  assert.equal(mini(empty), "");
+  const first = round();
+  first.lines.pop();
+  assert.match(mini(first), /1 item · ₹420.*View round/);
+  first.lines[0].status = "held";
+  assert.match(mini(first), /₹420 on hold, not counted/);
+  assert.doesNotMatch(mini(first), /0 items|₹0/);
+  first.lines.pop();
+  assert.equal(mini(first), "");
   const html = mini(round());
   assert.match(html, /<button.*aria-haspopup="dialog".*For 4 · Table 7.*3 items · ₹610 · .*≈₹153 each.*View round/);
   assert.equal(html.match(/<button/g)?.length, 1);
@@ -599,4 +606,23 @@ test("WaiterVoice: every canvas keyframe has a binding and is disabled for reduc
     assert.match(css, new RegExp("\\.wv-" + name + "\\s*\\{[^}]*animation:\\s*wv-" + name + "\\s"));
     assert.match(css, new RegExp("@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)\\s*\\{[^{]*\\.wv-" + name + "\\b[^{]*\\{[^}]*animation:\\s*none"));
   }
+});
+
+test("WaiterVoice: one continuous glow, compact at rest and static for reduced motion", () => {
+  const css = readFileSync("src/app/v4/_shell/shell.css", "utf8");
+  for (const state of ["idle", "speaking", "listening", "thinking", "missed"] as const) {
+    const view = waiter(state);
+    assert.ok(view.includes('data-voice="' + state + '"'));
+    assert.equal(view.match(/class="wv-embers"/g)?.length, 1);
+    assert.equal(view.match(/class="wv-b wv-b/g)?.length, 4);
+  }
+  assert.match(css, /\.wv-edge\s*\{[^}]*height: 48px;[^}]*transition:[^}]*--wv-energy/);
+  assert.match(css, /\.wv-edge:has\(\[data-voice="listening"\], \[data-voice="thinking"\]\) \{\s*height: 96px; --wv-energy: 1/);
+  assert.equal(css.match(/, wv-sweep /g)?.length, 4);
+  assert.match(css, /@keyframes wv-sweep \{[^}]*var\(--wv-energy\)/);
+  const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reduced, /transition: none/);
+  assert.match(reduced, /height: 48px; --wv-energy: 0/);
+  assert.match(css, /\.ot-dock \{[^}]*grid-template-rows: 0fr;[^}]*transition: grid-template-rows/);
+  assert.match(css, /\.ot-dock\[data-open="true"\] \{ grid-template-rows: 1fr/);
 });
