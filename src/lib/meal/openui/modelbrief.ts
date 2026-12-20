@@ -2,7 +2,6 @@
 // never guest words), splices the host's own sections into whatever program comes back, and reads which dishes
 // an accepted program shows. Validation stays in validate.ts and always runs on the spliced whole.
 import { createParser, mergeStatements } from "@openuidev/lang-core";
-import { DISH_BY_ID } from "../../../data/menu";
 import { audiencesLabel } from "../labels";
 import type { ModelBrief } from "../turn/stageb";
 import type { Meal } from "../types";
@@ -13,46 +12,27 @@ import { tablesaySchema } from "./schema";
 const HOST_TYPES = new Set(["StatusNotice", "WaiterVoice", "ChoiceChips", "OrderTray"]);
 const MODEL_TYPES = new Set(["DietMix", "DishCompare", "DishExplainer", "OpenTasks"]);
 
-const dietOf = (id: string): ModelBrief["tasks"][number]["offer"][number]["diet"] => {
-  const d = DISH_BY_ID[id];
-  const out: ModelBrief["tasks"][number]["offer"][number]["diet"] = [d.veg === "yes" ? "veg" : "nonveg"];
-  if (d.jain === "yes") out.push("jain");
-  if (d.vegan === "yes") out.push("vegan");
-  return out;
-};
-
-/** What stage B reads: the brief's tasks with who they're for and each dish it may show, plus the host's line. */
-export function modelBrief(b: Brief, m: Meal, labels: Record<string, string>, previous: string | null): ModelBrief {
-  const budget = m.constraints.find((c) => c.type === "budget" && c.subject === "meal");
+/** The phone owns navigation and dish facts. Only send ids for the current decision. */
+export function modelBrief(b: Brief, m: Meal): ModelBrief {
   return {
-    line: b.line,
-    table: { people: m.party.total, budget: budget ? Math.round(Number(budget.value) / 100) : null },
-    openTasks: b.openTasks,
-    tasks: b.tasks.filter((t) => !t.collapsed).map((t) => {
+    question: b.questions[0] ?? null,
+    tasks: b.tasks.filter((t) => t.taskId === b.focus && !t.collapsed).map((t) => {
       const task = m.tasks.find((x) => x.id === t.taskId)!;
       return {
         taskId: t.taskId,
         section: sectionName(t.taskId),
         for: audiencesLabel(m, task.audienceIds).slice(0, 80),
-        audience: task.audienceIds.map((id) => {
-          const a = m.audiences.find((x) => x.id === id);
-          return { count: a?.count ?? null, rules: [...(a?.rules ?? [])] };
-        }),
         purpose: t.purpose,
         course: task.course,
         ingredient: typeof task.prefs.ingredient === "string" ? task.prefs.ingredient.slice(0, 40) : null,
         taste: typeof task.prefs.taste === "string" ? task.prefs.taste.slice(0, 40) : null,
         pending: t.pending,
         compare: t.compare,
-        offer: t.offer.map((d) => {
-          const x = DISH_BY_ID[d];
-          return { dishId: d, card: cardName(t.taskId, d), choose: chooseId(t.taskId, d), name: x.name, course: x.course, diet: dietOf(d), heat: x.spice, textures: x.textures.slice(0, 6), about: x.desc.slice(0, 160) };
-        }),
-        options: t.options.map((id) => ({ id, label: (labels[id] ?? id).slice(0, 60) })),
+        offer: t.offer.map((dishId) => ({ dishId, card: cardName(t.taskId, dishId), choose: chooseId(t.taskId, dishId) })),
+        options: t.options,
       };
     }),
     explain: b.explain,
-    previous: previous ? statementNames(previous) : [],
   };
 }
 
@@ -66,14 +46,6 @@ function parse(src: string) {
 
 type El = { type: "element"; typeName: string; props: Record<string, unknown>; statementId?: string };
 const isEl = (v: unknown): v is El => !!v && typeof v === "object" && (v as El).type === "element";
-
-export function statementNames(src: string): string[] {
-  return src
-    .split("\n")
-    .map((l) => l.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/)?.[1])
-    .filter((x): x is string => !!x)
-    .slice(0, 60);
-}
 
 /**
  * The model writes the line and the task sections; the host's holds, notes, questions and tray go in around them,

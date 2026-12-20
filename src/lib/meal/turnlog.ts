@@ -8,13 +8,13 @@ import { DISH_BY_ID } from "../../data/menu";
 import type { Meal, OpBody, Turn } from "./types";
 
 /** The turn op for a view: the composer's program, checked like any other before it can be shown. */
-export function turnFor(view: View, turnId: string, input: Turn["input"], did: string[] = []): Extract<OpBody, { kind: "turn" }> {
+export function turnFor(view: View, turnId: string, input: Turn["input"], did: string[] = [], composer: Turn["composer"] = "composer"): Extract<OpBody, { kind: "turn" }> {
   const program = compose(view.brief);
   const checked = validateProgram(program, view.brief);
   // The composer's program always passes; if it ever didn't, the turn shows its line and facts only.
   return {
     kind: "turn",
-    turn: { turnId, input, focus: view.brief.focus, program: checked.ok ? checked.program : null, actionMap: view.actionMap, status: "active", generated: "composer", facts: view.facts, ...(did.length ? { did } : {}) },
+    turn: { turnId, input, focus: view.brief.focus, program: checked.ok ? checked.program : null, actionMap: view.actionMap, status: "active", generated: "composer", composer, facts: view.facts, ...(did.length ? { did } : {}) },
   };
 }
 

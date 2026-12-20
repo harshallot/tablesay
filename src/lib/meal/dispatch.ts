@@ -10,6 +10,7 @@ import { compactContext } from "./project";
 import { rebase, type Change } from "./rebase";
 import { commit, getMeal, opFor } from "./store";
 import { activeTurn, turnFor } from "./turnlog";
+import { STAGE_B_BUDGET_MS } from "./turn/stageb";
 import { needsStageB, type ComposeMode, type Tokens, type TurnResponse } from "./turn/serve";
 import type { BoundAction, Meal, OpBody, OpResult, Problem, Turn } from "./types";
 
@@ -38,8 +39,6 @@ export function setComposeMode(m: ComposeMode) {
   mode = m;
 }
 export const composeMode = () => mode;
-/** Stage B's budget on the phone. Past it, the composer's program is shown. */
-export const STAGE_B_BUDGET_MS = 1500;
 
 export type PostB = (brief: ReturnType<typeof modelBrief>, signal: AbortSignal) => Promise<{ program: string | null; ms: number; tokens?: Tokens; reason?: string }>;
 const defaultPostB: PostB = async (brief, signal) => {
@@ -114,11 +113,13 @@ async function writeModelTurn(
   did: string[],
   fetchProgram: (view: View) => Promise<Program>,
 ): Promise<{ source: "model" | "composer"; fallback?: string; program?: string | null }> {
+  const stageB = mode === "a+b";
   const m = getMeal();
   const view = buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
   const got = await fetchProgram(view).catch(() => ({ program: null, reason: "network" }) as Program);
   const fallback = (reason: string) => {
-    writeTurn(turnId, input, x, did);
+    const outcome = reason === "timeout" ? "b_timeout" : "b_rejected";
+    writeTurn(turnId, input, x, did, stageB ? outcome : "composer");
     return { source: "composer" as const, fallback: reason, program: got.program };
   };
   if (!got.program) return fallback(got.reason ?? "empty");
@@ -142,15 +143,14 @@ async function writeModelTurn(
   if (!second.ok) return fallback(`rebrief_${second.why}`);
   inputs.set(turnId, { ...x, focus: again.brief.focus ?? undefined });
   const sofar = [...(getMeal().turns.find((t) => t.turnId === turnId)?.did ?? []), ...did].slice(-12);
-  commit(opFor({ kind: "turn", turn: { turnId, input, focus: again.brief.focus, program: second.program, actionMap: again.actionMap, status: "active", generated: "model", facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
+  commit(opFor({ kind: "turn", turn: { turnId, input, focus: again.brief.focus, program: second.program, actionMap: again.actionMap, status: "active", generated: "model", ...(stageB ? { composer: "b" as const } : {}), facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
   return { source: "model", program: got.program };
 }
 
 /** Stage B within the budget. Evaluation builds keep listening after it, to record how late programs fare. */
 function stageBFetcher(t: TurnTiming): (view: View) => Promise<Program> {
   return (view) => {
-    const labels = Object.fromEntries(Object.entries(view.actionMap).map(([k, a]) => [k, ("label" in a && a.label) || k]));
-    const brief = modelBrief(view.brief, getMeal(), labels, activeTurn(getMeal())?.program ?? null);
+    const brief = modelBrief(view.brief, getMeal());
     const ctrl = new AbortController();
     const t0 = Date.now();
     const call = postB(brief, ctrl.signal).then((r) => {
@@ -192,10 +192,11 @@ function stageBFetcher(t: TurnTiming): (view: View) => Promise<Program> {
   };
 }
 
-function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "meal" | "turnId" | "newLineId">, did: string[] = []): void {
+function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "meal" | "turnId" | "newLineId">, did: string[] = [], composer?: Turn["composer"]): void {
   let m = getMeal();
   // What the turn changed so far, kept across its rewrites, so its folded line says what it did.
-  const sofar = [...(m.turns.find((t) => t.turnId === turnId)?.did ?? []), ...did].slice(-12);
+  const prior = m.turns.find((t) => t.turnId === turnId);
+  const sofar = [...(prior?.did ?? []), ...did].slice(-12);
   const view = buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) });
   for (const w of view.taskWrites) commit(opFor(w));
   m = getMeal();
@@ -203,7 +204,7 @@ function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "mea
   const again = view.taskWrites.length ? buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) }) : view;
   inputs.set(turnId, { ...x, focus: again.brief.focus ?? undefined });
   for (const k of [...inputs.keys()].slice(0, -20)) inputs.delete(k);
-  commit(opFor(turnFor(again, turnId, input, sofar)));
+  commit(opFor(turnFor(again, turnId, input, sofar, composer ?? prior?.composer)));
 }
 
 const hash = (s: string) => {

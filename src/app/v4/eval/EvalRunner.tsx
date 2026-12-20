@@ -2,6 +2,7 @@
 // Runs the evaluation cases one at a time, spaced out, and prints one JSON line per reply. Query string:
 // ?run=1&mode=typed|voice&group=quantity&from=0&to=40&gap=4000
 import { useEffect, useRef, useState } from "react";
+import type { StepRecord } from "../../../lib/meal/turn/eval/arms";
 import { CASES, type EvalCase } from "../../../lib/meal/turn/eval/corpus";
 import { MENU_VERSION, REGISTRY_VERSION } from "../../../lib/meal/fresh";
 import { minifyReply } from "../../../lib/meal/turn/eval/record";
@@ -58,9 +59,10 @@ const saved = (): string[] => {
  * Phase 4: runs the scripted sessions as one arm through the real dispatcher and saves one JSON line per session.
  * ?arms=1&arm=a+b|a+composer|single&mode=typed|voice&from=0&to=40&keys=six,s1&gap=1500
  */
-async function runArms(p: URLSearchParams, setState: (s: string) => void, setLines: (f: (x: Line[]) => Line[]) => void) {
+async function runArms(p: URLSearchParams, setState: (s: string) => void, setLines: (f: (x: Line[]) => Line[]) => void, setMetrics: (s: string) => void) {
   const { SESSIONS } = await import("../../../lib/meal/turn/eval/sessions");
-  const { runSession } = await import("../../../lib/meal/turn/eval/arms");
+  const steps: StepRecord[] = [];
+  const { runSession, stageBMetrics } = await import("../../../lib/meal/turn/eval/arms");
   const { hydrateMeal } = await import("../../../lib/meal/store");
   hydrateMeal("eval");
   const arm = (["a+b", "a+composer", "single"].includes(p.get("arm") ?? "") ? p.get("arm") : "a+b") as "a+b" | "a+composer" | "single";
@@ -75,6 +77,10 @@ async function runArms(p: URLSearchParams, setState: (s: string) => void, setLin
     setState(`running ${arm} ${mode} ${i + 1}/${todo.length} ${todo[i].key}`);
     const rec = await runSession(todo[i], arm, mode, clip, gap);
     localStorage.setItem(STORE, JSON.stringify([...saved(), JSON.stringify(rec)]));
+    if (arm === "a+b" && mode === "typed") {
+      steps.push(...rec.steps);
+      setMetrics(JSON.stringify(stageBMetrics(steps), null, 2));
+    }
     setLines((x) => [...x, { k: rec.k, m: mode, h: 200, ms: null, r: { arm, ok: rec.steps.filter((s) => s.ok).length, of: rec.steps.length, fb: rec.steps.map((s) => s.fb ?? s.src ?? s.why ?? "").join(" ") } }]);
     if (rec.steps.some((s) => /quota/.test(s.why ?? ""))) {
       setState(`stopped at ${i + 1}/${todo.length}: quota`);
@@ -114,6 +120,7 @@ async function drawExport(canvas: HTMLCanvasElement, part: number) {
 
 export default function EvalRunner() {
   const [lines, setLines] = useState<Line[]>([]);
+  const [metrics, setMetrics] = useState("");
   const [state, setState] = useState("idle");
   const [exporting, setExporting] = useState(false);
   const started = useRef(false);
@@ -133,7 +140,7 @@ export default function EvalRunner() {
     }
     if (p.get("arms") === "1" && !started.current) {
       started.current = true;
-      void runArms(p, setState, setLines).catch((e) => setState(`failed: ${String((e as Error).message).slice(0, 120)}`));
+      void runArms(p, setState, setLines, setMetrics).catch((e) => setState(`failed: ${String((e as Error).message).slice(0, 120)}`));
       return;
     }
     if (p.get("run") !== "1" || started.current) return;
@@ -174,8 +181,9 @@ export default function EvalRunner() {
   return (
     <main style={{ padding: 16, fontFamily: "monospace", fontSize: 12 }}>
       {exporting && <canvas ref={canvas} width={1440} height={750} style={{ position: "fixed", top: 0, left: 0, width: 1440, height: 750, zIndex: 99999 }} />}
-      <h1 style={{ fontSize: 16 }}>Stage A evaluation</h1>
+      <h1 style={{ fontSize: 16 }}>Tablesay evaluation</h1>
       <p id="state" style={exporting ? { position: "fixed", top: 760, left: 16, zIndex: 100000, margin: 0 } : undefined}>{state}</p>
+      {metrics && <pre id="metrics">{metrics}</pre>}
       <pre id="out" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
         {lines.map((l) => JSON.stringify(l)).join("\n")}
       </pre>

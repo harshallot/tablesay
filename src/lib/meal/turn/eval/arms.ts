@@ -8,8 +8,9 @@ import { programVisible } from "../../openui/modelbrief";
 import { eligible } from "../../policy";
 import { getMeal, startNewMeal } from "../../store";
 import { activeTurn } from "../../turnlog";
-import type { Meal, Rule } from "../../types";
+import type { Meal, Rule, Turn } from "../../types";
 import type { ComposeMode } from "../serve";
+import { percentile } from "./run";
 import { minifyReply } from "./record";
 import type { MealFacts, Session, Tap } from "./sessions";
 
@@ -26,6 +27,7 @@ export interface StepRecord {
   b?: number | null;
   after?: number;
   src?: "composer" | "model";
+  composer?: Turn["composer"];
   fb?: string;
   tok?: { a?: [number, number]; b?: [number, number] };
   late?: { ms: number; valid: boolean | null; reason?: string; raw?: string | null };
@@ -48,6 +50,24 @@ export interface SessionRecord {
   facts: MealFacts;
   /** Lines whose dish doesn't suit who it's for: the release gate wants none. */
   escapes: number;
+}
+
+/** As in eval-arms-report, time every language turn, including fallbacks. Taps are local. */
+export function stageBMetrics(steps: StepRecord[]) {
+  const turns = steps.filter((s) => s.kind === "say");
+  const counts = { b: 0, composer: 0, b_rejected: 0, b_timeout: 0 };
+  for (const step of turns) if (step.composer) counts[step.composer]++;
+  const attempts = counts.b + counts.b_rejected + counts.b_timeout;
+  const share = (n: number) => n ? counts.b / n : null;
+  const times = (field: "ack" | "usable" | "b") => {
+    const ms = turns.map((s) => s[field]).filter((n): n is number => typeof n === "number");
+    return { n: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95) };
+  };
+  return {
+    turns: turns.length, failed: turns.filter((s) => !s.ok).length, counts, attempts,
+    shareOfTurns: share(turns.length), shareOfAttempts: share(attempts),
+    ackMs: times("ack"), usableMs: times("usable"), stageBServerMs: times("b"),
+  };
 }
 
 export function factsOf(m: Meal): MealFacts {
@@ -143,6 +163,7 @@ export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "
       b: t.bMs,
       ...(t.afterConfirmMs !== undefined ? { after: t.afterConfirmMs } : {}),
       src: t.source,
+      composer: m.turns.find((turn) => turn.turnId === r.turnId)?.composer,
       ...(t.fallback ? { fb: t.fallback } : {}),
       tok: { a: pair(t.tokens.a), b: pair(t.tokens.b) },
       ...(t.late ? { late: { ms: t.late.ms, valid: t.late.valid, ...(t.late.reason ? { reason: t.late.reason } : {}), raw: t.late.program } } : {}),
