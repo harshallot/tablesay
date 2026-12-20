@@ -22,8 +22,10 @@ export interface BriefTask {
   purpose: Task["purpose"];
   /** Every dish the task may offer right now. */
   eligible: string[];
-  /** The dishes on screen, at most three. */
+  /** The dishes the host would show, at most three. The composer shows exactly these. */
   visible: string[];
+  /** The dishes a model may show instead: the visible ones first, then the next eligible ones, at most eight. Each has its own choose and explain options. */
+  offer: string[];
   /** Compare exactly these two when the guest asked. */
   compare: string[] | null;
   /** Option ids for the task's own controls: more, not now, later. */
@@ -67,7 +69,12 @@ export interface ViewInput {
   did?: "added" | "changed" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
   compare?: { taskId: string; dishIds: string[] } | null;
   explain?: string[];
+  /** How many dishes per task a model may choose among (the single arm picks from the whole eligible list). */
+  offerMax?: number;
 }
+
+/** How many dishes per task a model may choose among. */
+export const OFFER_MAX = 8;
 
 const PROBLEM: Record<string, string> = {
   diet: "doesn't suit", allergy: "is on hold for an allergy for", heat: "is hotter than asked for", budget: "would go over the budget for",
@@ -211,7 +218,9 @@ export function buildView(x: ViewInput): View {
       taskWrites.push({ kind: "openTask", task: { ...t, shown, visible: { page: t.page, ids: visible } } });
     }
     const people = audiencePeople(m, t.audienceIds);
-    for (const d of visible) {
+    // A model may pick from a few more than the host shows; every one still suits the group and has its own Add.
+    const offer = [...visible, ...pool.filter((id) => !visible.includes(id) && !t.rejected.includes(id))].slice(0, x.offerMax ?? OFFER_MAX);
+    for (const d of offer) {
       const q = checkQty(DISH_BY_ID[d], 1, people);
       if (!q.ok) continue;
       issue(chooseId(t.id, d), { kind: "op", op: stage(d, 1, t.audienceIds, chooseId(t.id, d), { fulfils: t.id }), label: "Add" });
@@ -226,7 +235,7 @@ export function buildView(x: ViewInput): View {
       opts.unshift(issue(`w_${sid(t.id)}`, { kind: "shell", control: "menu", taskId: t.id, label: "Show the menu" }));
     }
     const compare = x.compare && x.compare.taskId === t.id && x.compare.dishIds.length === 2 && x.compare.dishIds.every((d) => visible.includes(d)) ? x.compare.dishIds : null;
-    tasks.push({ taskId: t.id, purpose: t.purpose, eligible: pool, visible, compare, options: opts, pending: ran });
+    tasks.push({ taskId: t.id, purpose: t.purpose, eligible: pool, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
   }
 
   // ---------- holds, the round ----------

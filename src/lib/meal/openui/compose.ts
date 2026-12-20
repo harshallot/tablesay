@@ -6,24 +6,37 @@ import { cardName, chooseId, sectionName, sid, type Brief } from "./brief";
 const q = (s: string) => JSON.stringify(s);
 const list = (xs: string[]) => `[${xs.join(", ")}]`;
 
-export function compose(b: Brief): string {
+/** The sections the host always writes itself: holds, notes and questions first, the tray last. */
+export function hostParts(b: Brief): { before: string[]; after: string[]; statements: string[] } {
   const out: string[] = [];
-  const sections: string[] = [];
+  const before: string[] = [];
+  const after: string[] = [];
   for (const h of b.holds) {
     const n = `h_${sid(h)}`;
     out.push(`${n} = StatusNotice(${q(h)})`);
-    sections.push(n);
+    before.push(n);
   }
   for (const n of b.notes) {
     const name = `w_${sid(n.id)}`;
     out.push(`${name} = WaiterVoice(${q(n.id)}, ${q(n.reason)})`);
-    sections.push(name);
+    before.push(name);
   }
   for (const x of b.questions) {
     const name = `a_${sid(x.id)}`;
     out.push(`${name} = ChoiceChips(${q(x.id)}, ${list(x.options.map(q))})`);
-    sections.push(name);
+    before.push(name);
   }
+  if (b.roundId) {
+    out.push(`tray = OrderTray(${q(b.roundId)}, "tray")`);
+    after.push("tray");
+  }
+  return { before, after, statements: out };
+}
+
+export function compose(b: Brief): string {
+  const host = hostParts(b);
+  const out: string[] = [];
+  const sections: string[] = [];
   for (const t of b.tasks) {
     const name = sectionName(t.taskId);
     const chooseable = t.visible.filter((d) => b.options.includes(chooseId(t.taskId, d)));
@@ -43,9 +56,5 @@ export function compose(b: Brief): string {
     out.push(`${name} = DishExplainer(${q(d)})`);
     sections.push(name);
   }
-  if (b.roundId) {
-    out.push(`tray = OrderTray(${q(b.roundId)}, "tray")`);
-    sections.push("tray");
-  }
-  return [`root = Turn(${q(b.line)}, ${list(sections)})`, ...out].join("\n");
+  return [`root = Turn(${q(b.line)}, ${list([...host.before, ...sections, ...host.after])})`, ...host.statements, ...out].join("\n");
 }

@@ -2,13 +2,15 @@
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
 // meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
-import { buildView, doneText, type ViewInput } from "./openui/brief";
+import { buildView, doneText, type Brief, type View, type ViewInput } from "./openui/brief";
+import { modelBrief, programVisible, spliceHost } from "./openui/modelbrief";
+import { validateProgram } from "./openui/validate";
 import { uuid, MENU_VERSION, REGISTRY_VERSION } from "./fresh";
 import { compactContext } from "./project";
 import { rebase, type Change } from "./rebase";
 import { commit, getMeal, opFor } from "./store";
 import { activeTurn, turnFor } from "./turnlog";
-import type { TurnResponse } from "./turn/serve";
+import { needsStageB, type ComposeMode, type Tokens, type TurnResponse } from "./turn/serve";
 import type { BoundAction, Meal, OpBody, OpResult, Problem, Turn } from "./types";
 
 export type Post = (body: { json: unknown; audio?: Blob }, signal?: AbortSignal) => Promise<TurnResponse | { error: string }>;
@@ -27,6 +29,54 @@ const defaultPost: Post = async ({ json, audio }, signal) => {
 
 let post: Post = defaultPost;
 let seq = 0;
+
+// ---------- which arm composes (phase 4) ----------
+
+let mode: ComposeMode = "a+composer";
+/** The arm in use: the route's GET says, and evaluation runs set it per session. */
+export function setComposeMode(m: ComposeMode) {
+  mode = m;
+}
+export const composeMode = () => mode;
+/** Stage B's budget on the phone. Past it, the composer's program is shown. */
+export const STAGE_B_BUDGET_MS = 1500;
+
+export type PostB = (brief: ReturnType<typeof modelBrief>, signal: AbortSignal) => Promise<{ program: string | null; ms: number; tokens?: Tokens; reason?: string }>;
+const defaultPostB: PostB = async (brief, signal) => {
+  const res = await fetch("/api/v4/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage: "b", contractVersion: 1, eventId: `evb_${uuid()}`, registryVersion: REGISTRY_VERSION, brief }), signal });
+  const body = await res.json().catch(() => null);
+  return body && typeof body === "object" ? body : { program: null, ms: 0, reason: `http_${res.status}` };
+};
+let postB: PostB = defaultPostB;
+export function __setPostB(p: PostB | null) {
+  postB = p ?? defaultPostB;
+}
+
+/** One turn's timings, for the experiment. Memory only; nothing here holds what the guest said. */
+export interface TurnTiming {
+  turnId: string;
+  mode: ComposeMode;
+  input: "text" | "voice" | "tap";
+  /** From sending to the reply (the acknowledgement shows then). */
+  ackMs: number | null;
+  /** From sending to the first screen with an action on it. */
+  usableMs: number | null;
+  aMs: number | null;
+  bMs: number | null;
+  source: "composer" | "model";
+  fallback?: string;
+  tokens: { a?: Tokens; b?: Tokens };
+  /** The model's program as it came, and the spliced one that was checked (evaluation only). */
+  modelProgram?: string | null;
+  /** A stage B program that came after the budget (evaluation builds let the call run on). */
+  late?: { ms: number; program: string | null; valid: boolean | null };
+  /** Spoken turns: from "Looks right" to the composed screen. */
+  afterConfirmMs?: number;
+}
+const timings: TurnTiming[] = [];
+export const __timings = () => timings;
+export const __clearTimings = () => void timings.splice(0);
+const evalBuild = () => process.env.NEXT_PUBLIC_TABLESAY_EVAL === "1";
 /** Tests replace the network with recorded replies. */
 export function __setPost(p: Post | null) {
   post = p ?? defaultPost;
@@ -46,6 +96,98 @@ export interface Outcome {
 /** What the active turn was built from, so a tap that answers one question keeps the others. Memory only. */
 const inputs = new Map<string, Omit<ViewInput, "meal" | "turnId" | "newLineId">>();
 const lineIdFor = (turnId: string) => (key: string) => `ln_${turnId.slice(-8)}_${key.slice(-24)}_${uuid().slice(0, 6)}`;
+
+type Program = { program: string | null; reason?: string };
+
+/**
+ * A turn composed by a model: the brief is built from the meal as it is, the program is fetched (stage B) or
+ * taken (single), the host's sections are spliced in, and the whole is validated against that brief and again
+ * against the brief rebuilt with the dishes the program shows. Any failure, a meal that changed meanwhile, or a
+ * missed budget writes the composer's turn instead. Returns how the turn was composed.
+ */
+async function writeModelTurn(
+  turnId: string,
+  input: Turn["input"],
+  x: Omit<ViewInput, "meal" | "turnId" | "newLineId">,
+  did: string[],
+  fetchProgram: (view: View) => Promise<Program>,
+): Promise<{ source: "model" | "composer"; fallback?: string; program?: string | null }> {
+  const m = getMeal();
+  const view = buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
+  const got = await fetchProgram(view).catch(() => ({ program: null, reason: "network" }) as Program);
+  const fallback = (reason: string) => {
+    writeTurn(turnId, input, x, did);
+    return { source: "composer" as const, fallback: reason, program: got.program };
+  };
+  if (!got.program) return fallback(got.reason ?? "empty");
+  if (getMeal().rev !== m.rev) return fallback("stale");
+  const prev = activeTurn(m)?.program ?? null;
+  const spliced = spliceHost(got.program, view.brief, prev);
+  if (!spliced) return fallback("parse");
+  const first = validateProgram(spliced, view.brief);
+  if (!first.ok) return fallback(first.why);
+  // The program's dishes are what the guests see: they go into the tasks' shown and visible, then the brief is
+  // rebuilt from that and the program checked again, so every option on screen matches the meal as written.
+  const shows = programVisible(spliced);
+  for (const t of view.brief.tasks) {
+    const task = getMeal().tasks.find((y) => y.id === t.taskId);
+    const ids = shows.get(t.taskId);
+    if (!task || !ids) continue;
+    commit(opFor({ kind: "openTask", task: { ...task, shown: [...task.shown, ...ids.filter((d) => !task.shown.includes(d))], visible: { page: task.page, ids } } }));
+  }
+  const again = buildView({ ...x, meal: getMeal(), turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
+  const second = validateProgram(spliced, again.brief);
+  if (!second.ok) return fallback(`rebrief_${second.why}`);
+  inputs.set(turnId, x);
+  const sofar = [...(getMeal().turns.find((t) => t.turnId === turnId)?.did ?? []), ...did].slice(-12);
+  commit(opFor({ kind: "turn", turn: { turnId, input, program: second.program, actionMap: again.actionMap, status: "active", generated: "model", facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
+  return { source: "model", program: got.program };
+}
+
+/** Stage B within the budget. Evaluation builds keep listening after it, to record how late programs fare. */
+function stageBFetcher(t: TurnTiming): (view: View) => Promise<Program> {
+  return (view) => {
+    const labels = Object.fromEntries(Object.entries(view.actionMap).map(([k, a]) => [k, ("label" in a && a.label) || k]));
+    const brief = modelBrief(view.brief, getMeal(), labels, activeTurn(getMeal())?.program ?? null);
+    const ctrl = new AbortController();
+    const t0 = Date.now();
+    const call = postB(brief, ctrl.signal).then((r) => {
+      t.bMs = r.ms ?? Date.now() - t0;
+      if (r.tokens) t.tokens.b = r.tokens;
+      return r;
+    });
+    return new Promise<Program>((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        if (!evalBuild()) ctrl.abort();
+        else
+          void call
+            .then((r) => {
+              const spliced = r.program ? spliceHost(r.program, view.brief) : null;
+              t.late = { ms: Date.now() - t0, program: r.program, valid: spliced ? validateProgram(spliced, view.brief).ok : r.program ? false : null };
+            })
+            .catch(() => {});
+        resolve({ program: null, reason: "timeout" });
+      }, STAGE_B_BUDGET_MS);
+      call.then(
+        (r) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve({ program: r.program, reason: r.reason });
+        },
+        () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve({ program: null, reason: "network" });
+        },
+      );
+    });
+  };
+}
 
 function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "meal" | "turnId" | "newLineId">, did: string[] = []): void {
   let m = getMeal();
@@ -80,8 +222,12 @@ function commitOp(op: OpBody, opId: string): OpResult {
 // ---------- language ----------
 
 /** A typed or spoken turn. Resolves once the reply is in and committed (or shown as a question). */
-export async function sendTurn(input: { text: string } | { audio: Blob }, opts: { signal?: AbortSignal; correctsTurnId?: string } = {}): Promise<{ turnId: string; response: TurnResponse | null; applied: number; held: number }> {
+export async function sendTurn(
+  input: { text: string } | { audio: Blob },
+  opts: { signal?: AbortSignal; correctsTurnId?: string; onAck?: (ack: string | null) => void } = {},
+): Promise<{ turnId: string; response: TurnResponse | null; applied: number; held: number; timing: TurnTiming }> {
   const m = getMeal();
+  const sent = Date.now();
   const eventId = `evt_${uuid()}`;
   // The same id the route gives the turn's changes, so a folded turn can find what it did.
   const turnId = `turn_${eventId}`;
@@ -89,7 +235,12 @@ export async function sendTurn(input: { text: string } | { audio: Blob }, opts: 
   const envelope = {
     contractVersion: 1, eventId, mealId: m.mealId, baseRev: m.rev, seq: ++seq, menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en",
     input: voice ? { audio: true } : { text: input.text }, context: compactContext(m), ...(opts.correctsTurnId ? { correctsTurnId: opts.correctsTurnId } : {}),
+    ...(evalBuild() ? { compose: mode } : {}),
   };
+  const timing: TurnTiming = { turnId, mode, input: voice ? "voice" : "text", ackMs: null, usableMs: null, aMs: null, bMs: null, source: "composer", tokens: {} };
+  timings.push(timing);
+  if (timings.length > 200) timings.shift();
+  const usable = () => (timing.usableMs = Date.now() - sent);
   let r: TurnResponse | { error: string };
   try {
     r = await post({ json: envelope, ...(voice ? { audio: input.audio } : {}) }, opts.signal);
@@ -98,19 +249,28 @@ export async function sendTurn(input: { text: string } | { audio: Blob }, opts: 
   }
   const kind = voice ? "voice" : "text";
   const said = voice ? undefined : input.text;
+  timing.ackMs = Date.now() - sent;
   if ("error" in r) {
     if (r.error !== "cancelled") writeTurn(turnId, { kind, ...(said ? { text: said } : {}) }, { response: { status: "error", questions: [], intents: [], changes: [] } });
-    return { turnId, response: null, applied: 0, held: 0 };
+    usable();
+    return { turnId, response: null, applied: 0, held: 0, timing };
   }
+  timing.aMs = r.provenance?.a?.ms ?? null;
+  if (r.provenance?.a?.tokens) timing.tokens.a = r.provenance.a.tokens;
+  opts.onAck?.(r.ack ?? null);
   const text = said ?? r.transcript;
   if (r.status !== "ok") {
     writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r });
-    return { turnId, response: r, applied: 0, held: 0 };
+    usable();
+    return { turnId, response: r, applied: 0, held: 0, timing };
   }
-  // Spoken changes, and any turn the coverage check held, wait for the table's "Looks right".
+  // Spoken changes, and any turn the coverage check held, wait for the table's "Looks right". The single arm's
+  // program is kept with the turn's inputs and checked only once the changes are in.
   if ((voice || r.hold) && r.changes.length) {
     writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, heard: { changes: r.changes, transcript: r.transcript ?? text ?? "", source: voice ? "voice" : "text" } });
-    return { turnId, response: r, applied: 0, held: r.changes.length };
+    heldResponses.set(turnId, r);
+    usable();
+    return { turnId, response: r, applied: 0, held: r.changes.length, timing };
   }
   const rb = rebase(r.changes, getMeal());
   let applied = 0;
@@ -126,8 +286,63 @@ export async function sendTurn(input: { text: string } | { audio: Blob }, opts: 
   }
   const kinds = rb.apply.map((c) => c.op.kind);
   const did = kinds.includes("stage") ? "added" : kinds.some((k) => k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "changed" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
-  writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did }, done);
-  return { turnId, response: r, applied, held: 0 };
+  await compose(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did, ...focusOf(r) }, done, r, timing);
+  usable();
+  return { turnId, response: r, applied, held: 0, timing };
+}
+
+/** A language turn that asked what a dish is, or to compare two, shows them; the dishes come from the reply's checked focus. */
+function focusOf(r: TurnResponse): Pick<ViewInput, "explain"> {
+  const ids = (r.focus ?? []).slice(0, 2);
+  return ids.length && (r.intents.includes("explain") || r.intents.includes("compare")) ? { explain: ids } : {};
+}
+
+const heldResponses = new Map<string, TurnResponse>();
+
+/** Writes a language turn by the arm in use: the composer, stage B within its budget, or the single arm's program. */
+async function compose(turnId: string, input: Turn["input"], x: Omit<ViewInput, "meal" | "turnId" | "newLineId">, done: string[], r: TurnResponse, timing: TurnTiming) {
+  const open = getMeal().tasks.filter((t) => t.status === "open" || t.status === "clarify").length;
+  if (mode === "single" && r.program !== undefined) {
+    const out = await writeModelTurn(turnId, input, x, done, async () => ({ program: r.program ?? null, reason: r.program ? undefined : "empty" }));
+    Object.assign(timing, { source: out.source, fallback: out.fallback, ...(evalBuild() ? { modelProgram: out.program ?? null } : {}) });
+    return;
+  }
+  if (mode === "a+b" && needsStageB(r, open)) {
+    const out = await writeModelTurn(turnId, input, x, done, stageBFetcher(timing));
+    Object.assign(timing, { source: out.source, fallback: out.fallback, ...(evalBuild() ? { modelProgram: out.program ?? null } : {}) });
+    return;
+  }
+  writeTurn(turnId, input, x, done);
+}
+
+/**
+ * The table's "Looks right" on spoken changes, when a model composes: the changes go in, then the turn is
+ * composed by the arm in use. Every other tap goes through tap(), which never calls a model.
+ */
+export async function confirmHeard(actionId = "q_heard_yes"): Promise<Outcome> {
+  const t = activeTurn(getMeal());
+  const r = t ? heldResponses.get(t.turnId) : undefined;
+  if (!t || !r || mode === "a+composer" || t.actionMap[actionId]?.kind !== "ops") return tap(actionId);
+  const before = getMeal();
+  const a = t.actionMap[actionId] as Extract<BoundAction, { kind: "ops" }>;
+  const done: string[] = [];
+  let last: OpResult = { ok: false, problem: "invalid" };
+  for (let i = 0; i < a.ops.length; i++) {
+    const now = getMeal();
+    last = commitOp(a.ops[i], `${t.turnId}:${actionId}:${hash(t.program ?? "")}:${i}`);
+    if (!last.ok) break;
+    if (getMeal().rev !== now.rev) done.push(...doneText(now, a.ops[i]));
+  }
+  if (!last.ok) return { ok: false, problem: last.problem, changed: [] };
+  heldResponses.delete(t.turnId);
+  const kinds = a.ops.map((o) => o.kind);
+  const did = kinds.includes("stage") ? "added" : kinds.some((k) => k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "changed" : kinds.includes("browse") ? "browsed" : "noted";
+  const x = inputs.get(t.turnId) ?? {};
+  const timing = timings.find((y) => y.turnId === t.turnId) ?? { turnId: t.turnId, mode, input: "voice" as const, ackMs: null, usableMs: null, aMs: null, bMs: null, source: "composer" as const, tokens: {} };
+  const started = Date.now();
+  await compose(t.turnId, t.input, { ...x, response: x.response ? { ...x.response, questions: [] } : x.response, heard: null, did, ...focusOf(r) }, done, r, timing);
+  timing.afterConfirmMs = Date.now() - started;
+  return { ok: true, label: last.label, changed: changedLines(before, getMeal()) };
 }
 
 // ---------- taps ----------
