@@ -1,6 +1,7 @@
 // Server-renders each decision through the real OpenUI Renderer and library, to check what a diner would read.
 import "./setup";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Renderer } from "@openuidev/react-lang";
@@ -205,14 +206,21 @@ test("OrderTray: sent lines lock, the fill waits for the server, a new draft is 
   meal.rounds[0].channel = "shown";
   for (const l of meal.lines) l.status = "saved";
   const waiting = receipt(meal);
-  assert.match(waiting, /role="status".*Waiting for your server.*ot-fill/);
+  assert.match(waiting, /role="status".*ot-ticket.*Waiting for your server.*ot-fill/);
   assert.doesNotMatch(waiting, /Confirmed|ot-stepper|Send to/);
   meal.rounds[0].channel = "confirmed";
-  assert.match(receipt(meal), /role="status".*Confirmed by your server/);
+  assert.match(receipt(meal), /role="status".*ot-rise.*ot-spark.*ot-bell.*Confirmed by your server/);
+  assert.doesNotMatch(receipt(meal), /ot-ticket/);
   assert.doesNotMatch(receipt(meal), /ot-fill|ot-stepper|Send to|minutes/);
   meal.rounds.push({ roundId: "new", title: "Round 2", channel: "draft", history: [] });
   meal.lines.push({ ...round().lines[0], roundId: "new", lineId: "next" });
   assert.match(receipt(meal, true), /Confirmed.*Yes, send Round 2/);
   assert.equal(receipt(meal).match(/ot-stepper/g)?.length, 1);
   assert.doesNotMatch(receipt(meal), /Confirmed by your server/);
+});
+
+test("OrderTray: the ticket loops while waiting and stops under reduced motion", () => {
+  const css = readFileSync("src/app/v4/_shell/shell.css", "utf8");
+  assert.match(css, /\.ot-ticket\s*\{[^}]*animation:\s*ot-ticket\s+\.8s ease-in-out infinite/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^{]*\.ot-ticket\b[^{]*\{[^}]*animation:\s*none/);
 });

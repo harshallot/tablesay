@@ -360,7 +360,7 @@
 .ot-confirmed { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; border-radius: 14px; background: #e3f1e6; color: #14532d; font-size: 15px; }
 .ot-seal { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--ts-leaf); color: white; display: grid; place-items: center; }
 .ot-spark { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--ts-saffron); opacity: 0; animation: ot-spark .7s ease-out; }
-.ot-ticket { animation: ot-ticket .8s ease-in-out 2; }
+.ot-ticket { animation: ot-ticket .8s ease-in-out infinite; }
 .ot-bell { transform-origin: 50% 10%; animation: ot-bell 1s ease-in-out 2; }
 .ot-badge { animation: ot-badge .4s cubic-bezier(.3,1.4,.5,1); }
 .ot-rise { animation: ot-rise .35s ease-out; }
