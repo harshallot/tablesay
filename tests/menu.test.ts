@@ -4,19 +4,20 @@ import { DISH_BY_ID, MENU, SECTIONS } from "../src/data/menu";
 import { PHOTOS } from "../src/data/photos.generated";
 import { LEGACY_ID, migrateLines } from "../src/data/legacy";
 
-test("catalogue: 118 source dishes plus 5 test-only Jain versions, unique ids in 21 sections", () => {
-  assert.equal(MENU.length, 123);
-  assert.equal(new Set(MENU.map((d) => d.id)).size, 123);
+test("catalogue: 118 source dishes, 5 test-only and 10 new listed Jain versions, unique ids in 21 sections", () => {
+  assert.equal(MENU.length, 133);
+  assert.equal(new Set(MENU.map((d) => d.id)).size, 133);
   assert.equal(SECTIONS.length, 21);
   assert.ok(MENU.every((d) => SECTIONS.includes(d.category as (typeof SECTIONS)[number])));
 });
 
 test("catalogue: diet counts read literally", () => {
   const c = (f: (d: (typeof MENU)[number]) => boolean) => MENU.filter(f).length;
-  assert.equal(c((d) => d.veg === "yes"), 90);
+  assert.equal(c((d) => d.veg === "yes"), 100);
   assert.equal(c((d) => d.veg === "no"), 28);
   assert.equal(c((d) => d.veg === "unknown"), 5);
-  assert.equal(c((d) => d.jain === "yes"), 33); // 28 listed + 5 test-only Jain versions
+  assert.equal(c((d) => d.jain === "yes"), 45); // 29 Jain-safe as served + 16 listed "Jain …" dishes
+  assert.equal(c((d) => d.id.startsWith("jain-")), 16); // the listed Jain menu
   assert.equal(c((d) => d.jain === "on_request"), 24);
 });
 
@@ -29,6 +30,22 @@ test("catalogue: no contradictory flags, invented prices or broken pairs", () =>
     assert.equal(d.alcohol, d.sharing === "drinkers_only", d.id);
     for (const p of d.pairs) assert.ok(DISH_BY_ID[p], `${d.id} pairs with unknown ${p}`);
     assert.ok(d.servesMin >= 1 && d.servesMax >= d.servesMin, d.id);
+  }
+});
+
+test("macros: every order has estimated energy that agrees with its protein, carbs and fat", () => {
+  for (const d of MENU) {
+    const m = d.macros;
+    assert.ok(m && m.status === "estimated", d.id);
+    for (const v of [m.kcal, m.protein, m.carbs, m.fat]) assert.ok(Number.isFinite(v) && v >= 0, d.id);
+    const fromMacros = 4 * m.protein + 4 * m.carbs + 9 * m.fat;
+    if (d.alcohol) assert.ok(m.kcal >= fromMacros, d.id);
+    else assert.ok(Math.abs(m.kcal - fromMacros) <= Math.max(15, 0.08 * m.kcal), `${d.id}: ${m.kcal} vs ${fromMacros}`);
+  }
+  // A listed Jain version is the same plate without onion, garlic and roots: its protein stays close to the regular dish.
+  for (const d of MENU.filter((x) => x.familyId && x.id !== x.familyId)) {
+    const base = DISH_BY_ID[d.familyId!];
+    assert.ok(Math.abs(d.macros.protein - base.macros.protein) <= 3, d.id);
   }
 });
 
