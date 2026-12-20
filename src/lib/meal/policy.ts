@@ -299,18 +299,27 @@ export function checkQty(dish: Dish, qty: number, people: number | null): QtyChe
 // ---------- allergies ----------
 
 /**
- * One hold per allergy the guests mentioned. The scope is the audience the allergy belongs to, or the whole
- * table when nobody said whose it is. Only the server-facing view releases a hold.
+ * The hold an allergy declaration would raise. The scope is the audience the allergy belongs to, or the
+ * whole table when nobody said whose it is. Only the server-facing view releases a hold. A declaration on
+ * its own is not a hold: the reducer materialises one only when a line in scope exists to hold (allergen
+ * data is unverified, so any dish for that audience counts, not just a catalogue allergen match).
  */
+export function allergyHoldFor(c: Constraint): Hold {
+  return {
+    id: `hold_${c.id}`,
+    scope: typeof c.subject === "object" && "audienceId" in c.subject ? { audienceIds: [c.subject.audienceId] } : "table",
+    reason: "allergy" as const,
+    constraintId: c.id,
+  };
+}
+
 export function allergyHold(constraints: Constraint[]): Hold[] {
-  return constraints
-    .filter((c) => c.type === "allergy")
-    .map((c) => ({
-      id: `hold_${c.id}`,
-      scope: typeof c.subject === "object" && "audienceId" in c.subject ? { audienceIds: [c.subject.audienceId] } : "table",
-      reason: "allergy" as const,
-      constraintId: c.id,
-    }));
+  return constraints.filter((c) => c.type === "allergy").map(allergyHoldFor);
+}
+
+/** Whether an allergy restriction covers a line: the line feeds the audience the allergy belongs to. */
+export function allergyCoversLine(c: Constraint, audiences: Audience[], line: Pick<Line, "audienceIds">): boolean {
+  return c.type === "allergy" && c.strength === "restriction" && holdCovers(allergyHoldFor(c), audiences, line);
 }
 
 /** Whether an active hold covers a line: the hold is for the table, or for an audience the line feeds. */

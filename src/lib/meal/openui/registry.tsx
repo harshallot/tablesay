@@ -14,6 +14,7 @@ import { sid } from "./brief";
 import { MiniTray } from "./OrderTray";
 import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "./StatusDietMix";
 import { dietCounts } from "../dietmix";
+import { holdCovers } from "../policy";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -74,9 +75,8 @@ const StatusNotice = defineComponent({
     });
     const heldDishes = useMeal((m) => {
       if (!hold) return [];
-      const ids = hold.scope === "table" ? null : hold.scope.audienceIds;
       const names = m.lines
-        .filter((l) => l.status === "held" && (!ids || l.audienceIds.some((id) => ids.includes(id))))
+        .filter((l) => holdCovers(hold, m.audiences, l))
         .map((l) => DISH_BY_ID[l.dishId]?.name)
         .filter((n): n is string => !!n);
       return [...new Set(names)];
@@ -218,6 +218,11 @@ const DietMix = defineComponent({
           total={meal.party.total}
           rows={pending.payload.rows}
           constraints={meal.constraints}
+          lockedAllergies={meal.constraints
+            .filter((c) => c.type === "allergy" && c.subject === "meal" && typeof c.value === "string"
+              && meal.holds.some((h) => h.constraintId === c.id && !h.releasedAt
+                && meal.lines.some((l) => holdCovers(h, meal.audiences, l))))
+            .map((c) => String(c.value))}
           note={pending.payload.note}
           confirmed={!!pending.payload.confirmed}
           actionIds={actionIds}

@@ -3,7 +3,7 @@
 // breaks a diet, an allergy, a price or a sensible count. Lines are never merged.
 import { DISH_BY_ID } from "../../data/menu";
 import { addPaise, lineAmount } from "./money";
-import { allergyHold, cataloguePaise, checkPrice, checkQty, eligible, holdCovers, rulesFor } from "./policy";
+import { allergyCoversLine, allergyHoldFor, cataloguePaise, checkPrice, checkQty, eligible, holdCovers, rulesFor } from "./policy";
 import { STAFF_APPROVED } from "./types";
 import type { Audience, Constraint, Hold, Line, Meal, Op, OpBody, Problem, RestoreEntry, Round, Task } from "./types";
 
@@ -69,9 +69,9 @@ const KEY = { pending: "id", line: "lineId", round: "roundId", task: "id", audie
 function restore(m: Meal, entries: RestoreEntry[]): Reduced {
   let next: Meal = { ...m };
   for (const e of entries) {
-    // Undo (including an old saved inverse) must never take an active hold off the table.
-    if (e.kind === "hold" && m.holds.some((h) => h.id === e.id && h.reason === "allergy" && !h.releasedAt)) return fail("held");
-    if (e.kind === "constraint" && m.holds.some((h) => h.constraintId === e.id && !h.releasedAt) && loosens(e.after ?? undefined, e.before)) return fail("held");
+    // Undo (including an old saved inverse) must never loosen an allergy that really holds a line.
+    // A hold with no line in scope holds nothing, so undoing its declaration is free.
+    if (e.kind === "constraint" && loosens(e.after ?? undefined, e.before) && realHold(m, e.id)) return fail("held");
     if (e.kind === "round" && e.before?.channel === "confirmed" && e.after?.channel !== "confirmed") return fail("not_server_view");
     if (e.kind === "party") {
       if (!same(next.party, e.after)) return fail("conflict", "party changed since");
@@ -98,6 +98,15 @@ function restore(m: Meal, entries: RestoreEntry[]): Reduced {
     else if (put) list.push(put);
     next = { ...next, [LIST[e.kind]]: list };
   }
+  // Undo may take a hold off only when it also takes away every line the hold covered (undoing the
+  // staging that raised it). Undoing Done, or the declaration, while a covered line stays is refused.
+  for (const e of entries) {
+    if (e.kind !== "hold" || !e.after || e.after.reason !== "allergy" || e.after.releasedAt) continue;
+    const still = next.holds.find((h) => h.id === e.id);
+    if (still && !still.releasedAt) continue;
+    const constraint = next.constraints.find((c) => c.id === e.after!.constraintId);
+    if (constraint && next.lines.some((l) => allergyCoversLine(constraint, next.audiences, l))) return fail("held");
+  }
   return { ok: true, next, inverse: undefined as never, label: "Undone" };
 }
 
@@ -118,12 +127,43 @@ function recheck(m: Meal): Meal {
   return changed ? { ...m, lines } : m;
 }
 
-function syncHolds(m: Meal): Meal {
-  const want = allergyHold(m.constraints);
-  const holds = m.holds.slice();
-  for (const h of want) if (!holds.some((x) => x.id === h.id)) holds.push(h);
-  return holds.length === m.holds.length ? m : { ...m, holds };
+/** The DietMix editor is open and unconfirmed: allergy chips there are a declaration in progress. */
+const dietEditorOpen = (m: Meal) =>
+  m.pending.some((q) => q.payload.kind === "diet_mix" && !q.payload.confirmed);
+
+/** An active allergy hold that actually holds something: a line in its scope exists. */
+function realHold(m: Meal, constraintId: string): boolean {
+  const hold = m.holds.find((h) => h.constraintId === constraintId && h.reason === "allergy" && !h.releasedAt);
+  return !!hold && m.lines.some((l) => holdCovers(hold, m.audiences, l));
 }
+
+/**
+ * Materialise allergy holds. A declaration alone (a DietMix chip tap, a spoken allergy) creates the
+ * constraint that filters suggestions, but no hold and no StatusNotice: a hold exists only when a line
+ * in scope exists to hold, and while the DietMix editor is unconfirmed even that waits for Done (or a
+ * staging, which forces it). Active holds with nothing left in scope are pruned, which also heals meals
+ * saved before this rule, where every chip tap raised a notice and locked the chip.
+ */
+function syncHolds(m: Meal, force = false): Meal {
+  const editorOpen = dietEditorOpen(m);
+  const want = new Map<string, Hold>();
+  for (const c of m.constraints) {
+    if (c.type !== "allergy" || c.strength !== "restriction") continue;
+    if (!m.lines.some((l) => allergyCoversLine(c, m.audiences, l))) continue;
+    const hold = allergyHoldFor(c);
+    // In the editor, keep a hold that already exists (Done raised it, Change reopened) but raise none.
+    if (editorOpen && !force && !m.holds.some((h) => h.id === hold.id && !h.releasedAt)) continue;
+    want.set(hold.id, hold);
+  }
+  const holds = m.holds.filter((h) => h.releasedAt || h.reason !== "allergy" || want.has(h.id));
+  for (const h of want.values()) if (!holds.some((x) => x.id === h.id)) holds.push(h);
+  return holds.length === m.holds.length && holds.every((h, i) => h === m.holds[i]) ? m : { ...m, holds };
+}
+
+/** Saving/showing is blocked while an allergy covering the line has no server-released hold. */
+const allergyBlocks = (m: Meal, l: Line) =>
+  m.constraints.some((c) => allergyCoversLine(c, m.audiences, l)
+    && !m.holds.some((h) => h.constraintId === c.id && h.releasedAt));
 
 const HEAT = ["none", "mild", "medium", "hot"];
 /** True when a constraint change lets more dishes through than before: removing it, weakening it or widening its value. */
@@ -241,7 +281,7 @@ function apply(m: Meal, op: Op): Reduced {
       // Taking a diet rule off a group lets more dishes through: only the guest's own tap does that.
       if (dropped.length && a.source.kind !== "guest") return fail("needs_confirmation", "rule removed");
       const audiences = before ? m.audiences.map((x) => (x.id === a.id ? a : x)) : [...m.audiences, a];
-      const next = recheck({ ...m, audiences });
+      const next = syncHolds(recheck({ ...m, audiences }));
       return { ok: true, next, inverse: undefined as never, label: before ? "Group updated" : "Group added" };
     }
     case "constraint": {
@@ -250,43 +290,48 @@ function apply(m: Meal, op: Op): Reduced {
       const after = op.remove ? null : c;
       if (op.remove && !before) return fail("missing", "constraint");
       if (loosens(before, after) && !(c.confirmed && c.source.kind === "guest")) return fail("needs_confirmation", "loosening a restriction");
-      if (before?.type === "allergy" && m.holds.some((h) => h.constraintId === before.id && !h.releasedAt) && loosens(before, after))
+      if (before?.type === "allergy" && loosens(before, after) && realHold(m, before.id))
         return fail("held", "release the allergy hold from the server view first");
       const constraints = after ? (before ? m.constraints.map((x) => (x.id === c.id ? c : x)) : [...m.constraints, c]) : m.constraints.filter((x) => x.id !== c.id);
       const next = recheck(syncHolds({ ...m, constraints }));
       return { ok: true, next, inverse: undefined as never, label: after ? (before ? "Changed what you asked for" : "Noted") : "Removed" };
     }
-    case "stage":
-      return stageLines(m, op);
+    case "stage": {
+      const r = stageLines(m, op);
+      return r.ok ? { ...r, next: syncHolds(r.next, true) } : r;
+    }
     case "setQty": {
       const l = lineFor(m, op);
       if ("ok" in l) return l;
       if (op.expectedVer === undefined) return fail("invalid", "an absolute count needs the line version");
-      return setLine(m, l, op.qty, op.confirmedQty);
+      const r = setLine(m, l, op.qty, op.confirmedQty);
+      return r.ok ? { ...r, next: syncHolds(r.next) } : r;
     }
     case "step": {
       const l = lineFor(m, op);
       if ("ok" in l) return l;
       if (!Number.isSafeInteger(op.delta) || op.delta === 0) return fail("invalid", "step");
-      return setLine(m, l, l.qty + op.delta, false);
+      const r = setLine(m, l, l.qty + op.delta, false);
+      return r.ok ? { ...r, next: syncHolds(r.next) } : r;
     }
     case "remove": {
       const l = lineFor(m, op);
       if ("ok" in l) return l;
       const lines = m.lines.filter((x) => x.lineId !== l.lineId && x.replaces !== l.lineId);
-      return { ok: true, next: { ...m, lines }, inverse: undefined as never, label: `Removed ${dishName(l.dishId)}` };
+      return { ok: true, next: syncHolds({ ...m, lines }), inverse: undefined as never, label: `Removed ${dishName(l.dishId)}` };
     }
     case "replace": {
       const l = lineFor(m, op);
       if ("ok" in l) return l;
       if (m.lines.some((x) => x.replaces === l.lineId)) return fail("conflict", "already being swapped");
       const w = { ...op.with, audienceIds: op.with.audienceIds.length ? op.with.audienceIds : l.audienceIds };
-      return stageLines(m, { kind: "stage", roundId: l.roundId, lines: [w], source: op.source }, l);
+      const r = stageLines(m, { kind: "stage", roundId: l.roundId, lines: [w], source: op.source }, l);
+      return r.ok ? { ...r, next: syncHolds(r.next, true) } : r;
     }
     case "askPending": {
       const q = op.question;
       if (m.pending.some((p) => p.id === q.id)) return fail("invalid", "already pending");
-      return { ok: true, next: { ...m, pending: [...m.pending, q] }, inverse: undefined as never, label: "Question asked" };
+      return { ok: true, next: syncHolds({ ...m, pending: [...m.pending, q] }), inverse: undefined as never, label: "Question asked" };
     }
     case "resolvePending": {
       const pending = m.pending.filter((q) => q.id !== op.id);
@@ -338,7 +383,7 @@ function apply(m: Meal, op: Op): Reduced {
       const proposed = m.lines.filter((l) => l.roundId === r.roundId && l.status === "proposed");
       if (!proposed.length) return fail("missing", "nothing to save");
       for (const l of proposed) {
-        if (m.holds.some((h) => holdCovers(h, m.audiences, l))) return fail("held", l.lineId);
+        if (m.holds.some((h) => holdCovers(h, m.audiences, l)) || allergyBlocks(m, l)) return fail("held", l.lineId);
         const v = eligible(DISH_BY_ID[l.dishId], l.audienceIds, m, { prep: l.prep, purpose: "stage" });
         if (!v.ok) return fail(v.problem, l.dishId);
         if (l.pricePaise !== cataloguePaise(l.dishId)) return fail("price", l.dishId);
@@ -361,6 +406,8 @@ function apply(m: Meal, op: Op): Reduced {
       if (r.channel !== "draft") return fail("invalid", "already shown");
       const lines = m.lines.filter((l) => l.roundId === r.roundId);
       if (!lines.some((l) => l.status === "saved") || lines.some((l) => l.status === "proposed")) return fail("invalid", "save the round first");
+      const blocked = lines.find((l) => allergyBlocks(m, l));
+      if (blocked) return fail("held", blocked.lineId);
       const rounds = m.rounds.map((x) => (x.roundId === r.roundId ? { ...x, channel: "shown" as const, history: [...x.history, { at: op.at ?? 0, opId: op.opId }].slice(-20) } : x));
       return { ok: true, next: { ...m, rounds }, inverse: undefined as never, label: "Shown to your server" };
     }

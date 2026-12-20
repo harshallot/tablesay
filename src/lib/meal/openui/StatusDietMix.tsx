@@ -160,11 +160,13 @@ const ROW_DEF: Record<DietRowKey, { label: string; sub: string; mark: DietMark; 
   nonveg: { label: "Non-veg", sub: "Chicken, mutton, fish, egg", mark: "nonveg" },
 };
 
-export function DietEditorFace({ counts, total, rows, constraints, note, confirmed, actionIds, onAction }: {
+export function DietEditorFace({ counts, total, rows, constraints, lockedAllergies, note, confirmed, actionIds, onAction }: {
   counts: DietCounts;
   total: number | null;
   rows: ("jain" | "vegan")[];
   constraints: Constraint[];
+  /** Allergens under a real hold (a covered line exists): locked until the server view releases it. */
+  lockedAllergies?: string[];
   note?: string;
   confirmed?: boolean;
   /** Host-issued ids by suffix: veg_dec, veg_inc, jain_dec, ..., allergy_peanut, done, change. */
@@ -235,9 +237,12 @@ export function DietEditorFace({ counts, total, rows, constraints, note, confirm
         <div className="dm-allergy-chips">
           {ALLERGY_OPTIONS.map((opt) => {
             const active = on.has(opt.value);
+            const locked = active && (lockedAllergies ?? []).includes(opt.value);
             return (
-              <button key={opt.value} type="button" aria-pressed={active}
-                className={`dm-allergy-chip${active ? " dm-allergy-on ms-pop" : ""}`}
+              <button key={opt.value} type="button" aria-pressed={active} disabled={locked}
+                aria-label={locked ? `${opt.label} allergy, on hold until your server checks` : undefined}
+                title={locked ? "On hold until your server checks the allergy" : undefined}
+                className={`dm-allergy-chip${active ? " dm-allergy-on ms-pop" : ""}${locked ? " dm-allergy-locked" : ""}`}
                 onClick={() => actionIds[`allergy_${opt.value}`] && onAction(actionIds[`allergy_${opt.value}`])}>
                 {active && (
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" /></svg>
@@ -247,6 +252,12 @@ export function DietEditorFace({ counts, total, rows, constraints, note, confirm
             );
           })}
         </div>
+        {(lockedAllergies ?? []).some((v) => on.has(v)) && (
+          <p className="dm-allergy-locked-note">
+            {(lockedAllergies ?? []).filter((v) => on.has(v)).map((v) => ALLERGY_OPTIONS.find((o) => o.value === v)?.label ?? v).join(", ")}
+            {" "}is on hold until your server checks the allergy, so it can&apos;t be removed here.
+          </p>
+        )}
       </div>
       <button type="button" className="dm-done" disabled={!status.ok}
         onClick={() => actionIds.done && onAction(actionIds.done)}>Done</button>

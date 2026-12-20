@@ -494,4 +494,11 @@ test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, 
   assert.match(confirmed, /3 veg \(1 Jain\) · 1 non-veg/);
   assert.match(confirmed, /class="dm-allergy">Allergy: Peanut/);
   assert.match(confirmed, />Change<\/button>/);
+  const locked = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 3, jain: 1, vegan: 0, nonveg: 1 }} total={4} rows={["jain"]}
+      constraints={allergy} lockedAllergies={["peanut"]} actionIds={ids} onAction={noop} />,
+  );
+  assert.match(locked, /disabled="" aria-label="Peanut allergy, on hold until your server checks"/);
+  assert.match(locked, /dm-allergy-locked-note[^>]*>Peanut is on hold until your server checks the allergy/);
+  assert.doesNotMatch(editor, /dm-allergy-locked/, "unlocked chips show no lock note");
 });

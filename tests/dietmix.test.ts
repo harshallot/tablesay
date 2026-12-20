@@ -250,18 +250,90 @@ test("an inconsistent answer re-asks and does not corrupt the counts", async () 
   assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
 });
 
-test("allergy chip toggles a host constraint and survives into the confirmed summary", async () => {
+test("allergy chips are a multi-select toggle in the editor: no holds, no notices, undo works", async () => {
   start();
   await say("We are 4", { partyTotal: 4 });
   tapDm("allergy_peanut");
-  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut" && c.subject === "meal"));
+  tapDm("allergy_milk");
+  const values = () => getMeal().constraints.filter((c) => c.type === "allergy").map((c) => c.value).sort();
+  assert.deepEqual(values(), ["milk", "peanut"], "both selected");
+  assert.equal(getMeal().holds.length, 0, "a declaration in the editor raises no hold");
+  assert.doesNotMatch(program(), /StatusNotice/, "and no notice above the DietMix card");
+  tapDm("allergy_peanut");
+  assert.deepEqual(values(), ["milk"], "tap again deselects, the other stays");
+  assert.equal(getMeal().holds.length, 0);
+  assert.ok(undo().ok, "undoing a chip toggle works");
+  assert.deepEqual(values(), ["milk", "peanut"]);
   tapDm("veg_inc", 2);
   tapDm("nonveg_inc", 2);
   tapDm("done");
   assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
-  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.deepEqual(values(), ["milk", "peanut"], "allergies survive into the confirmed summary");
+  assert.equal(getMeal().holds.length, 0, "Done with no lines to hold raises no hold");
+  assert.doesNotMatch(program(), /StatusNotice/);
   tapDm("change");
-  // An allergy hold is released only from the server view, so the chip cannot loosen it here.
-  assert.equal(tap(action("allergy_peanut")).ok, false);
+  tapDm("allergy_peanut");
+  assert.deepEqual(values(), ["milk"], "after Change, deselect is free while nothing is held");
+  assert.equal(getMeal().holds.length, 0);
+});
+
+test("Done with an affected staged line raises exactly one hold and locks the chip", async () => {
+  start(build({
+    kind: "stage", roundId: "r1", source: g,
+    lines: [{ lineId: "L1", dishId: "sabudana-vada", qty: 1, audienceIds: [], prep: null }],
+  }));
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.ok(dietPending(), "editor opens over the staged line");
+  tapDm("allergy_peanut");
+  assert.equal(getMeal().holds.length, 0, "selecting in the unconfirmed editor still raises no hold");
+  assert.doesNotMatch(program(), /StatusNotice/);
+  tapDm("allergy_peanut");
+  assert.equal(getMeal().constraints.filter((c) => c.type === "allergy").length, 0, "and deselect is free before Done");
+  tapDm("allergy_peanut");
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().holds.filter((h) => !h.releasedAt).length, 1, "Done raises one hold for the covered line");
+  assert.equal(program().match(/StatusNotice/g)?.length, 1, "exactly one notice");
+  tapDm("change");
+  assert.equal(tap(action("allergy_peanut")).ok, false, "a real hold locks the chip: server view releases it");
   assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.equal(getMeal().holds.filter((h) => !h.releasedAt).length, 1);
+});
+
+test("a spoken allergy in the editor shows no notice and the chip can correct it", async () => {
+  start();
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  assert.ok(dietPending());
+  await say("No peanuts", {
+    changes: [change({ op: "restrict", constraintType: "allergy", value: "peanut", evidence: "no peanuts" })],
+  });
+  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.equal(getMeal().holds.length, 0);
+  assert.doesNotMatch(program(), /StatusNotice/);
+  tapDm("allergy_peanut");
+  assert.equal(getMeal().constraints.filter((c) => c.type === "allergy").length, 0,
+    "the chip removes the spoken declaration, whatever id it was created under");
+});
+
+test("staging after an allergy declaration materialises the hold; undoing the staging takes it back", async () => {
+  start();
+  await say("We are 4", { partyTotal: 4 });
+  tapDm("allergy_peanut");
+  tapDm("veg_inc", 2);
+  tapDm("nonveg_inc", 2);
+  tapDm("done");
+  assert.equal(getMeal().holds.length, 0);
+  const staged = reduce(getMeal(), {
+    kind: "stage", roundId: "r1", source: g, opId: "stage-after-allergy", mealId: getMeal().mealId, baseRev: getMeal().rev,
+    lines: [{ lineId: "L9", dishId: "chapati", qty: 2, audienceIds: [], prep: null }],
+  } as never);
+  assert.ok(staged.ok);
+  assert.equal(staged.next.holds.filter((h) => !h.releasedAt).length, 1, "now there is a line to hold");
+  const undone = reduce(staged.next, {
+    kind: "undo", opId: "undo-stage", mealId: staged.next.mealId, baseRev: staged.next.rev,
+  } as never);
+  assert.ok(undone.ok, "undoing the staging is not blocked by the hold it raised");
+  assert.equal(undone.next.lines.length, 0);
+  assert.equal(undone.next.holds.filter((h) => !h.releasedAt).length, 0);
 });

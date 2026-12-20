@@ -4,12 +4,12 @@
 import { DISH_BY_ID, MENU } from "../../../data/menu";
 import { lintText } from "./spec";
 import { candidates } from "../project";
-import { alternativeWhy, audienceRules, checkQty, eligible, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
+import { alternativeWhy, audienceRules, checkQty, eligible, holdCovers, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
 import type { Audience, BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
-import { ALLERGY_OPTIONS, allergyToggleOp, allergyValues, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
+import { ALLERGY_OPTIONS, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
 
 /** Statement and option ids must be plain identifiers. */
 export const sid = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -481,11 +481,10 @@ export function buildView(x: ViewInput): View {
           }));
         }
       }
-      const on = allergyValues(m.constraints);
       for (const opt of ALLERGY_OPTIONS)
         options.push(issue(`${prefix}_allergy_${opt.value}`, {
-          kind: "op",
-          op: allergyToggleOp(opt.value, on.includes(opt.value), guest),
+          kind: "ops",
+          ops: allergyToggleOps(opt.value, m.constraints, guest),
           label: opt.label,
         }));
       const status = dietStatus(counts, m.party.total, q.note);
@@ -515,7 +514,11 @@ export function buildView(x: ViewInput): View {
 
 
   // ---------- holds, the round ----------
-  const holds = m.holds.filter((h) => !h.releasedAt).map((h) => h.id);
+  // A notice only for a hold that holds something: an active hold with a line in scope. A bare
+  // allergy declaration (or a stale hold saved before that rule) shows inside DietMix, not above it.
+  const holds = m.holds
+    .filter((h) => !h.releasedAt && m.lines.some((l) => holdCovers(h, m.audiences, l)))
+    .map((h) => h.id);
   const live = m.lines.filter((l) => l.roundId === draft);
   if (draft && live.length) issue("tray", { kind: "shell", control: "order", label: "Review the round" });
   for (const d of x.explain ?? []) if (DISH_BY_ID[d]) issue(`e_${sid(d)}`, { kind: "intent", intent: "explain", dishIds: [d], label: "What is this?" });

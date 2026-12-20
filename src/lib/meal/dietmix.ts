@@ -125,17 +125,27 @@ export function stepperOps(counts: DietCounts, key: DietRowKey, delta: number, s
     .map((k) => ({ kind: "audience", audience: dietAudience(k, next[k], source) }) as OpBody);
 }
 
-export function allergyToggleOp(value: string, on: boolean, source: Source): OpBody {
-  const constraint: Constraint = {
-    id: `con_allergy_${value}`,
-    subject: "meal",
-    type: "allergy",
-    value,
-    strength: "restriction",
-    confirmed: true,
-    source,
-  };
-  return { kind: "constraint", constraint, ...(on ? { remove: true } : {}) };
+const allergyConstraint = (id: string, value: string, source: Source): Constraint => ({
+  id, subject: "meal", type: "allergy", value, strength: "restriction", confirmed: true, source,
+});
+
+/**
+ * One chip tap. Selecting adds the meal allergy declaration; deselecting removes every meal allergy
+ * constraint for that allergen, including one a spoken answer created under a different id, so a
+ * voice-declared allergy can be corrected with the chip. No hold is raised here: holds materialise
+ * in the reducer only when a line in scope exists (and, in the editor, only from Done).
+ */
+export function allergyToggleOps(value: string, constraints: Constraint[], source: Source): OpBody[] {
+  const existing = constraints.filter(
+    (c) => c.type === "allergy" && c.strength === "restriction" && c.subject === "meal" && c.value === value,
+  );
+  if (!existing.length)
+    return [{ kind: "constraint", constraint: allergyConstraint(`con_allergy_${value}`, value, source) }];
+  return existing.map((c) => ({
+    kind: "constraint" as const,
+    constraint: allergyConstraint(c.id, value, source),
+    remove: true,
+  }));
 }
 
 export function heatOp(level: "mild" | "medium" | "hot", source: Source): OpBody {
