@@ -28,7 +28,7 @@ What changed:
 Evidence:
 - `git grep -i sagar` → only `src/lib/storageMigration.ts`.
 - `npm run typecheck`, `npm run lint` (menu checks: 133 dishes, 21 sections) and `npm test`: 237 pass, 0 fail. New tests: `tests/phase0.test.ts` (vegan, all 27 starters × four quantity wordings, six-person total), `tests/storage-migration.test.ts`, photo test in `tests/menu.test.ts`.
-- Deploy preview and screenshots: added below once the PR's preview is up.
+- Deploy preview https://deploy-preview-4--tablesay.netlify.app (PR #4): the header and notepad read "Tablesay", the heading is "What would you like?", the three examples are English, and the Paneer Tikka dish sheet shows the photo with its "Reference photo" label and no credit line. Checked in a desktop browser at phone width, 20 Dec.
 
 Decisions recorded:
 - Dish-name aliases in the catalogue (for example "murgh tikka", "jeera chawal", "chaach") stay: they are names of dishes, used only to find a dish, never shown as copy.
