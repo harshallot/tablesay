@@ -327,9 +327,9 @@ test("DishExplainer: real ingredient chip, derived taste bars, portion and prote
   assert.match(html, /aria-label="How it tastes"/);
   assert.match(html, /Tangy/);
   assert.match(html, /Sweet/);
-  assert.match(html, /Spicy/);
+  assert.match(html, /Spice/);
   assert.match(html, />Mild</);
-  assert.match(html, /Crunchy/);
+  assert.match(html, /Estimated taste/);
   assert.match(html, /de-grow" style="width:40%/);
   assert.match(html, /6 pieces a plate/);
   assert.match(html, /About 9 g protein per order\. Serves 1 to 2\./);
@@ -347,7 +347,8 @@ test("DishExplainer: real ingredient chip, derived taste bars, portion and prote
   assert.match(noPhoto, /class="de-photo"><svg class="de-plate"/);
   assert.match(noPhoto, /de-diet diet-non-veg" role="img" aria-label="Non-veg"/);
   assert.doesNotMatch(noPhoto, /<img/);
-  assert.deepEqual(tasteBars(dahi).map((t) => [t.label, t.word]), [["Tangy", "Tangy"], ["Sweet", "Sweet"], ["Spicy", "Mild"], ["Crunchy", "Very crunchy"]]);
+  assert.deepEqual(tasteBars(dahi).map((t) => t.label), ["Tangy", "Sweet", "Smoky", "Rich", "Fresh"]);
+  assert.deepEqual(tasteBars({ ...dahi, desc: "tangy", spice: "hot", textures: [] }), tasteBars(dahi));
 });
 
 test("DishCompare and DishExplainer: canvas keyframes are copied and stop under reduced motion", () => {
@@ -376,7 +377,10 @@ test("protein line hides under 2 g on cards, compare and explainer; compact alte
   assert.match(compact, /Why I would pick it/);
   assert.match(compact, /Closest to a mango lassi: sweet-sour and fruity\./);
   assert.match(compact, /aria-label="Add Aam Panna, ₹135"/);
-  assert.doesNotMatch(compact, /g protein/);
+  assert.doesNotMatch(compact, /g protein|Jain|Vegan/i);
+  const withRule = renderToStaticMarkup(<DishCardFace dish={aam} variant="compact" why={why + " Vegan too."} onAdd={noop} />);
+  assert.match(withRule, /Vegan too/);
+  assert.doesNotMatch(withRule, /Jain/);
   const compare = renderToStaticMarkup(<DishCompareFace dishes={[aam, DISH_BY_ID["nimbu-soda"]]} chosen={-1} onChoose={[noop, noop]} />);
   assert.doesNotMatch(compare, /Protein|g protein/);
   const mixed = renderToStaticMarkup(<DishCompareFace dishes={[aam, sweet]} chosen={-1} onChoose={[noop, noop]} />);

@@ -51,9 +51,9 @@ function Plate() {
   );
 }
 
-function CardImage({ dish: d, badge }: { dish: Dish; badge: boolean }) {
+function CardImage({ dish: d, badge, alternative }: { dish: Dish; badge: boolean; alternative: boolean }) {
   const egg = d.ingredient === "egg";
-  const diet = jainOk(d) ? "Jain" : d.veg === "yes" ? "Veg" : egg ? "Contains egg" : d.veg === "no" ? "Non-veg" : "Veg status not listed";
+  const diet = !alternative && jainOk(d) ? "Jain" : d.veg === "yes" ? "Veg" : egg ? "Contains egg" : d.veg === "no" ? "Non-veg" : "Veg status not listed";
   return (
     <div className="dc-image">
       {d.hasPhoto ? <Photo key={d.id} dishId={d.id} name={d.name} fallback={<Plate />} /> : <Plate />}
@@ -79,7 +79,7 @@ export function DishCardFace({ dish: d, variant, task, why, qty, onQty, onAdd, o
     previous.current = qty;
     setMotion((old) => ({ flip: old?.flip === "A" ? "B" : "A", delta: delta > 0 ? "+1" : "−1" }));
   }, [qty]);
-  const art = <CardImage dish={d} badge={bestMatch(d, task)} />;
+  const art = <CardImage dish={d} badge={bestMatch(d, task)} alternative={!!why} />;
   const tags = [jainOk(d) && "Jain", d.vegan === "yes" && "Vegan", d.vegan === "on_request" && "Vegan on request", ...d.textures.slice(0, 2).map(capital)].filter(Boolean);
   const style = `dc-card dc-${variant}${motion ? ` dc-wiggle${motion.flip}` : ""}${d.available ? "" : " dc-sold"}`;
   const more = `Tell me more about ${d.name}`;
@@ -114,7 +114,7 @@ export function DishCardFace({ dish: d, variant, task, why, qty, onQty, onAdd, o
           <strong>{d.name}</strong>
           <div className="dc-meta">{[heat, d.portion].filter(Boolean).join(" · ")}</div>
           {why && <div className="dc-reason dc-reason-compact"><strong>Why I would pick it</strong>{why}</div>}
-          <span className="sr-only">{d.macros.protein >= 2 ? `About ${d.macros.protein} g protein. ` : ""}{tags.join(", ")}</span>
+          <span className="sr-only">{d.macros.protein >= 2 ? `About ${d.macros.protein} g protein. ` : ""}{!why && tags.join(", ")}</span>
         </div>
         <div className="dc-actions"><span className="dc-price">{price}</span>{actions}</div>
       </div>

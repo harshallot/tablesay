@@ -262,11 +262,17 @@ const subset = (a: string[], b: string[]) => a.every((id) => b.includes(id));
 const turnsDown = (evidence: string) => /\b(?:neither|none|not those|something else|anything else|other)\b/i.test(evidence);
 
 function matchingTask(ctx: CompactContext, facts: { audiences: Audience[]; constraints: Constraint[] }, target: string[], dish: Dish) {
-  const matches = ctx.tasks.filter((t) =>
-    t.purpose === "suggest" && (t.status === "open" || t.status === "clarify") &&
-    (subset(target, t.audienceIds) || subset(t.audienceIds, target)) &&
-    (t.course === dish.course || isCandidate(facts, t, dish)),
-  );
+  const wholeTable = target.some((id) => facts.audiences.some((a) => a.id === id && a.relation.kind === "root"));
+  const matches = ctx.tasks.filter((t) => {
+    if (t.purpose !== "suggest" || (t.status !== "open" && t.status !== "clarify")) return false;
+    // Keep the existing course/candidate rule, including nested audience sets.
+    const covers = subset(t.audienceIds, target);
+    if ((covers || subset(target, t.audienceIds)) && (t.course === dish.course || isCandidate(facts, t, dish))) return true;
+    // A named order can satisfy a preference even outside the displayed course.
+    // A shared plate must still suit the request's diners.
+    return (wholeTable || covers) && matchScore(dish, t.prefs ?? {}) > 0 &&
+      eligible(dish, t.audienceIds, facts, { purpose: "suggest" }).ok;
+  });
   if (matches.length === 1) return matches[0].id;
   const preferred = matches.filter(({ prefs }) => matchScore(dish, prefs ?? {}) > 0);
   // If two requests still fit equally well, the dish goes in without closing either.
@@ -452,6 +458,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
 
   const otherGroup = (count: number) => audiences.find((a) => isOtherGroup(a, root, count));
   const restIds = new Map<number, string>();
+  const remainder = /\b(?:the others|the rest|everyone else)\b/i;
 
   // Audiences: edits keep every existing rule (dropping one is a relax, which the guest confirms); new groups get ids.
   for (const a of reply.audiences) {
@@ -481,7 +488,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     const relation: Audience["relation"] =
       a.relation === "partition" ? { kind: "partition", of: parents[0] ?? root } : { kind: a.relation as "subset" | "intersection", of: parents.length ? parents : [root] };
     // A follow-up may describe the same remainder under a fresh model ref.
-    if (a.count && isOtherGroup({ ...a, relation }, root, a.count) && /\b(?:others?|rest)\b/i.test(a.evidence)) {
+    if (a.count && isOtherGroup({ ...a, relation }, root, a.count) && /\b(?:others?|rest|everyone else)\b/i.test(a.evidence)) {
       const prior = otherGroup(a.count);
       if (prior) {
         refMap.set(a.ref, prior.id);
@@ -511,7 +518,17 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     }
   }
   if (out.dropped) intents.add("clarify");
-  const forIds = (c: StageAChange) => [...new Set(c.for.map(audienceId).filter((x): x is string => !!x))];
+  const forIds = (c: StageAChange) => {
+    const ids = [...new Set(c.for.map(audienceId).filter((x): x is string => !!x))];
+    // A model can name the remainder but omit its ref on the suggestion. Only
+    // repair that link when this clause names it and the group is unambiguous.
+    if (c.op === "suggest" && ids.every((id) => id === root) && remainder.test(c.evidence) && remainder.test(transcript)) {
+      const rest = reply.audiences.filter((a) => remainder.test(a.evidence) && a.relation !== "root")
+        .map((a) => audienceId(a.ref)).filter((id) => id && id !== root);
+      if (rest.length === 1 && rest[0]) return [rest[0]];
+    }
+    return ids;
+  };
   const depsOf = (c: StageAChange, ids: string[]) => deps(ids, c.dependsOn.map((r) => `c:${r}`).filter((x) => valid.some((v) => `c:${v.ref}` === x)));
 
   // "Two veg spring roll" names a dish; the "veg" in it is not a rule for the table. A diet restriction resting on

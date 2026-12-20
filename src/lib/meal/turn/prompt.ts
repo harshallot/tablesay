@@ -20,7 +20,8 @@ export const STAGE_A_FIELDS = `Field notes:
 - audiences: one entry per group mentioned. Use an id from CONTEXT for a group that exists; otherwise a new ref like new_veg. relation is partition (a split of a group, of = [that group]), subset (some of a group, of = [it]), intersection (in two groups, of = [both]) or root (the whole table).
 - rules: veg, jain, vegan, nonveg_ok (eats meat or fish), kids.
 - changes.op: order, set_qty, step, remove, replace, restrict, relax, suggest, decline, defer, more ("something different"), neither ("neither of those").
-- changes.for: audience ids or refs the change is for. Empty when nobody said.
+- changes.for: audience ids or refs the change is for. Empty only when nobody said.
+- "for the others", "the rest" and "everyone else" mean the remaining audience. Reuse its id or include it in audiences as a new partition of the table with no invented rules. Set changes.for to that id or ref, never leave it empty or use the whole table. Apply this to both orders and suggestions, only for the request those words describe.
 - A kind of dish asked for without naming one ("spicy starters", "something light", "ideas for the Jain pair") is op suggest, with course and taste. A taste is not a restriction.
 - "something with paneer" is op suggest with ingredient "paneer". Keep every taste and ingredient word the diner said.
 - "Neither of those", "not those", "anything else?" about suggestions already shown is op neither (or more), with targetRef set to that task's id from CONTEXT. Do not use suggest for it.

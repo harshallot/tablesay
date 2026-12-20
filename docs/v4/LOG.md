@@ -291,6 +291,12 @@ Known gaps:
 - DishExplainer now opens with the dish photo as a 140px header, reusing DishCard's `Photo` component, crop, radius and diet mark with no credit line; dishes with `hasPhoto` false show the illustrated plate placeholder. The photo fades in first (`de-photo`), then the `de-chip` / `de-grow` / `de-step` sequence; `prefers-reduced-motion` shows everything at once.
 - Updated canvas vs build screenshots at 375 × 812 for both explainer states: Mild and tangy (Dahi Batata Puri, with photo) and Spicy one (Mutton Rassa, hot with no photo, placeholder shown), SVG-wrapped under `docs/v4/img/task-6/compare-explainer/`. Lint, 400 tests (0 failed) and build passed, Node 24 locally.
 
+## 21 Dec 2026 · PR #16 · Stored taste estimates
+
+- Ran scripts/taste-profiles.ts once with Gemini in an isolated Tablesay preview build. All 133 dishes passed the strict Zod check, including every catalogue ID. The checked-in file contains only estimated scores from 0 to 3 and up to three approved taste words per dish.
+- DishExplainer and DishCompare now show those estimates. Spice still comes from the catalogue. No guest request triggers generation. Updated the old tests that inferred intensity from texture words and added schema and rendering tests.
+- Node 22 lint, 402 tests and both builds passed. Vercel keeps preview secrets on the deployment, so the generation ran there without exporting credentials. The combined preview check is recorded with #18.
+
 ## 21 Dec 2026 · Fix · Compare from speech and typing · [PR #17](https://github.com/harshallot/kesar-lantern-table/pull/17)
 
 - Stacked on PR #16 (`ui/compare-explainer`); merge #16 first. A language turn with intent `compare` resolving exactly two dishes now shows one DishCompare instead of two DishExplainers. If both dishes are visible in an open task, that task and its choose actions are used; otherwise a task-less compare carries the pair, the host Best-match verdict and two pick options (`c_cmp_<dish>`), and `validateProgram` checks the pair, statement name and pick ids exactly.
@@ -308,6 +314,12 @@ Known gaps:
 - Protein line hides when protein is under 2 g on every card surface: DishCard (visible and screen-reader text), the DishCompare protein row (row omitted when both are under 2 g, "—" for the low side otherwise) and the DishExplainer facts (serves text stays). At 2 g or more it still reads "About N g protein".
 - Not-on-menu alternatives now show as compact DishCards (thumbnail, name, price, +) instead of full cards, keeping the same `c_alt_<dish>` Add ids, ask-who behaviour and exact `validateProgram` checks. Each carries a host-written "Why I would pick it" line explaining the closeness from catalogue fields only ("Closest to a mango lassi: sweet and creamy." / "…sweet-sour and fruity."); the line rides in the host turn fact and stage B brief, so a model program cannot drop or replace it. A diet (Jain, vegan) is mentioned only when an audience at the table lives by that rule and the dish truly meets it.
 - [Screenshot](img/compare-fix/not-on-menu.svg) updated at 375 × 812 from a local harness: both compact cards fully visible with why lines and + buttons, Aam Panna with no protein line (dish photos do not load in the sandbox, so the photo boxes are blank). Lint, 415 tests (0 failed; 413 before + 2 new) and build passed, Node 24 locally. Live preview testing is left to the owner (Deployment Protection). Nothing was merged.
+
+## 21 Dec 2026 · PR #17 · Keep the remaining audience on a request
+
+- Stage A now assigns “for the others”, “the rest” and “everyone else” to the remaining group. When a suggestion names that group but loses its reference, the host can recover an unambiguous link. A matching ingredient or taste can fulfil a request for that audience or a whole-table order after eligibility checks. Ties stay open.
+- Compact alternatives now leave diet claims to the host reason even for screen readers. Kept the low-protein cutoff. The original #16 run lost the audience. The same two prompts passed on Vercel production v4 at 0c0feea and on the original #18 preview, so those runs did not establish a regression.
+- Node 22 lint, 419 tests and both builds passed. Added mocked turn and rendering coverage. See #18 for the final stacked preview check.
 
 ## 21 Dec 2026 · Task 6D (part) · StatusNotice and DietMix · [PR #18](https://github.com/harshallot/kesar-lantern-table/pull/18)
 
