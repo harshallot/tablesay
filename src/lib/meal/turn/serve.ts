@@ -280,6 +280,14 @@ function matchingTask(ctx: CompactContext, facts: { audiences: Audience[]; const
 }
 
 function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out: TurnResponse) {
+  // Stage A can echo the plural a guest used. Only canonicalise known
+  // catalogue courses so a saved DietMix follow-up matches the same menu.
+  const changes = reply.changes.map((c) => {
+    if (c.op !== "suggest" || !c.course) return c;
+    const course = c.course.trim().toLowerCase().replace(/^(starter|snack|main|bread|side|drink|bar|dessert)s$/, "$1");
+    return { ...c, course };
+  });
+  reply = { ...reply, changes };
   const ctx = env.context;
   const turnId = `turn_${env.eventId}`;
   const source = (evidence: string): Source => ({ kind: "model", turnId, evidence: evidence.slice(0, 200) });

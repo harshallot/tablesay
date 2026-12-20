@@ -414,3 +414,16 @@ test("headcount-only Skip opens ideas, and Skip after Change keeps existing task
   tapDm("skip");
   assert.deepEqual(getMeal().tasks.map(t => t.id), tasks);
 });
+
+test("plural starters survive No mushroom and Skip with four guests and no ordered dish", async () => {
+  start();
+  await say("We are four, suggest some starters for us.", {
+    ...suggest({ course: "starters", evidence: "suggest some starters for us" }), partyTotal: 4,
+  });
+  tapDm("avoid_mushroom");
+  assert.doesNotMatch(program(), /in your round/);
+  tapDm("skip");
+  assert.match(program(), /DishCard/);
+  assert.ok(!program().includes("mushroom-tikka"));
+  assert.deepEqual(getMeal().lines, []);
+});

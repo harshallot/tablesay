@@ -574,7 +574,8 @@ function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes:
   if (x.did === "browsed") return "Here are some different ones.";
   if (x.did === "noted") return tasks.some((t) => !t.pending) ? "Got it. Here's what's still open." : "Got it.";
   if (tasks.some((t) => !t.pending)) return tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.";
-  if ((x.response?.changes.length ?? 0) > 0) return "Got it. It's in your round.";
+  if (x.response?.changes.some(({ op }) => op.kind === "stage")) return "Got it. It's in your round.";
+  if (x.meal.pending.some((q) => q.kind === "diet_mix") || x.response?.changes.length) return "Got it.";
   return "What would you like?";
 }
 
