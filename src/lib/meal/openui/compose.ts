@@ -57,6 +57,11 @@ export function compose(b: Brief): string {
     }
     sections.push(name);
   }
+  if (b.compare) {
+    const [x, y] = b.compare.dishIds;
+    out.push(`compare = DishCompare("", ${list([q(x), q(y)])}, @Do(${q(b.compare.options[0])}), @Do(${q(b.compare.options[1])}))`);
+    sections.push("compare");
+  }
   for (const d of b.explain) {
     const name = `x_${sid(d)}`;
     out.push(`${name} = DishExplainer(${q(d)})`);

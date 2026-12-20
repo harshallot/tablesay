@@ -8,7 +8,7 @@ import { audienceRules, checkQty, eligible, isOtherGroup, matchScore, resolvePhr
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
-import type { BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
+import type { Audience, BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
 
 /** Statement and option ids must be plain identifiers. */
 export const sid = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -48,6 +48,8 @@ export interface Brief {
   notes: { id: string; reason: NoteReason }[];
   questions: { id: string; options: string[] }[];
   tasks: BriefTask[];
+  /** A compare with no task behind it (asked by speech or typing): exactly these two, the host's Best-match index (-1 for none), and the pick option ids. */
+  compare: { dishIds: [string, string]; best: number; options: [string, string] } | null;
   explain: string[];
   roundId: string | null;
   /** Every option id the host issued for this turn. */
@@ -77,7 +79,8 @@ export interface ViewInput {
   conflicts?: Change[];
   /** What the last tap did, for the waiter line. */
   did?: "added" | "changed" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
-  compare?: { taskId: string; dishIds: string[] } | null;
+  /** Compare these two: inside that task when both are visible in it, otherwise as a task-less compare staged for the whole table. */
+  compare?: { taskId?: string; dishIds: string[]; prefs?: { taste?: string; ingredient?: string } } | null;
   explain?: string[];
   /** How many dishes per task a model may choose among (the single arm picks from the whole eligible list). */
   offerMax?: number;
@@ -355,6 +358,60 @@ export function buildView(x: ViewInput): View {
     tasks.push({ taskId: t.id, collapsed: false, purpose: t.purpose, eligible: pool, scores, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
   }
 
+  // ---------- a compare with no task ----------
+  // Asked by speech or typing when no open task shows both dishes. A pick stages the dish for the whole
+  // table under the same audience and eligibility rules as ordering it by name: if it doesn't suit
+  // someone, the tap asks who it's for instead of staging it.
+  let compare: Brief["compare"] = null;
+  const asked = x.compare?.dishIds ?? [];
+  if (asked.length === 2 && asked[0] !== asked[1] && asked.every((d) => DISH_BY_ID[d]) && !tasks.some((t) => t.compare)) {
+    const root = m.audiences.find((a) => a.relation.kind === "root")?.id ?? "aud_table";
+    const pick = (dishId: string): string => {
+      const dish = DISH_BY_ID[dishId];
+      const id = `c_cmp_${sid(dishId)}`;
+      const verdict = eligible(dish, [root], m, { purpose: "stage" });
+      const qty = checkQty(dish, 1, m.party.total);
+      if (verdict.ok && qty.ok) return issue(id, { kind: "op", op: stage(dishId, 1, [root], id), label: "Add" });
+      const qid = `cmp_${sid(x.turnId)}_${sid(dishId)}`;
+      const createdAt = Math.max(0, ...m.pending.map((p) => p.createdAt)) + 1;
+      const askPending = (payload: Extract<OpBody, { kind: "askPending" }>["question"]["payload"]): BoundAction => ({
+        kind: "ops",
+        ops: [{ kind: "askPending", question: { id: qid, kind: payload.kind, payload, askedTurnId: x.turnId, createdAt } }],
+        label: "Add",
+      });
+      if (!verdict.ok && verdict.problem === "diet") {
+        const fits = m.audiences.filter((a) => a.relation.kind !== "root" && eligible(dish, [a.id], m, { purpose: "stage" }).ok).map((a) => a.id);
+        const partitions = m.audiences.filter((a) => a.relation.kind === "partition" && a.relation.of === root);
+        const parts = partitions.length ? partitions : m.audiences.filter((a) => a.relation.kind === "subset" && a.relation.of.length === 1 && a.relation.of[0] === root && a.rules.some((r) => r !== "nonveg_ok"));
+        const named = parts.reduce((n, a) => n + (a.count ?? NaN), 0);
+        const others = m.party.total !== null && parts.length && Number.isFinite(named) && m.party.total - named > 0 ? m.party.total - named : 0;
+        let rest: Change | undefined;
+        if (others && !m.audiences.some((a) => isOtherGroup(a, root, others))) {
+          const restId = `aud_others_${others}`;
+          const audience: Audience = { id: restId, count: others, relation: { kind: "partition", of: root }, rules: [], source: guest };
+          rest = { id: `${qid}:others`, op: { kind: "audience", audience }, refs: [restId, root], dependsOn: [], evidence: "" };
+          fits.push(restId);
+        }
+        if (fits.length) {
+          const line: Change = { id: qid, op: stage(dishId, 1, [], id), refs: [dishId], dependsOn: [], evidence: "" };
+          return issue(id, askPending({ id: qid, kind: "which_audience", phrase: dish.name, dishId, qty: 1, options: fits, line, ...(rest ? { rest } : {}) }));
+        }
+      }
+      const problem = verdict.ok ? "qty" : verdict.problem;
+      return issue(id, askPending({ id: qid, kind: "refused", phrase: dish.name, dishId, problem, audienceId: verdict.ok ? null : verdict.audienceId ?? null }));
+    };
+    const options: [string, string] = [pick(asked[0]), pick(asked[1])];
+    // Best match only against prefs stated this turn; no prefs, no badge.
+    const prefs = x.compare?.prefs;
+    const hasPrefs = !!(prefs && (prefs.taste?.trim() || prefs.ingredient?.trim()));
+    const scores = asked.map((d) => (hasPrefs ? matchScore(DISH_BY_ID[d], prefs) : 0));
+    const bestScore = Math.max(...scores);
+    const best = hasPrefs && bestScore > 0 && scores.filter((s) => s === bestScore).length === 1 && DISH_BY_ID[asked[scores.indexOf(bestScore)]].available
+      ? scores.indexOf(bestScore) : -1;
+    compare = { dishIds: [asked[0], asked[1]], best, options };
+    facts.compare = { kind: "compare", dishIds: [...asked], best, ...(hasPrefs ? { prefs } : {}) };
+  }
+
   // ---------- holds, the round ----------
   const holds = m.holds.filter((h) => !h.releasedAt).map((h) => h.id);
   const live = m.lines.filter((l) => l.roundId === draft);
@@ -367,7 +424,7 @@ export function buildView(x: ViewInput): View {
   }
   const line = waiterLine(x, tasks, questions.length, notes);
   return {
-    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
+    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
     actionMap,
     facts,
     taskWrites,

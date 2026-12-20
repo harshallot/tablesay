@@ -69,6 +69,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   const questions = new Map(brief.questions.map((q) => [q.id, q]));
   const notes = new Map(brief.notes.map((n) => [n.id, n]));
   let summaries = false;
+  let shownCompare = false;
   let voice = false;
   const shownTasks = new Set<string>();
   const shownQuestions = new Set<string>();
@@ -133,11 +134,23 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "DishCompare": {
+        if (p.taskId === "") {
+          // A task-less compare: exactly the pair the guest asked about, the host's pick options, named "compare".
+          const c = brief.compare;
+          const ids = p.dishIds;
+          if (!c || shownCompare || !Array.isArray(ids) || ids.length !== 2 || ids[0] !== c.dishIds[0] || ids[1] !== c.dishIds[1]) return { ok: false, why: "dish" };
+          if (n.statementId !== "compare") return { ok: false, why: "name" };
+          if (doId(p.chooseA) !== c.options[0] || doId(p.chooseB) !== c.options[1]) return { ok: false, why: "option" };
+          shownCompare = true;
+          break;
+        }
         const t = tasks.get(String(p.taskId));
         const ids = p.dishIds;
         if (!t || t.collapsed || shownTasks.size || t.taskId !== brief.focus || !Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1] || ids.some((d) => !t.eligible.includes(String(d)))) return { ok: false, why: "dish" };
         if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
         if (doId(p.chooseA) !== chooseId(t.taskId, String(ids[0])) || doId(p.chooseB) !== chooseId(t.taskId, String(ids[1]))) return { ok: false, why: "option" };
+        if (t.compare && (ids[0] !== t.compare[0] || ids[1] !== t.compare[1])) return { ok: false, why: "dish" };
+        shownCompare = true;
         shownTasks.add(t.taskId);
         break;
       }
@@ -151,6 +164,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   }
   if ((brief.openTasks.length && !summaries) || (brief.notes.length && !voice)) return { ok: false, why: "host_missing" };
   for (const t of brief.tasks) if (!t.collapsed && !shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
+  // A compare the guest asked for is never left off the screen, in a task or task-less.
+  if ((brief.compare || brief.tasks.some((t) => t.compare)) && !shownCompare) return { ok: false, why: "host_missing", detail: "compare" };
   // A question the guest has to answer, or a hold on the order, is never left off the screen.
   for (const x of brief.questions) if (!shownQuestions.has(x.id)) return { ok: false, why: "host_missing", detail: x.id };
   for (const h of brief.holds) if (!shownHolds.has(h)) return { ok: false, why: "host_missing", detail: h };

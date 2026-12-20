@@ -197,15 +197,20 @@ const DishCompare = defineComponent({
   props: DishCompareProps,
   component: function DishCompareView({ props }) {
     const trigger = useTriggerAction();
-    const task = useMeal((m) => m.tasks.find((t) => t.id === props.taskId));
+    const t = useTurn();
+    const task = useMeal((m) => (props.taskId ? m.tasks.find((x) => x.id === props.taskId) : undefined));
     const lines = useMeal((m) => m.lines);
     const ds = props.dishIds.map((id) => DISH_BY_ID[id]).filter(Boolean);
     if (ds.length !== 2) return null;
     const dishes = ds as [Dish, Dish];
+    const fact = t?.turn.facts?.compare;
+    const host = !props.taskId && fact?.kind === "compare" && fact.dishIds.join() === props.dishIds.join() ? fact : undefined;
     return (
       <DishCompareFace
         dishes={dishes}
         task={task}
+        bestIndex={host?.best}
+        prefs={host?.prefs}
         chosen={chosenCompareIndex(dishes, task, lines)}
         onChoose={[compareChoose(dishes[0], props.chooseA, trigger), compareChoose(dishes[1], props.chooseB, trigger)]}
       />

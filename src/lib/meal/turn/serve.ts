@@ -121,6 +121,8 @@ export interface TurnResponse {
   provenance: { a: { model: string; ms: number; tokens?: Tokens }; compose?: ComposeMode };
   /** Dishes the guest asked about or wants compared, resolved from the reply by the catalogue. At most two. */
   focus?: string[];
+  /** Taste/ingredient prefs the guest stated this turn, for scoring a compare's Best match. Absent when none were stated. */
+  prefs?: { taste?: string; ingredient?: string };
   /** The single arm only: the program written in the same call, its task refs already rewritten to minted ids. Checked on the phone like any other. */
   program?: string | null;
   /** Evaluation builds only: the provider's error message (never guest data). */
@@ -625,6 +627,8 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   if (out.changes.some(({ op }) => op.kind === "browse" && op.reject.length)) out.ack = "Sure, let me find some other ideas.";
   else if (out.changes.some(({ op }) => op.kind === "decline")) out.ack = "Of course, we can leave those for now.";
   out.intents = [...intents];
+  const turnPrefs = Object.assign({}, ...valid.map(preferences));
+  if (Object.keys(turnPrefs).length) out.prefs = turnPrefs;
   // "What is the paneer tikka?", "how does it compare with the kebab?": the dishes the reply names, by the catalogue.
   if (intents.has("explain") || intents.has("compare")) {
     const words = [reply.next.focus, ...reply.unresolved, ...reply.changes.map((c) => c.phrase)].filter((w): w is string => !!w);

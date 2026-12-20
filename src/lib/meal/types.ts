@@ -114,6 +114,8 @@ export interface Turn {
 
 export type TurnFact =
   | { kind: "added"; taskId: string; lineId: string }
+  /** A task-less compare the guest asked for by speech or typing: the host's Best-match verdict (-1 for none) and the turn's prefs it scored against. */
+  | { kind: "compare"; dishIds: string[]; best: number; prefs?: { taste?: string; ingredient?: string } }
   | { kind: "question"; prompt: string }
   | { kind: "note"; text: string }
   | { kind: "heard"; transcript: string; items: string[]; source: "voice" | "text" };

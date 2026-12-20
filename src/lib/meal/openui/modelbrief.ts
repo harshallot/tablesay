@@ -32,6 +32,7 @@ export function modelBrief(b: Brief, m: Meal): ModelBrief {
         options: t.options,
       };
     }),
+    compare: b.compare ? { dishIds: [...b.compare.dishIds], choose: [...b.compare.options] } : null,
     explain: b.explain,
   };
 }
@@ -78,7 +79,7 @@ export function programVisible(src: string): Map<string, string[]> {
     if (!isEl(s)) continue;
     const taskId = String(s.props.taskId ?? "");
     if (s.typeName === "DietMix") out.set(taskId, (Array.isArray(s.props.cards) ? s.props.cards : []).filter(isEl).map((c) => String(c.props.dishId)));
-    if (s.typeName === "DishCompare") out.set(taskId, (Array.isArray(s.props.dishIds) ? s.props.dishIds : []).map(String));
+    if (s.typeName === "DishCompare" && taskId) out.set(taskId, (Array.isArray(s.props.dishIds) ? s.props.dishIds : []).map(String));
   }
   return out;
 }

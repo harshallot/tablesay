@@ -63,8 +63,9 @@ const SPICE_RANK: Record<Dish["spice"], number> = { none: 0, mild: 1, medium: 2,
 
 type Row = { label: string; values: [string, string]; better: number };
 
-function compareRows(a: Dish, b: Dish, task?: Task): Row[] {
-  const taste = typeof task?.prefs.taste === "string" ? task.prefs.taste.trim().toLowerCase() : "";
+function compareRows(a: Dish, b: Dish, task?: Task, prefs?: { taste?: string; ingredient?: string }): Row[] {
+  const stated = prefs?.taste ?? task?.prefs.taste;
+  const taste = typeof stated === "string" ? stated.trim().toLowerCase() : "";
   const rows: Row[] = [];
   if (a.spice !== "n/a" || b.spice !== "n/a") {
     // A tick only when the guest asked for mild and one dish is plainly milder.
@@ -83,18 +84,21 @@ function compareRows(a: Dish, b: Dish, task?: Task): Row[] {
   return rows;
 }
 
-export function DishCompareFace({ dishes, task, chosen, onChoose }: {
+export function DishCompareFace({ dishes, task, chosen, onChoose, bestIndex, prefs }: {
   dishes: [Dish, Dish];
   task?: Task;
   chosen: number;
   onChoose: [() => void, () => void];
+  /** Host-computed Best match for a task-less compare, scored only against prefs stated that turn. */
+  bestIndex?: number;
+  prefs?: { taste?: string; ingredient?: string };
 }) {
-  const best = chosen === -1 ? bestCompareIndex(dishes, task) : -1;
-  const rows = compareRows(dishes[0], dishes[1], task);
+  const best = chosen === -1 ? bestIndex ?? bestCompareIndex(dishes, task) : -1;
+  const rows = compareRows(dishes[0], dishes[1], task, prefs);
   const verdict = chosen !== -1
     ? `${dishes[chosen].name} is in your round.`
     : best !== -1
-      ? `Best match for you: ${cardReason(dishes[best], task?.prefs)}`
+      ? `Best match for you: ${cardReason(dishes[best], prefs ?? task?.prefs)}`
       : null;
   return (
     <section className="cp-compare" aria-label={`Compare ${dishes[0].name} and ${dishes[1].name}`}>

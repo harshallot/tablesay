@@ -308,10 +308,21 @@ export async function sendTurn(
   return { turnId, response: r, applied, held: 0, timing };
 }
 
-/** A language turn that asked what a dish is, or to compare two, shows them; the dishes come from the reply's checked focus. */
-function focusOf(r: TurnResponse): Pick<ViewInput, "explain"> {
-  const ids = (r.focus ?? []).slice(0, 2);
-  return ids.length && (r.intents.includes("explain") || r.intents.includes("compare")) ? { explain: ids } : {};
+/**
+ * A language turn that asked what a dish is, or to compare two, shows them; the dishes come from the
+ * reply's checked focus. A compare of exactly two dishes is one DishCompare: inside an open task when
+ * both dishes are visible in it, otherwise task-less, staged for the whole table on a pick.
+ */
+function focusOf(r: TurnResponse): Pick<ViewInput, "explain" | "compare"> {
+  const ids = [...new Set(r.focus ?? [])].slice(0, 2);
+  if (r.intents.includes("compare") && ids.length === 2) {
+    const prefs = r.prefs ?? Object.assign({}, ...r.changes.flatMap((c) =>
+      c.op.kind === "openTask" ? [c.op.task.prefs] : c.op.kind === "updatePrefs" ? [c.op.prefs] : []));
+    const task = getMeal().tasks.find((t) =>
+      (t.status === "open" || t.status === "clarify") && t.visible?.page === t.page && ids.every((id) => t.visible!.ids.includes(id)));
+    return { compare: { ...(task ? { taskId: task.id } : {}), dishIds: ids, ...(Object.keys(prefs).length ? { prefs } : {}) } };
+  }
+  return ids.length && r.intents.includes("explain") ? { explain: ids } : {};
 }
 
 const heldResponses = new Map<string, TurnResponse>();
