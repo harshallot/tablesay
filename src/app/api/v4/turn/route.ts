@@ -102,7 +102,8 @@ export async function POST(req: Request) {
         const ms = Date.now() - t0;
         if (req.signal?.aborted) return { ok: false, reason: "cancelled", ms };
         if (ctrl.signal.aborted) return { ok: false, reason: "timeout", ms };
-        return { ok: false, reason: status === 429 ? "quota" : "provider", ms };
+        const detail = evalOn() ? `${status ?? "network"} ${String((e as Error).message ?? "").slice(0, 300)}` : undefined;
+        return { ok: false, reason: status === 429 ? "quota" : "provider", ms, ...(detail ? { detail } : {}) };
       } finally {
         clearTimeout(timer);
         req.signal?.removeEventListener("abort", stop);

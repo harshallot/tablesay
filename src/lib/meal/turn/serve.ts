@@ -109,6 +109,8 @@ export interface TurnResponse {
   /** Changes the reply proposed that broke their op's rules and were left out. */
   dropped?: number;
   provenance: { a: { model: string; ms: number } };
+  /** Evaluation builds only: the provider's error message (never guest data). */
+  detail?: string;
   /** Evaluation builds only: the parsed stage A reply, for recordings. Never logged. */
   stageA?: StageAReply;
 }
@@ -118,7 +120,7 @@ export interface StageACall {
   user: string;
   audio: Uint8Array | null;
 }
-export type StageAResult = { ok: true; raw: string; ms: number } | { ok: false; reason: "timeout" | "provider" | "quota" | "cancelled"; ms: number };
+export type StageAResult = { ok: true; raw: string; ms: number } | { ok: false; reason: "timeout" | "provider" | "quota" | "cancelled"; ms: number; detail?: string };
 export interface ServeDeps {
   callA: (c: StageACall) => Promise<StageAResult>;
   model: string;
@@ -158,7 +160,7 @@ export async function serveTurn(raw: unknown, audio: Uint8Array | null, deps: Se
   if (typed !== null && notEnglish(typed)) return { http: 200, body: { ...baseResponse(env, deps.model, 0), status: "unclear", transcript: typed, reason: "not_english" } };
 
   const call = await deps.callA({ system: STAGE_A_INSTRUCTION, user: stageAMessage(env.context, typed), audio });
-  if (!call.ok) return { http: call.reason === "cancelled" ? 499 : 200, body: { ...baseResponse(env, deps.model, call.ms), status: "error", reason: call.reason } };
+  if (!call.ok) return { http: call.reason === "cancelled" ? 499 : 200, body: { ...baseResponse(env, deps.model, call.ms), status: "error", reason: call.reason, ...(deps.debug && call.detail ? { detail: call.detail } : {}) } };
   const reply = readStageA(call.raw);
   const out = baseResponse(env, deps.model, call.ms);
   if (!reply) return { http: 200, body: { ...out, status: "error", reason: "unreadable" } };

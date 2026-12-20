@@ -36,7 +36,7 @@ async function runOne(c: EvalCase, mode: "typed" | "voice", seq: number): Promis
     }
     const body = await res.json().catch(() => null);
     const wall = Math.round(performance.now() - t0);
-    return { k: c.key, m: mode, h: res.status, ms: body?.provenance?.a?.ms ?? wall, r: body?.stageA ? JSON.stringify(body.stageA) : null, ...(body?.error || body?.reason ? { e: body.error ?? body.reason } : {}), ...(body?.status && !body?.stageA ? { e: `${body.status}${body.reason ? `:${body.reason}` : ""}` } : {}) };
+    return { k: c.key, m: mode, h: res.status, ms: body?.provenance?.a?.ms ?? wall, r: body?.stageA ? JSON.stringify(body.stageA) : null, ...(body?.error || body?.reason ? { e: body.error ?? body.reason } : {}), ...(body?.status && !body?.stageA ? { e: `${body.status}${body.reason ? `:${body.reason}` : ""}${body.detail ? ` ${body.detail}` : ""}` } : {}) };
   } catch (e) {
     return { k: c.key, m: mode, h: 0, ms: null, r: null, e: String((e as Error).message).slice(0, 80) };
   }
