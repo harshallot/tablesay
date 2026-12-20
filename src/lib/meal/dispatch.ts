@@ -69,9 +69,11 @@ export interface TurnTiming {
   /** The model's program as it came, and the spliced one that was checked (evaluation only). */
   modelProgram?: string | null;
   /** A stage B program that came after the budget (evaluation builds let the call run on). */
-  late?: { ms: number; program: string | null; valid: boolean | null };
+  late?: { ms: number; program: string | null; valid: boolean | null; reason?: string };
   /** Spoken turns: from "Looks right" to the composed screen. */
   afterConfirmMs?: number;
+  /** Evaluation builds: settles once a late stage B reply has been recorded. */
+  settled?: Promise<void>;
 }
 const timings: TurnTiming[] = [];
 export const __timings = () => timings;
@@ -163,10 +165,11 @@ function stageBFetcher(t: TurnTiming): (view: View) => Promise<Program> {
         done = true;
         if (!evalBuild()) ctrl.abort();
         else
-          void call
+          t.settled = call
             .then((r) => {
               const spliced = r.program ? spliceHost(r.program, view.brief) : null;
               t.late = { ms: Date.now() - t0, program: r.program, valid: spliced ? validateProgram(spliced, view.brief).ok : r.program ? false : null };
+              if (r.reason) t.late = { ...t.late, reason: r.reason } as TurnTiming["late"];
             })
             .catch(() => {});
         resolve({ program: null, reason: "timeout" });

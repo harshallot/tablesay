@@ -26,7 +26,7 @@ export interface StepRecord {
   src?: "composer" | "model";
   fb?: string;
   tok?: { a?: [number, number]; b?: [number, number] };
-  late?: { ms: number; valid: boolean | null };
+  late?: { ms: number; valid: boolean | null; reason?: string; raw?: string | null };
   /** Dishes on screen that don't suit their task's group, and ones the model's own program tried to show. */
   wrongShown: number;
   wrongTried: number;
@@ -118,6 +118,8 @@ export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "
       await confirmHeard("q_heard_yes");
       t = __timings().find((x) => x.turnId === t.turnId) ?? t;
     }
+    // A late stage B reply is recorded before moving on, so the next call never overlaps it.
+    if (t.settled) await Promise.race([t.settled, new Promise((res) => setTimeout(res, 9000))]);
     const m = getMeal();
     steps.push({
       i,
@@ -132,7 +134,7 @@ export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "
       src: t.source,
       ...(t.fallback ? { fb: t.fallback } : {}),
       tok: { a: pair(t.tokens.a), b: pair(t.tokens.b) },
-      ...(t.late ? { late: { ms: t.late.ms, valid: t.late.valid } } : {}),
+      ...(t.late ? { late: { ms: t.late.ms, valid: t.late.valid, ...(t.late.reason ? { reason: t.late.reason } : {}), raw: t.late.program } } : {}),
       wrongShown: wrongIn(activeTurn(m)?.program, m),
       wrongTried: wrongIn(t.modelProgram, m),
       reply: r.response?.stageA ? minifyReply(r.response.stageA, audio ? null : step.say) : null,
