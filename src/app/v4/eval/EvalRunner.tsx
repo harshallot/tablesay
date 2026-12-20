@@ -18,12 +18,14 @@ function envelope(c: EvalCase, seq: number, input: unknown) {
   return { contractVersion: 1, eventId: `eval_${crypto.randomUUID()}`, mealId: "meal_eval", baseRev: 0, seq, menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en", input, context: c.context() };
 }
 
+let schemaHeader: Record<string, string> = {};
+
 async function runOne(c: EvalCase, mode: "typed" | "voice", seq: number): Promise<Line> {
   const t0 = performance.now();
   try {
     let res: Response;
     if (mode === "typed") {
-      res = await fetch("/api/v4/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(envelope(c, seq, { text: c.text })) });
+      res = await fetch("/api/v4/turn", { method: "POST", headers: { "content-type": "application/json", ...schemaHeader }, body: JSON.stringify(envelope(c, seq, { text: c.text })) });
     } else {
       const clips = await loadAudio(c.group);
       const b64 = clips[c.key];
@@ -32,7 +34,7 @@ async function runOne(c: EvalCase, mode: "typed" | "voice", seq: number): Promis
       const form = new FormData();
       form.set("envelope", JSON.stringify(envelope(c, seq, { audio: true })));
       form.set("audio", new Blob([bytes], { type: "audio/wav" }), "clip.wav");
-      res = await fetch("/api/v4/turn", { method: "POST", body: form });
+      res = await fetch("/api/v4/turn", { method: "POST", body: form, headers: schemaHeader });
     }
     const body = await res.json().catch(() => null);
     const wall = Math.round(performance.now() - t0);
@@ -52,6 +54,7 @@ export default function EvalRunner() {
     if (p.get("run") !== "1" || started.current) return;
     started.current = true;
     const mode = p.get("mode") === "voice" ? "voice" : "typed";
+    if (p.get("schema") === "off") schemaHeader = { "x-eval-schema": "off" };
     const group = p.get("group");
     const keys = p.get("keys")?.split(",");
     const list = CASES.filter((c) => (mode === "voice" ? c.voice : c.typed !== false) && (!group || c.group === group) && (!keys || keys.includes(c.key)));

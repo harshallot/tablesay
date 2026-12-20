@@ -79,7 +79,8 @@ export async function POST(req: Request) {
           baseURL: process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/",
           maxRetries: 0,
         });
-        const schemaOff = /^off$/i.test(process.env.GEMINI_VOICE_SCHEMA ?? "");
+        // Evaluation builds may ask for JSON mode without the schema, to compare the two.
+        const schemaOff = /^off$/i.test(process.env.GEMINI_VOICE_SCHEMA ?? "") || (evalOn() && req.headers.get("x-eval-schema") === "off");
         const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [{ type: "text", text: c.user }];
         if (c.audio) content.push({ type: "input_audio", input_audio: { data: Buffer.from(c.audio).toString("base64"), format: "wav" } });
         const res = await client.chat.completions.create(

@@ -92,7 +92,11 @@ export const StageAReply = z.object({
   changes: z.array(BaseChange).max(12),
   intents: z.array(z.enum(INTENTS)).max(4),
   unresolved: z.array(text(80)).max(6),
-  conflict: z.object({ about: text(80), claims: z.array(text(120)).min(2).max(4) }).nullable(),
+  // The provider always sends this object; "no conflict" is a null topic or fewer than two claims.
+  conflict: z
+    .object({ about: text(80).nullable(), claims: z.array(text(120)).max(4) })
+    .nullable()
+    .transform((c) => (c && c.about && c.claims.length >= 2 ? { about: c.about, claims: c.claims } : null)),
   next: z.object({ focus: text(60).nullable(), decision: text(80).nullable() }),
 });
 export type StageAReply = z.infer<typeof StageAReply>;
@@ -167,10 +171,11 @@ export const STAGE_A_JSON_SCHEMA = {
     intents: arr(strEnum(INTENTS), 4),
     unresolved: arr({ type: "string" }, 6),
     conflict: {
-      type: ["object", "null"],
+      type: "object",
       additionalProperties: false,
       required: ["about", "claims"],
-      properties: { about: { type: "string" }, claims: arr({ type: "string" }, 4) },
+      description: "When speakers disagree: what about, and each claim. Otherwise about is null and claims is empty.",
+      properties: { about: nul("string"), claims: arr({ type: "string" }, 4) },
     },
     next: {
       type: "object",
