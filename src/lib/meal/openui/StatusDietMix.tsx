@@ -1,9 +1,8 @@
 // StatusNotice and DietMix faces, matched to docs/v4/codex/canvas/StatusNotice.dc.html and
-// DietMix.dc.html within what the existing props and store can carry. The canvas StatusNotice
-// kinds sent/waiter/unavailable/info and its action buttons have no host input here (a hold id
-// is the only prop), and the canvas DietMix counts editor (steppers, allergy chips, Done/Change)
-// has no counts or confirm/edit actions in DietMixProps, so neither is faked: see the PR notes.
-// Everything shown is host data from the meal; no model prose.
+// DietMix.dc.html. The canvas StatusNotice kinds sent/waiter/unavailable/info and its action
+// buttons have no host input here (a hold id is the only prop), so they are not faked. DietMix
+// carries both the task section and the "Who eats what" elicitation editor (host-issued action
+// ids in optionIds). Everything shown is host data from the meal; no model prose.
 import type { ReactNode } from "react";
 import type { Hold, Rule } from "../types";
 
@@ -117,8 +116,7 @@ export function dietLineFor(rules: Rule[]): string {
 /**
  * One task's section in the canvas DietMix visual language: Varela heading with diet marks, a
  * diet line, an allergy line in red when the table has one, the task's cards and its option
- * chips. The canvas counts editor itself is not carried by DietMixProps and is not faked.
- * With no heading it is the task-less closest-alternatives section.
+ * chips. With no heading it is the task-less closest-alternatives section.
  */
 export function DietMixFace({ heading, ariaLabel, marks, dietLine, allergyLine, cards, options }: {
   heading?: string;
@@ -145,6 +143,113 @@ export function DietMixFace({ heading, ariaLabel, marks, dietLine, allergyLine, 
       )}
       {cards}
       {options}
+    </section>
+  );
+}
+
+// ---------- DietMix elicitation: "Who eats what" ----------
+// Matched to DietMix.dc.html / DietMixStates.dc.html. Counts, status and allergy state are host
+// data from the meal; every button fires a host-issued action id through the dispatcher.
+import { ALLERGY_OPTIONS, allergySummary, dietStatus, dietSummary, type DietCounts, type DietRowKey } from "../dietmix";
+import type { Constraint } from "../types";
+
+const ROW_DEF: Record<DietRowKey, { label: string; sub: string; mark: DietMark; parent?: string }> = {
+  veg: { label: "Veg", sub: "No meat, fish or egg", mark: "veg" },
+  jain: { label: "Jain", sub: "No onion, garlic or root veg", mark: "jain", parent: "veg" },
+  vegan: { label: "Vegan", sub: "No dairy, ghee or honey", mark: "vegan", parent: "veg" },
+  nonveg: { label: "Non-veg", sub: "Chicken, mutton, fish, egg", mark: "nonveg" },
+};
+
+export function DietEditorFace({ counts, total, rows, constraints, note, confirmed, actionIds, onAction }: {
+  counts: DietCounts;
+  total: number | null;
+  rows: ("jain" | "vegan")[];
+  constraints: Constraint[];
+  note?: string;
+  confirmed?: boolean;
+  /** Host-issued ids by suffix: veg_dec, veg_inc, jain_dec, ..., allergy_peanut, done, change. */
+  actionIds: Record<string, string>;
+  onAction: (id: string) => void;
+}) {
+  const allergy = allergySummary(constraints);
+  if (confirmed) {
+    return (
+      <section className="dm-confirmed ms-rise" aria-label="Who eats what">
+        <span aria-hidden="true" className="dm-check ms-pop">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path className="ms-draw" d="M5 12l5 5 9-10" /></svg>
+        </span>
+        <span className="dm-confirmed-text">
+          <span className="dm-confirmed-kicker">Who eats what</span>
+          <strong>{dietSummary(counts)}</strong>
+          {allergy && <span className="dm-allergy">{allergy}</span>}
+        </span>
+        <button type="button" className="dm-change" onClick={() => actionIds.change && onAction(actionIds.change)}>Change</button>
+      </section>
+    );
+  }
+  const status = dietStatus(counts, total, note);
+  const keys: DietRowKey[] = ["veg", ...rows, "nonveg"];
+  const subsetSum = counts.jain + counts.vegan;
+  const on = new Set(constraints.filter((c) => c.type === "allergy" && c.subject === "meal").map((c) => String(c.value)));
+  return (
+    <section className="dm-editor" aria-label="Who eats what">
+      <div>
+        <h3 className="dm-question">Who eats what?</h3>
+        <div role="status" className={`dm-status${status.tooMany ? " dm-status-over" : status.ok ? " dm-status-ok" : ""}`}>
+          {status.ok && (
+            <span aria-hidden="true" className="dm-check dm-check-sm dm-cheer">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path className="ms-draw" d="M5 12l5 5 9-10" /></svg>
+            </span>
+          )}
+          {status.text}
+        </div>
+      </div>
+      <div className="dm-rows">
+        {keys.map((key) => {
+          const def = ROW_DEF[key];
+          const isSub = !!def.parent;
+          const atCap = isSub && subsetSum >= counts.veg;
+          return (
+            <div key={key} className={`dm-row${isSub ? " dm-row-sub dm-sub" : ""}`}>
+              <DietMarkIcon mark={def.mark} />
+              <span className="dm-row-text">
+                <span className="dm-row-label">
+                  {def.label}
+                  {isSub && <span className="dm-of">of the {def.parent}</span>}
+                </span>
+                <span className="dm-row-subtext">{def.sub}</span>
+              </span>
+              <span className="dm-stepper">
+                <button type="button" aria-label={`One fewer ${def.label}`} disabled={counts[key] === 0}
+                  onClick={() => actionIds[`${key}_dec`] && onAction(actionIds[`${key}_dec`])}>−</button>
+                <span className="dm-count" aria-label={`${counts[key]} ${def.label}`}>{counts[key]}</span>
+                <button type="button" aria-label={`One more ${def.label}`} disabled={atCap}
+                  onClick={() => actionIds[`${key}_inc`] && onAction(actionIds[`${key}_inc`])}>+</button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div>
+        <div className="dm-allergy-q">Any allergies?</div>
+        <div className="dm-allergy-chips">
+          {ALLERGY_OPTIONS.map((opt) => {
+            const active = on.has(opt.value);
+            return (
+              <button key={opt.value} type="button" aria-pressed={active}
+                className={`dm-allergy-chip${active ? " dm-allergy-on ms-pop" : ""}`}
+                onClick={() => actionIds[`allergy_${opt.value}`] && onAction(actionIds[`allergy_${opt.value}`])}>
+                {active && (
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" /></svg>
+                )}
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <button type="button" className="dm-done" disabled={!status.ok}
+        onClick={() => actionIds.done && onAction(actionIds.done)}>Done</button>
     </section>
   );
 }

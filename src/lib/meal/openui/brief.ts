@@ -9,6 +9,7 @@ import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
 import type { Audience, BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
+import { ALLERGY_OPTIONS, allergyToggleOp, allergyValues, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
 
 /** Statement and option ids must be plain identifiers. */
 export const sid = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -53,6 +54,8 @@ export interface Brief {
   /** Asked about a dish that is not on the menu: the closest real alternatives (at most two) and their Add option ids. */
   notOnMenu: { phrase: string; dishIds: string[]; options: string[]; why: string[] } | null;
   explain: string[];
+  /** The DietMix editor or confirmed summary, host-written: its exact option ids in order. */
+  dietMix: { questionId: string; confirmed: boolean; options: string[] } | null;
   roundId: string | null;
   /** Every option id the host issued for this turn. */
   options: string[];
@@ -327,6 +330,20 @@ export function buildView(x: ViewInput): View {
         ]);
         break;
       }
+      case "diet_mix":
+        break; // Its own host section below, never ChoiceChips.
+      case "spice_level": {
+        const counts = dietCounts(m.audiences);
+        ask(qid, "How spicy should it be?", (["mild", "medium", "hot"] as const).map((level, i) => [
+          `${qid}_${i}`,
+          {
+            kind: "ops",
+            ops: [heatOp(level, guest), ...dietTaskOps(counts, { ...q.next, spice: level }, `task_dietmix_${sid(q.id)}`)],
+            label: level[0].toUpperCase() + level.slice(1),
+          } as BoundAction,
+        ]), "How spicy should it be?");
+        break;
+      }
       case "coverage":
         ask(qid, `I want to be sure about “${q.terms.slice(0, 3).join(", ")}”. Could you say it another way, or tell your server?`, [[`${qid}_edit`, { kind: "shell", control: "edit", label: "Say it another way" }]], "Clarify your request");
         break;
@@ -436,6 +453,67 @@ export function buildView(x: ViewInput): View {
     note("missing", notOnMenuLine(x.notOnMenu.phrase, dishIds.length > 0));
   }
 
+  // ---------- DietMix elicitation ----------
+  // The editor (or its confirmed summary) is a host section: every stepper, allergy chip, Done
+  // and Change id is issued here from the meal as it is, and validateProgram checks them exactly.
+  let dietMix: Brief["dietMix"] = null;
+  const dietPending = pending.find((q) => q.payload.kind === "diet_mix");
+  if (dietPending && dietPending.payload.kind === "diet_mix") {
+    const q = dietPending.payload;
+    const counts = dietCounts(m.audiences);
+    const prefix = `dm_${sid(q.id)}`;
+    const options: string[] = [];
+    if (q.confirmed) {
+      const reopen: OpBody[] = [
+        { kind: "resolvePending", id: q.id },
+        { kind: "askPending", question: { id: q.id, kind: "diet_mix", payload: { ...q, confirmed: false, note: undefined }, askedTurnId: x.turnId, createdAt: dietPending.createdAt } },
+      ];
+      options.push(issue(`${prefix}_change`, { kind: "ops", ops: reopen, label: "Change" }));
+    } else {
+      const rows: DietRowKey[] = ["veg", ...q.rows, "nonveg"];
+      for (const key of rows) {
+        for (const [suffix, delta] of [["dec", -1], ["inc", 1]] as const) {
+          const ops = stepperOps(counts, key, delta, guest);
+          options.push(issue(`${prefix}_${key}_${suffix}`, {
+            kind: "ops",
+            ops: ops.length ? ops : [{ kind: "audience", audience: m.audiences.find((a) => a.id === `aud_${key === "nonveg" ? "nonveg" : key}`) ?? { id: `aud_${key}`, count: 0, relation: key === "jain" || key === "vegan" ? { kind: "subset", of: ["aud_veg"] } : { kind: "partition", of: "aud_table" }, rules: key === "veg" ? ["veg"] : key === "jain" ? ["veg", "jain"] : key === "vegan" ? ["veg", "vegan"] : ["nonveg_ok"], source: guest } }],
+            label: `${delta < 0 ? "One fewer" : "One more"} ${key}`,
+          }));
+        }
+      }
+      const on = allergyValues(m.constraints);
+      for (const opt of ALLERGY_OPTIONS)
+        options.push(issue(`${prefix}_allergy_${opt.value}`, {
+          kind: "op",
+          op: allergyToggleOp(opt.value, on.includes(opt.value), guest),
+          label: opt.label,
+        }));
+      const status = dietStatus(counts, m.party.total, q.note);
+      if (status.ok) {
+        const doneOps: OpBody[] = [];
+        if (m.party.total === null) doneOps.push({ kind: "party", total: status.sum, source: guest });
+        doneOps.push(
+          { kind: "resolvePending", id: q.id },
+          { kind: "askPending", question: { id: q.id, kind: "diet_mix", payload: { ...q, confirmed: true, advanced: true, note: undefined }, askedTurnId: x.turnId, createdAt: dietPending.createdAt } },
+        );
+        if (!q.advanced && q.next.spice === "ask") {
+          const spiceId = `q_spice_${q.id}`;
+          if (!m.pending.some((p) => p.id === spiceId))
+            doneOps.push({ kind: "askPending", question: { id: spiceId, kind: "spice_level", payload: { id: spiceId, kind: "spice_level", next: q.next }, askedTurnId: x.turnId, createdAt: dietPending.createdAt + 1 } });
+        } else if (!q.advanced && q.next.suggest) {
+          if (q.next.spice && q.next.spice !== "ask") doneOps.push(heatOp(q.next.spice, guest));
+          doneOps.push(...dietTaskOps(counts, q.next, `task_dietmix_${sid(q.id)}`));
+        }
+        options.push(issue(`${prefix}_done`, { kind: "ops", ops: doneOps, label: "Done" }));
+      } else {
+        // Done is shown but blocked until the counts add up; the status line says why.
+        options.push(issue(`${prefix}_done`, { kind: "shell", control: "dismiss", label: "Done" }));
+      }
+    }
+    dietMix = { questionId: q.id, confirmed: !!q.confirmed, options };
+  }
+
+
   // ---------- holds, the round ----------
   const holds = m.holds.filter((h) => !h.releasedAt).map((h) => h.id);
   const live = m.lines.filter((l) => l.roundId === draft);
@@ -448,7 +526,7 @@ export function buildView(x: ViewInput): View {
   }
   const line = waiterLine(x, tasks, questions.length, notes);
   return {
-    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
+    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), dietMix, roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
     actionMap,
     facts,
     taskWrites,

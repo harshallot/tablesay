@@ -28,6 +28,7 @@ export const STAGE_B_FIELDS = [
   "When the brief's notOnMenu is not null, the guest asked about a dish that is not on the menu: also write missing = DietMix(\"\", [one DishCard(\"\", dishId, \"compact\", @Do(choose[i])) per dishId as given, named d__<dishId with every - written as _>], []) and include missing in the root sections. The host writes the not-on-menu note itself.",
   "For each offer use card as the statement name, dishId as supplied and @Do with the choose id. Never wrap @Do in Action or an object.",
   "Write only the root, the focused section, its cards and a DishExplainer for each id in explain. The host adds the question, OpenTasks, holds, notes and tray.",
+  "When dietMix is not null, the host is asking who eats what and writes that editor itself: do not write a DietMix for it and do not invent counts or diets.",
   "Example format (replace all ids from the brief):",
   'root = Turn("Here is an idea for you.", [t_task_a])',
   't_task_a = DietMix("task_a", [d_task_a_paneer_tikka], ["x_task_a"])',
@@ -64,6 +65,7 @@ export const ModelBrief = z.object({
   compare: z.object({ dishIds: z.array(id).length(2), choose: z.array(id).length(2) }).nullable(),
   notOnMenu: z.object({ dishIds: z.array(id).min(1).max(2), choose: z.array(id).min(1).max(2), why: z.array(z.string().max(160)).min(1).max(2) }).nullable(),
   explain: z.array(id).max(4),
+  dietMix: z.object({ options: z.array(id).max(24) }).nullable(),
 });
 export type ModelBrief = z.infer<typeof ModelBrief>;
 

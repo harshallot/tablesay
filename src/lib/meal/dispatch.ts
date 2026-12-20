@@ -300,7 +300,12 @@ export async function sendTurn(
       done.push(...doneText(before, c.op));
     } else conflicts.push(c);
   }
-  for (const ask of asks) commit(opFor(ask, { opId: `${eventId}:ask:${ask.question.id}` }));
+  for (const ask of asks) {
+    // A DietMix answer replaces the editor question it answers, under the same id.
+    if (getMeal().pending.some((q) => q.id === ask.question.id))
+      commit(opFor({ kind: "resolvePending", id: ask.question.id }, { opId: `${eventId}:reask:${ask.question.id}` }));
+    commit(opFor(ask, { opId: `${eventId}:ask:${ask.question.id}` }));
+  }
   const kinds = rb.apply.map((c) => c.op.kind);
   const did = kinds.includes("stage") ? "added" : kinds.some((k) => k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "changed" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
   await compose(turnId, { kind, ...(text ? { text } : {}) }, { response, conflicts, did, ...focusOf(r) }, done, r, timing);
@@ -402,7 +407,8 @@ export function tap(actionId: string): Outcome {
         const op = ops[i];
         const answer = pending && i === ops.length - 1;
         // An Undo can put the same chip on an identical screen again.
-        const version = pending ? before.rev : hash(t.program ?? "");
+        // DietMix steppers/chips are meant to be tapped repeatedly on the same screen.
+        const version = pending || actionId.startsWith("dm_") ? before.rev : hash(t.program ?? "");
         last = commitOp(answer ? { ...op, resolves: [...(op.resolves ?? []), pending.id] } : op, `${t.turnId}:${actionId}:${version}${ops.length > 1 ? `:${i}` : ""}`);
         if (!last.ok) break;
         // A replayed tap changes nothing, so it adds nothing to what the turn did.

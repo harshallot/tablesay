@@ -5,6 +5,7 @@ import { DISH_BY_ID, MENU, type Dish } from "../../data/menu";
 import { addPaise, lineAmount } from "./money";
 import { audienceRules, eligible } from "./policy";
 import type { Line, Meal, Paise, Task } from "./types";
+import type { DietNext } from "./dietmix";
 
 const live = (m: Meal) => m.lines;
 const COURSE_MATCH: Record<string, (c: string) => boolean> = {
@@ -145,6 +146,8 @@ export interface CompactContext {
   /** The round new lines go to: the newest draft round, or null when there is none yet. */
   draftRoundId: string | null;
   pendingQuestion: { taskId: string; questionId: string } | null;
+  /** The DietMix editor/summary on screen, so a spoken answer can be read against it. */
+  dietMix: { id: string; confirmed: boolean; rows: ("jain" | "vegan")[]; next: DietNext } | null;
   lines: { lineId: string; dishId: string; qty: number; ver: number; audienceIds: string[]; status: Line["status"]; roundId: string }[];
   history: { turnId: string; kind: string }[];
 }
@@ -180,6 +183,12 @@ export function compactContext(m: Meal, caps: { lines?: number; history?: number
     lastView: active ? viewRefs(active) : [],
     draftRoundId: m.rounds.filter((r) => r.channel === "draft").at(-1)?.roundId ?? null,
     pendingQuestion: pending ? { taskId: pending.id, questionId: pending.pendingQuestionId! } : null,
+    dietMix: (() => {
+      const q = m.pending.find((x) => x.payload.kind === "diet_mix");
+      return q && q.payload.kind === "diet_mix"
+        ? { id: q.id, confirmed: !!q.payload.confirmed, rows: q.payload.rows, next: q.payload.next }
+        : null;
+    })(),
     lines: m.lines.slice(-(caps.lines ?? 40)).map((l) => ({ lineId: l.lineId, dishId: l.dishId, qty: l.qty, ver: l.ver, audienceIds: l.audienceIds, status: l.status, roundId: l.roundId })),
     history: m.turns.slice(-(caps.history ?? 6)).map((t) => ({ turnId: t.turnId, kind: t.input.kind })),
   };

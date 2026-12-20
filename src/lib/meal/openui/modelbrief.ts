@@ -35,6 +35,7 @@ export function modelBrief(b: Brief, m: Meal): ModelBrief {
     compare: b.compare ? { dishIds: [...b.compare.dishIds], choose: [...b.compare.options] } : null,
     notOnMenu: b.notOnMenu?.dishIds.length ? { dishIds: [...b.notOnMenu.dishIds], choose: [...b.notOnMenu.options], why: [...b.notOnMenu.why] } : null,
     explain: b.explain,
+    dietMix: b.dietMix ? { options: [...b.dietMix.options] } : null,
   };
 }
 
@@ -62,7 +63,9 @@ export function spliceHost(modelSrc: string, b: Brief, previous: string | null =
   if (!isEl(root) || root.typeName !== "Turn") return null;
   const line = typeof root.props.line === "string" ? root.props.line : b.line;
   const sections = Array.isArray(root.props.sections) ? root.props.sections : [];
-  const own = sections.filter((s): s is El => isEl(s) && MODEL_TYPES.has(s.typeName) && !!s.statementId && !HOST_TYPES.has(s.typeName)).map((s) => s.statementId!);
+  const own = sections.filter((s): s is El => isEl(s) && MODEL_TYPES.has(s.typeName) && !!s.statementId && !HOST_TYPES.has(s.typeName)
+    // The DietMix editor is host-written; a model copy is dropped and the host's is spliced in.
+    && !(s.typeName === "DietMix" && String(s.props.taskId ?? "").startsWith("dietmix:"))).map((s) => s.statementId!);
   // Keep a model-provided summary for validation. If omitted, include the host's chips.
   const hasSummary = sections.some((s) => isEl(s) && s.typeName === "OpenTasks" && s.statementId);
   const host = hostParts(hasSummary ? { ...b, openTasks: [] } : b);

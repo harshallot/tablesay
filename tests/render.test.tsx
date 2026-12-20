@@ -387,7 +387,7 @@ test("protein line hides under 2 g on cards, compare and explainer; compact alte
   assert.match(explainer, /Serves 1\./);
 });
 
-import { DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "../src/lib/meal/openui/StatusDietMix";
+import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "../src/lib/meal/openui/StatusDietMix";
 import type { Hold } from "../src/lib/meal/types";
 
 test("StatusNotice: canvas allergy and conflict looks, same copy meaning, no buttons, released renders nothing", () => {
@@ -453,10 +453,45 @@ test("DietMix: canvas heading, diet marks and allergy line; task-less alternativ
 
 test("StatusNotice and DietMix: canvas keyframes copied, reduced motion stops them, css imported", () => {
   const css = readFileSync("src/app/v4/_shell/status-dietmix.css", "utf8");
-  for (const name of ["sn-in", "sn-pulse", "sn-pop", "dm-leaf", "dm-sub", "ms-rise"]) {
+  for (const name of ["sn-in", "sn-pulse", "sn-pop", "dm-leaf", "dm-sub", "ms-rise", "dm-popA", "dm-popB", "dm-cheer", "ms-pop", "ms-draw"]) {
     assert.match(css, new RegExp(`@keyframes ${name}\\b`));
   }
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.sn-in, \.sn-pulse, \.sn-pop, \.dm-leaf, \.dm-sub, \.ms-rise \{ animation: none !important; \}/);
+  assert.match(css, /\.dm-popA, \.dm-popB, \.dm-cheer, \.ms-pop, \.ms-draw \{ animation: none !important; \}/);
   const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
   assert.match(shell, /import "\.\/status-dietmix\.css";/);
+});
+
+test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, confirmed summary", () => {
+  const ids = Object.fromEntries(
+    ["veg_dec", "veg_inc", "jain_dec", "jain_inc", "nonveg_dec", "nonveg_inc", "allergy_peanut", "done", "change"].map((k) => [k, `dm_q_${k}`]),
+  );
+  const allergy = [{ id: "con_allergy_peanut", subject: "meal", type: "allergy", value: "peanut", strength: "restriction", confirmed: true, source: { kind: "guest" } }] as never;
+  const editor = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 3, jain: 1, vegan: 0, nonveg: 1 }} total={4} rows={["jain"]}
+      constraints={allergy} actionIds={ids} onAction={noop} />,
+  );
+  assert.match(editor, /Who eats what\?/);
+  assert.match(editor, /Everyone is sorted/);
+  assert.match(editor, /of the veg/);
+  assert.match(editor, /No onion, garlic or root veg/);
+  assert.match(editor, /aria-label="One more Jain"/);
+  assert.match(editor, /Any allergies\?/);
+  assert.match(editor, /aria-pressed="true"[^>]*>.*Peanut/s);
+  assert.match(editor, /class="dm-done">Done<\/button>/);
+  const over = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 6, jain: 0, vegan: 0, nonveg: 3 }} total={8} rows={[]}
+      constraints={[]} actionIds={ids} onAction={noop} />,
+  );
+  assert.match(over, /dm-status-over[^>]*>9 set, but the table is 8/);
+  assert.match(over, /class="dm-done" disabled="">Done<\/button>/);
+  assert.doesNotMatch(over, /of the veg/, "default state is veg and non-veg only");
+  const confirmed = renderToStaticMarkup(
+    <DietEditorFace counts={{ veg: 3, jain: 1, vegan: 0, nonveg: 1 }} total={4} rows={["jain"]}
+      constraints={allergy} confirmed actionIds={ids} onAction={noop} />,
+  );
+  assert.match(confirmed, /Who eats what/);
+  assert.match(confirmed, /3 veg \(1 Jain\) · 1 non-veg/);
+  assert.match(confirmed, /class="dm-allergy">Allergy: Peanut/);
+  assert.match(confirmed, />Change<\/button>/);
 });

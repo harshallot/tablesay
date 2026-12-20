@@ -14,6 +14,7 @@ import type { Change } from "../rebase";
 import { MENU_VERSION, REGISTRY_VERSION } from "../fresh";
 import type { Audience, Constraint, Rule, Source, Task, ViewIntent } from "../types";
 import { coverage, normalizeAllergen } from "./coverage";
+import { dietAudience, dietCounts, dietTaskOps, heatOp, type DietCounts, type DietNext, type DietRowKey } from "../dietmix";
 import { STAGE_A_INSTRUCTION, stageAMessage } from "./prompt";
 import { SINGLE_RULES, SINGLE_SYSTEM_TAIL, cleanProgram, rewriteRefs } from "./stageb";
 import { CONSTRAINT_TYPES, INTENTS, RULES, changeProblem, readStageA, type StageAChange, type StageAReply } from "./schema";
@@ -55,6 +56,18 @@ const Context = z.object({
   lastView: z.array(id).max(30),
   draftRoundId: id.nullable(),
   pendingQuestion: z.object({ taskId: id, questionId: id }).nullable(),
+  dietMix: z.object({
+    id,
+    confirmed: z.boolean(),
+    rows: z.array(z.enum(["jain", "vegan"])).max(2),
+    next: z.object({
+      suggest: z.boolean(),
+      course: z.string().max(24).nullable(),
+      taste: z.string().max(40).optional(),
+      ingredient: z.string().max(40).optional(),
+      spice: z.enum(["ask", "mild", "medium", "hot"]).nullable(),
+    }),
+  }).nullable().default(null),
   lines: z
     .array(
       z.object({ lineId: id, dishId: id, qty: z.number().int().min(1).max(40), ver: z.number().int().min(0), audienceIds: z.array(id).max(6), status: z.enum(["proposed", "saved", "held"]), roundId: id }),
@@ -96,7 +109,9 @@ export type Question =
   | { id: string; kind: "which_line"; op: "set_qty" | "step" | "remove" | "replace"; phrase: string | null; qty: number | null; options: string[] }
   | { id: string; kind: "which_task"; op: "decline" | "defer" | "more" | "neither"; options: string[] }
   | { id: string; kind: "confirm_relax"; change: Change }
-  | { id: string; kind: "coverage"; terms: string[] };
+  | { id: string; kind: "coverage"; terms: string[] }
+  | { id: string; kind: "diet_mix"; next: DietNext; rows: ("jain" | "vegan")[]; confirmed?: boolean; advanced?: boolean; note?: string }
+  | { id: string; kind: "spice_level"; next: DietNext };
 
 export interface TurnResponse {
   seq: number;
@@ -283,6 +298,152 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   const deps = (ids: string[], extra: string[] = []) => [...new Set([...ids.map((x) => changeOf.get(x)).filter((x): x is string => !!x), ...extra])];
   const push = (c: Change) => out.changes.push(c);
 
+  // ---------- DietMix elicitation ----------
+  // Who eats what, asked first when a group order arrives and the table's diet mix is unknown:
+  // a number of people only, a category/diet mention, or a plural preference ("we want spicy").
+  // The host decides from the transcript and the checked reply; stage B never invents counts.
+  const rootAud = audiences.find((a) => a.id === root);
+  const countByRule = (rule: string, exclude: string[] = []) =>
+    audiences.find((a) => a.relation.kind !== "root" && a.rules.includes(rule as Rule) && !exclude.some((r) => a.rules.includes(r as Rule)))?.count ?? null;
+  const knownVeg = countByRule("veg", ["jain", "vegan"]);
+  const knownNonveg = countByRule("nonveg_ok");
+  // A reply that already states the mix ("We're 8, all veg, half Jain") needs no editor.
+  const replyRootRules = reply.audiences.filter((a) => a.relation === "root").flatMap((a) => a.rules);
+  const replyCount = (rule: string, exclude: string[] = []) =>
+    reply.audiences.find((a) => a.relation !== "root" && a.rules.includes(rule as never) && !exclude.some((r) => a.rules.includes(r as never)))?.count ?? null;
+  const replyVeg = replyCount("veg", ["jain", "vegan"]);
+  const replyNonveg = replyCount("nonveg_ok");
+  const replyDietKnown =
+    replyRootRules.some((r) => r === "veg" || r === "jain" || r === "vegan") ||
+    (reply.partyTotal !== null && replyVeg !== null && replyNonveg !== null && replyVeg + replyNonveg === reply.partyTotal);
+  const dietKnown =
+    replyDietKnown ||
+    !!ctx.dietMix?.confirmed ||
+    !!rootAud?.rules.some((r) => r === "veg" || r === "jain" || r === "vegan") ||
+    (ctx.partyTotal !== null && knownVeg !== null && knownNonveg !== null && knownVeg + knownNonveg === ctx.partyTotal);
+  const plural = /\b(?:we|us|everyone|everybody|group|table|all of us)\b/i.test(transcript);
+  const single = /^\s*i\b|\bi (?:want|would|feel|am craving)\b/i.test(transcript) && !plural;
+  const hasOrder = reply.changes.some((c) => c.op === "order");
+  const suggestChanges = reply.changes.filter((c) => c.op === "suggest");
+  const mentionedRows: ("jain" | "vegan")[] = [
+    ...(/\bjain\b/i.test(transcript) || reply.audiences.some((a) => a.rules.includes("jain")) ? ["jain" as const] : []),
+    ...(/\bvegan\b/i.test(transcript) || reply.audiences.some((a) => a.rules.includes("vegan")) ? ["vegan" as const] : []),
+  ];
+  let suppressSuggest = false;
+  let suppressHeat = false;
+  let suppressDietRestrict = false;
+  const pushCanonical = (counts: DietCounts, rows: ("jain" | "vegan")[], evidence: string) => {
+    const keys: DietRowKey[] = ["veg", ...rows, "nonveg"];
+    for (const key of keys) {
+      const aud = dietAudience(key, counts[key], source(evidence));
+      const at = audiences.findIndex((a) => a.id === aud.id);
+      if (at >= 0) audiences[at] = aud; else audiences.push(aud);
+      refMap.set(aud.id, aud.id);
+      push({ id: `dietmix:${key}`, op: { kind: "audience", audience: aud }, refs: [aud.id], dependsOn: [], evidence });
+      changeOf.set(aud.id, `dietmix:${key}`);
+    }
+  };
+  const advanceChanges = (counts: DietCounts, next: DietNext, evidence: string) => {
+    if (!next.suggest || next.spice === "ask") return;
+    if (next.spice) push({ id: "dietmix:heat", op: heatOp(next.spice, source(evidence)), refs: [], dependsOn: [], evidence });
+    dietTaskOps(counts, next, mint("task", "dietmix")).forEach((op, i) => {
+      if (op.kind !== "openTask") return;
+      push({ id: `dietmix:task:${i}`, op, refs: [op.task.id, ...op.task.audienceIds], dependsOn: deps(op.task.audienceIds), evidence });
+    });
+  };
+
+  // A spoken/typed answer while the editor is open: counts are checked by the host, and an
+  // inconsistent answer re-asks without touching the audiences already on the meal.
+  let dietAnswer = false;
+  if (ctx.dietMix && !ctx.dietMix.confirmed) {
+    const said: Partial<Record<DietRowKey, number>> = {};
+    for (const a of reply.audiences) {
+      if (a.count === null) continue;
+      const key: DietRowKey | null = a.rules.includes("jain") ? "jain"
+        : a.rules.includes("vegan") ? "vegan"
+        : a.rules.includes("veg") ? "veg"
+        : a.rules.includes("nonveg_ok") || (a.relation === "partition" && !a.rules.length) ? "nonveg" : null;
+      if (key) said[key] = a.count;
+    }
+    const attempt = Object.keys(said).length > 0;
+    if (attempt) {
+      dietAnswer = true;
+      suppressSuggest = true;
+      suppressDietRestrict = true;
+      const total = reply.partyTotal ?? ctx.partyTotal;
+      const veg = said.veg ?? (total !== null && said.nonveg !== undefined ? total - said.nonveg : undefined);
+      const nonveg = said.nonveg ?? (total !== null && veg !== undefined ? total - veg : undefined);
+      const counts: DietCounts = { veg: veg ?? 0, jain: said.jain ?? 0, vegan: said.vegan ?? 0, nonveg: nonveg ?? 0 };
+      const sum = counts.veg + counts.nonveg;
+      const valid = veg !== undefined && nonveg !== undefined && sum > 0 &&
+        (total === null || sum === total) && counts.jain + counts.vegan <= counts.veg &&
+        counts.veg >= 0 && counts.nonveg >= 0;
+      // The reply's own audience/party facts are replaced by the checked canonical ones (or dropped).
+      reply.audiences = [];
+      if (valid) {
+        if (ctx.partyTotal === null) reply.partyTotal = sum;
+        const rows = [...new Set([...ctx.dietMix.rows, ...(counts.jain ? ["jain" as const] : []), ...(counts.vegan ? ["vegan" as const] : [])])];
+        pushCanonical(counts, rows, transcript);
+        out.questions.push({ id: ctx.dietMix.id, kind: "diet_mix", next: ctx.dietMix.next, rows, confirmed: true, advanced: true });
+        if (ctx.dietMix.next.spice === "ask")
+          out.questions.push({ id: `q_spice_${ctx.dietMix.id}`, kind: "spice_level", next: ctx.dietMix.next });
+        else advanceChanges(counts, ctx.dietMix.next, transcript);
+        out.ack = ctx.dietMix.next.spice === "ask" ? "Got it. How spicy should it be?" : "Got it, thank you.";
+      } else {
+        reply.partyTotal = null;
+        out.questions.push({
+          id: ctx.dietMix.id, kind: "diet_mix", next: ctx.dietMix.next, rows: ctx.dietMix.rows,
+          note: "Those numbers don't add up yet. Could you check them?",
+        });
+        out.ack = "Let me check those numbers with you.";
+      }
+    }
+  }
+
+  if (!dietAnswer && !ctx.dietMix && !dietKnown && !hasOrder && !intents.has("explain") && !intents.has("compare")) {
+    const spicy = /\bspic(?:y|e)\b|\bhot\b/i.test(transcript);
+    const specificSpice: DietNext["spice"] = /\b(?:very|extra|really) spicy\b|\bhot\b/i.test(transcript) ? "hot"
+      : /\bmild\b|\bless spicy\b/i.test(transcript) ? "mild"
+      : /\bmedium\b/i.test(transcript) ? "medium" : spicy ? "ask" : null;
+    const category = suggestChanges.some((c) => c.course) ||
+      /\b(?:starters?|mains?|desserts?|drinks?|breads?|sides?|snacks?|everyone|everybody)\b/i.test(transcript);
+    const dietMention = /\b(?:jain|vegan|veg|non-?veg|vegetarian)\b/i.test(transcript);
+    const groupSuggest = plural && !single && suggestChanges.length > 0 &&
+      suggestChanges.every((c) => !c.for.length || c.for.every((f) => ROOT_WORDS.has(f.toLowerCase()) || f === root));
+    const numberOnly = reply.partyTotal !== null && reply.partyTotal > 1 && ctx.partyTotal === null &&
+      !suggestChanges.length && !ctx.lines.length && !ctx.tasks.length &&
+      !reply.changes.some((c) => c.op !== "restrict");
+    if ((groupSuggest && (category || dietMention || spicy)) || numberOnly) {
+      const first = suggestChanges[0];
+      const next: DietNext = numberOnly
+        ? { suggest: false, course: null, spice: null }
+        : {
+            suggest: true,
+            course: first?.course ?? null,
+            ...(spicy ? { taste: "spicy" } : first?.taste ? { taste: first.taste } : {}),
+            ...(first?.ingredient ? { ingredient: first.ingredient } : {}),
+            spice: specificSpice,
+          };
+      suppressSuggest = true;
+      suppressHeat = spicy;
+      suppressDietRestrict = dietMention;
+      const jain = countByRule("jain") ?? 0;
+      const vegan = countByRule("vegan") ?? 0;
+      const counts: DietCounts = {
+        veg: Math.max(knownVeg ?? 0, jain + vegan),
+        jain,
+        vegan,
+        nonveg: knownNonveg ?? 0,
+      };
+      const rows = [...new Set([...mentionedRows, ...(jain ? ["jain" as const] : []), ...(vegan ? ["vegan" as const] : [])])];
+      pushCanonical(counts, rows, transcript);
+      ask({ kind: "diet_mix", next, rows });
+      out.ack = "First, who eats what?";
+      intents.add("clarify");
+    }
+  }
+
+
   // Party total.
   if (reply.partyTotal !== null && reply.partyTotal !== ctx.partyTotal) {
     const ev = reply.audiences.find((a) => a.relation === "root")?.evidence || transcript;
@@ -361,6 +522,8 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   // Restrictions first, so dishes named in the same turn are checked against them.
   for (const c of valid.filter((x) => x.op === "restrict" && !inDishName(x))) {
     const type = c.constraintType!;
+    if (suppressHeat && type === "heat") continue;
+    if (suppressDietRestrict && type === "diet") continue;
     const who = forIds(c);
     // A budget is for the meal; the other limits belong to the groups named, or the whole table.
     const subjects: Constraint["subject"][] = type === "budget" ? ["meal"] : who.length ? who.map((audienceId) => ({ audienceId })) : [type === "diet" ? { audienceId: root } : "meal"];
@@ -572,7 +735,19 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
         break;
       }
       case "suggest": {
+        if (suppressSuggest) break;
         const who = forIds(c);
+        // The mix is already confirmed: each side of the table gets its own suggestions.
+        if (ctx.dietMix?.confirmed && (!who.length || (who.length === 1 && who[0] === root))) {
+          const next: DietNext = { suggest: true, course: c.course, ...preferences(c), spice: null };
+          const ops = dietTaskOps(dietCounts(audiences), next, mint("task", c.ref));
+          ops.forEach((op, i) => {
+            if (op.kind !== "openTask") return;
+            if (i === 0) out.idMap[c.ref] = op.task.id;
+            push({ id: i ? `${cid}:${i}` : cid, op, refs: [op.task.id, ...op.task.audienceIds], dependsOn: depsOf(c, op.task.audienceIds), evidence: c.evidence });
+          });
+          break;
+        }
         const target = who.length ? who : [root];
         const existing = ctx.tasks.find((t) =>
           (t.status === "open" || t.status === "clarify") && t.purpose === "suggest" &&
@@ -613,7 +788,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   }
 
   // The safety net: words that matter but that no evidence covers hold the turn and ask.
-  const evidence = [...reply.audiences.map((a) => a.evidence), ...reply.changes.map((c) => `${c.evidence} ${c.qty ?? ""} ${c.value ?? ""}`), reply.partyTotal !== null ? String(reply.partyTotal) : ""];
+  const evidence = [...reply.audiences.map((a) => a.evidence), ...reply.changes.map((c) => `${c.evidence} ${c.qty ?? ""} ${c.value ?? ""}`), reply.partyTotal !== null ? String(reply.partyTotal) : "", ...(dietAnswer ? [transcript] : [])];
   const allergyEvidence = reply.changes.filter((c) => (c.op === "restrict" || c.op === "relax") && (c.constraintType === "allergy" || c.constraintType === "exclude")).map((c) => `${c.evidence} ${c.value ?? ""}`);
   const cov = coverage(transcript, evidence, allergyEvidence);
   cov.allergens.forEach((allergen, i) => {

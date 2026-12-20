@@ -12,7 +12,8 @@ import { DishCardFace } from "./DishCard";
 import { chosenCompareIndex, compareChoose, DishCompareFace, DishExplainerFace } from "./CompareExplainer";
 import { sid } from "./brief";
 import { MiniTray } from "./OrderTray";
-import { DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "./StatusDietMix";
+import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "./StatusDietMix";
+import { dietCounts } from "../dietmix";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -188,6 +189,8 @@ const DietMix = defineComponent({
   props: DietMixProps(DishCard.ref),
   component: function DietMixView({ props }) {
     const render = useRenderNode();
+    const trigger = useTriggerAction();
+    const meal = useMeal((m) => m);
     const scope = useScope();
     const task = useMeal((m) => m.tasks.find((x) => x.id === props.taskId) ?? null);
     const who = useMeal((m) => (task ? audiencesLabel(m, task.audienceIds) : ""));
@@ -201,6 +204,30 @@ const DietMix = defineComponent({
       const unique = [...new Set(names)];
       return unique.length ? `Allergy: ${unique.join(", ")}` : undefined;
     });
+    // Elicitation mode: taskId carries the host question id; counts and allergies read from the meal.
+    if (props.taskId.startsWith("dietmix:")) {
+      const qid = props.taskId.slice("dietmix:".length);
+      const pending = meal.pending.find((q) => q.id === qid && q.payload.kind === "diet_mix");
+      if (!pending || pending.payload.kind !== "diet_mix") return null;
+      const prefix = `dm_${sid(qid)}_`;
+      const actionIds: Record<string, string> = {};
+      for (const id of props.optionIds) if (id.startsWith(prefix)) actionIds[id.slice(prefix.length)] = id;
+      return (
+        <DietEditorFace
+          counts={dietCounts(meal.audiences)}
+          total={meal.party.total}
+          rows={pending.payload.rows}
+          constraints={meal.constraints}
+          note={pending.payload.note}
+          confirmed={!!pending.payload.confirmed}
+          actionIds={actionIds}
+          onAction={(id) => {
+            const a = meal.turns.find((t) => t.status === "active")?.actionMap[id];
+            trigger(("label" in (a ?? {}) && (a as { label?: string }).label) || "Choose", undefined, plan(id) as never);
+          }}
+        />
+      );
+    }
     // No task: the closest alternatives to a dish that is not on the menu. The host note above says so.
     if (!task && props.taskId === "") {
       return (
