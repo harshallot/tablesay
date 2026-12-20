@@ -33,7 +33,7 @@ const lineOf = (id: string, t = getTable()) => t.lines.find((l) => l.dishId === 
 
 // ---------- Fixture sanity: the app's catalogue matches the test data ----------
 
-test("fixture: the 33 Jain-menu ids and their prices match the app's catalogue", () => {
+test("fixture: the 43 Jain-menu ids and their prices match the app's catalogue", () => {
   assert.deepEqual(JAIN_MENU.map((d) => d.id).sort(), [...fixture.jainMenu.testSectionIds].sort());
   for (const i of fixture.itemsForTests) {
     const d = DISH_BY_ID[i.id];
@@ -147,7 +147,7 @@ test("A7: restoring older drafts moves only the unambiguous Jain line, keeps dou
     lines: [
       { key: "a", dishId: "paneer-butter-masala", qty: 1, who: null, round: null, prep: "jain" },
       { key: "b", dishId: "kadai-paneer", qty: 2, who: null, round: null, prep: "jain" },
-      { key: "c", dishId: "kothimbir-vadi", qty: 1, who: null, round: null, prep: "jain" },
+      { key: "c", dishId: "bhindi-masala", qty: 1, who: null, round: null, prep: "jain" },
       { key: "d", dishId: "sev-puri", qty: 1, who: null, round: null, prep: "jain" },
     ],
     placed: { "sev-puri||jain|": 1 },
@@ -161,7 +161,7 @@ test("A7: restoring older drafts moves only the unambiguous Jain line, keeps dou
   assert.equal(lineOf("jain-paneer-butter-masala")!.qty, 1, "one plate under one request maps to the listed Jain dish");
   assert.equal(lineOf("kadai-paneer")!.prep, "jain", "two plates under one request stay as they were");
   assert.equal(lineCheck(lineOf("kadai-paneer")!)?.kind, "jain-split");
-  assert.equal(lineCheck(lineOf("kothimbir-vadi")!)?.kind, "jain-unlisted");
+  assert.equal(lineCheck(lineOf("bhindi-masala")!)?.kind, "jain-unlisted");
   assert.equal(lineOf("sev-puri")!.prep, "jain", "an already-ordered line is history");
   assert.equal(lineCheck(lineOf("sev-puri")!), null);
   const once = JSON.stringify(getTable().lines);

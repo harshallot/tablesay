@@ -48,7 +48,17 @@
       "chocolate-ice-cream",
       "mango-ice-cream",
       "butterscotch",
-      "sitaphal"
+      "sitaphal",
+      "jain-chana-masala",
+      "jain-chilli-cheese-toast",
+      "jain-dal-tadka",
+      "jain-kothimbir-vadi",
+      "jain-malai-paneer-tikka",
+      "jain-masala-papad",
+      "jain-palak-paneer",
+      "jain-sweet-corn-soup",
+      "jain-uttapam",
+      "jain-veg-fried-rice"
     ],
     "candidates": [
       {
@@ -63,7 +73,7 @@
         "proposedItemId": "jain-kothimbir-vadi",
         "baseItemId": "kothimbir-vadi",
         "proposedName": "Jain Kothimbir Vadi",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -71,7 +81,7 @@
         "proposedItemId": "jain-masala-papad",
         "baseItemId": "masala-papad",
         "proposedName": "Jain Masala Papad",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -79,7 +89,7 @@
         "proposedItemId": "jain-malai-paneer-tikka",
         "baseItemId": "malai-paneer-tikka",
         "proposedName": "Jain Malai Paneer Tikka",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -95,7 +105,7 @@
         "proposedItemId": "jain-chilli-cheese-toast",
         "baseItemId": "chilli-cheese-toast",
         "proposedName": "Jain Chilli Cheese Toast",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -119,7 +129,7 @@
         "proposedItemId": "jain-uttapam",
         "baseItemId": "uttapam",
         "proposedName": "Jain Mixed Veg Uttapam",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -127,7 +137,7 @@
         "proposedItemId": "jain-sweet-corn-soup",
         "baseItemId": "sweet-corn-soup",
         "proposedName": "Jain Sweet Corn Veg Soup",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -151,7 +161,7 @@
         "proposedItemId": "jain-palak-paneer",
         "baseItemId": "palak-paneer",
         "proposedName": "Jain Palak Paneer",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -183,7 +193,7 @@
         "proposedItemId": "jain-chana-masala",
         "baseItemId": "chana-masala",
         "proposedName": "Jain Chana Masala",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -191,7 +201,7 @@
         "proposedItemId": "jain-dal-tadka",
         "baseItemId": "dal-tadka",
         "proposedName": "Jain Dal Tadka",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
@@ -199,7 +209,7 @@
         "proposedItemId": "jain-veg-fried-rice",
         "baseItemId": "veg-fried-rice",
         "proposedName": "Jain Veg Fried Rice",
-        "includedInTest": false,
+        "includedInTest": true,
         "restaurantDecision": "pending",
         "restaurantPriceInr": null
       },
