@@ -33,7 +33,7 @@ const lineOf = (id: string, t = getTable()) => t.lines.find((l) => l.dishId === 
 
 // ---------- Fixture sanity: the app's catalogue matches the test data ----------
 
-test("fixture: the 43 Jain-menu ids and their prices match the app's catalogue", () => {
+test("fixture: the 45 Jain-menu ids and their prices match the app's catalogue", () => {
   assert.deepEqual(JAIN_MENU.map((d) => d.id).sort(), [...fixture.jainMenu.testSectionIds].sort());
   for (const i of fixture.itemsForTests) {
     const d = DISH_BY_ID[i.id];

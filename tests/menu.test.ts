@@ -16,7 +16,7 @@ test("catalogue: diet counts read literally", () => {
   assert.equal(c((d) => d.veg === "yes"), 100);
   assert.equal(c((d) => d.veg === "no"), 28);
   assert.equal(c((d) => d.veg === "unknown"), 5);
-  assert.equal(c((d) => d.jain === "yes"), 43); // 27 Jain-safe as served + 16 listed "Jain …" dishes
+  assert.equal(c((d) => d.jain === "yes"), 45); // 29 Jain-safe as served + 16 listed "Jain …" dishes
   assert.equal(c((d) => d.id.startsWith("jain-")), 16); // the listed Jain menu
   assert.equal(c((d) => d.jain === "on_request"), 24);
 });

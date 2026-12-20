@@ -72,6 +72,12 @@ export function validate(rows) {
     if (r.veg !== "yes" && ["yes", "on_request"].includes(r.jain)) err(r, "Jain but not veg");
     if (r.veg !== "yes" && ["yes", "on_request"].includes(r.vegan)) err(r, "vegan but not veg");
     if (r.jain === "on_request" && !r.jain_change.trim()) err(r, "jain on_request without jain_change");
+    // Jain as served means no onion, garlic, roots, ginger, mushroom, egg, honey or leavening, unless the text says it's left out.
+    if (r.jain === "yes") {
+      const said = r.description.toLowerCase().replace(/\b(without|no|omit)\b[^.]*/g, "");
+      const hit = said.match(/\b(onions?|garlic|potato(es)?|ginger|carrots?|beet(root)?|radish|mushrooms?|eggs?|honey|yeast|leavened)\b/);
+      if (hit) err(r, `Jain but the description mentions ${hit[0]}`);
+    }
     if (r.vegan === "on_request" && !r.vegan_change.trim()) err(r, "vegan on_request without vegan_change");
     if (r.jain !== "on_request" && r.jain_change.trim()) err(r, "jain_change on a row that isn't on_request");
     if (r.vegan === "yes" && list(r.allergen_hints).some((a) => a === "milk" || a === "egg")) err(r, "vegan yes but hints milk/egg");
