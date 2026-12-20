@@ -21,6 +21,7 @@ export const STAGE_B_FIELDS = [
   "The brief is JSON. Each task gives its section name, who it is for, what was asked, and offer: the dishes you may show, each with its card name and choose id. Show one to three of them, or a DishCompare of exactly the two in compare.",
   "A task's optionIds may use only the ids in that task's options. A DishExplainer may show only a dish in explain or in a task's offer.",
   "The host adds holds, notes, questions and the order tray itself. Write only the line, the task sections and any explainers.",
+  'Write every action as @Do("<id>") on its own, never inside Action([...]) or as an object.',
 ];
 
 export const STAGE_B_SYSTEM = tablesayServerLibrary.prompt({ toolCalls: false, bindings: false, builtinFunctions: false, additionalRules: [...STAGE_B_RULES, ...STAGE_B_FIELDS] });
@@ -87,7 +88,8 @@ ${STAGE_B_RULES.join("\n")}
 A new suggestion task's taskId is its change ref (for example c2). Its section is t_<ref>, its cards d_<ref>_<dishId>, each card's choose is @Do("c_<ref>_<dishId>"), and its optionIds are ["x_<ref>"], adding "m_<ref>" when more than three dishes suit.
 An existing task keeps its id from CONTEXT, with the same pattern.
 Pick dishes only from MENU, and only ones that suit everyone the task is for: a Jain group only jain dishes, a vegan group only vegan dishes, a veg group only veg dishes.
-The host adds holds, notes, questions and the order tray itself. Write only the line, the task sections and any explainers.`;
+The host adds holds, notes, questions and the order tray itself. Write only the line, the task sections and any explainers.
+Write every action as @Do("<id>") on its own, never inside Action([...]) or as an object.`;
 
 export const SINGLE_SYSTEM_TAIL = tablesayServerLibrary.prompt({ toolCalls: false, bindings: false, builtinFunctions: false });
 
