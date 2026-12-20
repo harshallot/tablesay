@@ -3,7 +3,7 @@
 // composer writes a program from this; a model's program (phase 4) is checked against it. Pure: nothing writes.
 import { DISH_BY_ID } from "../../../data/menu";
 import { candidates } from "../project";
-import { checkQty, resolvePhrase } from "../policy";
+import { checkQty, isOtherGroup, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
@@ -141,8 +141,7 @@ export function buildView(x: ViewInput): View {
       case "which_audience": {
         const rest = q.rest?.op.kind === "audience" ? q.rest.op.audience : null;
         const existing = rest && m.audiences.find((a) => a.id === rest.id || (
-          a.relation.kind === "partition" && rest.relation.kind === "partition" &&
-          a.relation.of === rest.relation.of && !a.rules.length && a.count === rest.count
+          rest.relation.kind === "partition" && isOtherGroup(a, rest.relation.of, rest.count)
         ));
         const options = q.options.map((id) => existing && id === rest?.id ? existing.id : id);
         const opts: [string, BoundAction][] = [...new Set(options)].map((aid, i) => {

@@ -199,3 +199,9 @@ Known gaps:
 - D2, D5 and D6. Stage A keeps ingredient and taste. Follow-ups reuse the matching task and reject only the dishes actually on screen. A named order can fulfil a matching request. The compact context already had task IDs and shown history, but the action map included unseen offers. Added the visible page and preferences for matching.
 - Node 22 at `077168c` passed `npm ci`, lint, all 343 baseline tests and the production build. After the changes, lint and build passed and 356 tests passed, 0 failed, 0 skipped. One sandboxed run blocked 18 local server tests. They passed with loopback access.
 - Both plan turns ran against mocked replies. Live preview testing is pending. Ingredient ranking remains in Task 3.
+
+### 20 Dec 2026 · PR #10 · D1 live preview follow-up
+
+- On the 375 × 812 preview at `503ee2a`, Gemini described both pairs as subsets. The earlier fixture described the other pair as a partition. Two identical chaas choices appeared. The second created a separate tray group for the drinks. The vegan suggestions changed without repeats, Paneer Tikka closed the other task, and Undo and reload kept the question.
+- The turn service and pending questions now reuse a matching direct subset as well as a partition. The count must match and the group must have no rules. Nested and intersecting groups stay separate.
+- Two regression tests failed before the fix and passed afterward. A policy test covers the group boundaries. Lint, all 359 tests and the production build passed. See the PR for live retest results.

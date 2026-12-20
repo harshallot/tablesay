@@ -604,3 +604,46 @@ test("D4: a quantity correction question stays answerable on the existing line",
   assert.deepEqual(getMeal().lines.map((l) => l.qty), [4]);
   assert.deepEqual(getMeal().pending, []);
 });
+
+test("D1: live reply describes both pairs as subsets and the chaas shares the Paneer Tikka group", async () => {
+  freshTable();
+  const r = firstReply();
+  r.audiences[1].relation = "subset";
+  const { idMap, questions } = await say(turn1, r);
+  const [q] = questions;
+  assert.ok(q.kind === "which_audience");
+  assert.deepEqual(q.options, [idMap.others]);
+  assert.equal(q.rest, undefined);
+  assert.equal(othersChips().length, 1);
+
+  await say(turn2, secondReply(idMap, "neither"));
+  const chips = othersChips();
+  assert.equal(chips.length, 1);
+  assert.ok(tap(chips[0]).ok);
+  assert.equal(getMeal().audiences.length, 3, "the table and two pairs");
+  assert.deepEqual(getMeal().lines.map((l) => [l.dishId, l.qty, l.audienceIds]), [
+    ["paneer-tikka", 1, [idMap.others]], ["chaas", 2, [idMap.others]],
+  ]);
+  assert.deepEqual(getMeal().pending, []);
+  assert.ok(undo().ok);
+  __resetMealStore();
+  hydrateMeal("7");
+  assert.deepEqual(othersChips(), chips);
+  assert.deepEqual(getMeal().lines.map((l) => l.dishId), ["paneer-tikka"]);
+});
+
+test("D1: a later subset for the others replaces an unconfirmed group on an older question", async () => {
+  freshTable();
+  const r = firstReply();
+  const others = r.audiences.pop()!;
+  r.changes = r.changes.slice(0, 1);
+  await say("We're four. Two of us are vegan. Get two masala chaas.", r);
+  const [q] = getMeal().pending;
+  assert.ok(q.payload.kind === "which_audience" && q.payload.rest);
+  const { idMap } = await say("Paneer tikka for the others", reply({
+    audiences: [{ ...others, relation: "subset" }],
+    changes: [change({ op: "order", phrase: "paneer tikka", for: [others.ref], evidence: "Paneer tikka for the others" })],
+  }));
+  assert.ok(tap(othersChips()[0]).ok);
+  assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [[idMap.others], [idMap.others]]);
+});

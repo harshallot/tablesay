@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DISH_BY_ID, MENU } from "../src/data/menu";
 import {
-  allergenHit, allergyHold, ancestorsOf, cataloguePaise, checkPrice, checkQty, eligible, fedBy, holdCovers, jainOk, resolvePhrase, resolvePrep, rulesFor, veganFor,
+  allergenHit, allergyHold, ancestorsOf, cataloguePaise, checkPrice, checkQty, eligible, fedBy, holdCovers, isOtherGroup, jainOk, resolvePhrase, resolvePrep, rulesFor, veganFor,
 } from "../src/lib/meal/policy";
 import type { Audience, Constraint } from "../src/lib/meal/types";
 
@@ -14,6 +14,16 @@ const jainPair = A("J", { kind: "partition", of: "T" }, ["jain"], 2);
 const veganOfJain = A("JV", { kind: "subset", of: ["J"] }, ["vegan"], 1);
 const audiences = [table, jainPair, veganOfJain, A("N", { kind: "partition", of: "T" }, ["nonveg_ok"], 4)];
 const none: Constraint[] = [];
+
+test("D1: only a rule-free group directly under the table with the right count can be the others", () => {
+  const pair = A("O", { kind: "subset", of: ["T"] }, [], 2);
+  assert.ok(isOtherGroup(pair, "T", 2));
+  assert.ok(isOtherGroup({ ...pair, relation: { kind: "partition", of: "T" } }, "T", 2));
+  assert.ok(!isOtherGroup(pair, "T", 3));
+  assert.ok(!isOtherGroup(jainPair, "T", 2));
+  assert.ok(!isOtherGroup({ ...pair, relation: { kind: "subset", of: ["J"] } }, "T", 2));
+  assert.ok(!isOtherGroup({ ...pair, relation: { kind: "intersection", of: ["T", "J"] } }, "T", 2));
+});
 
 test("ancestorsOf, fedBy and rulesFor: a subset inherits its group's rules, and a group's plates feed its subsets", () => {
   assert.deepEqual(ancestorsOf(audiences, "JV"), ["JV", "J", "T"]);

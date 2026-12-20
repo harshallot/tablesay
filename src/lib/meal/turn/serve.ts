@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod/v4";
 import { DISH_BY_ID, MENU, jainOk, jainVersion, type Dish } from "../../../data/menu";
 import { notEnglish } from "../../language";
-import { checkQty, eligible, resolvePhrase } from "../policy";
+import { checkQty, eligible, isOtherGroup, resolvePhrase } from "../policy";
 import { isCandidate, type CompactContext } from "../project";
 import type { Change } from "../rebase";
 import { MENU_VERSION, REGISTRY_VERSION } from "../fresh";
@@ -290,9 +290,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     push({ id: "party", op: { kind: "party", total: reply.partyTotal, source: source(ev) }, refs: [], dependsOn: [], evidence: ev });
   }
 
-  const otherGroup = (count: number) => audiences.find((a) =>
-    a.relation.kind === "partition" && a.relation.of === root && !a.rules.length && a.count === count,
-  );
+  const otherGroup = (count: number) => audiences.find((a) => isOtherGroup(a, root, count));
   const restIds = new Map<number, string>();
 
   // Audiences: edits keep every existing rule (dropping one is a relax, which the guest confirms); new groups get ids.
@@ -323,7 +321,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     const relation: Audience["relation"] =
       a.relation === "partition" ? { kind: "partition", of: parents[0] ?? root } : { kind: a.relation as "subset" | "intersection", of: parents.length ? parents : [root] };
     // A follow-up may describe the same remainder under a fresh model ref.
-    if (relation.kind === "partition" && relation.of === root && !a.rules.length && a.count && /\b(?:others?|rest)\b/i.test(a.evidence)) {
+    if (a.count && isOtherGroup({ ...a, relation }, root, a.count) && /\b(?:others?|rest)\b/i.test(a.evidence)) {
       const prior = otherGroup(a.count);
       if (prior) {
         refMap.set(a.ref, prior.id);
