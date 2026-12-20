@@ -340,3 +340,15 @@ test("serve: a dish put on the whole table that doesn't suit everyone asks who i
   const qn = r.questions[0];
   assert.ok(qn.kind === "which_audience" && qn.qty === 2 && qn.rest === undefined);
 });
+
+test("serve: a limit that rides on a suggestion becomes its own restriction; a budget is always the meal's", async () => {
+  const r = await serve("Spicy starters under 1,500", reply({ changes: [change({ op: "suggest", for: ["aud_table"], course: "starter", taste: "spicy", constraintType: "budget", value: "1500", strength: "restriction", evidence: "Spicy starters under 1,500" })] }));
+  assert.deepEqual(r.changes.map((c) => c.op.kind), ["constraint", "openTask"]);
+  const c = r.changes[0].op;
+  assert.ok(c.kind === "constraint" && c.constraint.type === "budget" && c.constraint.value === 150000 && c.constraint.subject === "meal");
+});
+
+test("serve: the 'veg' in a dish's name is not a diet rule for the table", async () => {
+  const r = await serve("Two veg spring roll", reply({ changes: [change({ op: "order", phrase: "spring roll", qty: 2, evidence: "Two veg spring roll" }), change({ ref: "c2", op: "restrict", for: ["aud_table"], constraintType: "diet", value: "veg", evidence: "veg spring roll" })] }));
+  assert.deepEqual(r.changes.map((c) => c.op.kind), ["stage"]);
+});

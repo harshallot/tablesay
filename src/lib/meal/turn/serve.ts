@@ -249,16 +249,28 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   for (const c of reply.changes) {
     if (changeProblem(c)) out.dropped = (out.dropped ?? 0) + 1;
     else valid.push(c);
+    // "Spicy starters under 1,500" can come back as one suggestion that carries the limit: the limit is still a
+    // limit the guest set, so it becomes its own restriction alongside the suggestion.
+    if (c.op === "suggest" && c.constraintType && c.value) {
+      const limit: StageAChange = { ...c, ref: `${c.ref}_limit`, op: "restrict", dependsOn: [] };
+      if (!changeProblem(limit)) valid.push(limit);
+    }
   }
   if (out.dropped) intents.add("clarify");
   const forIds = (c: StageAChange) => [...new Set(c.for.map(audienceId).filter((x): x is string => !!x))];
   const depsOf = (c: StageAChange, ids: string[]) => deps(ids, c.dependsOn.map((r) => `c:${r}`).filter((x) => valid.some((v) => `c:${v.ref}` === x)));
 
+  // "Two veg spring roll" names a dish; the "veg" in it is not a rule for the table. A diet restriction resting on
+  // exactly the words of a dish ordered in the same turn is left out (and the turn asks if anything else is unclear).
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const orderWords = valid.filter((x) => x.op === "order").map((x) => norm(x.evidence));
+  const inDishName = (x: StageAChange) => x.constraintType === "diet" && !!norm(x.evidence) && orderWords.some((o) => o.includes(norm(x.evidence)));
   // Restrictions first, so dishes named in the same turn are checked against them.
-  for (const c of valid.filter((x) => x.op === "restrict")) {
+  for (const c of valid.filter((x) => x.op === "restrict" && !inDishName(x))) {
     const type = c.constraintType!;
     const who = forIds(c);
-    const subjects: Constraint["subject"][] = who.length ? who.map((audienceId) => ({ audienceId })) : [type === "diet" ? { audienceId: root } : "meal"];
+    // A budget is for the meal; the other limits belong to the groups named, or the whole table.
+    const subjects: Constraint["subject"][] = type === "budget" ? ["meal"] : who.length ? who.map((audienceId) => ({ audienceId })) : [type === "diet" ? { audienceId: root } : "meal"];
     let values: unknown[] = [];
     const v = (c.value ?? "").trim().toLowerCase();
     if (type === "diet") values = ["veg", "jain", "vegan"].includes(v) ? [v] : v === "vegetarian" ? ["veg"] : [];

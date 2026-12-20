@@ -114,13 +114,19 @@ export default function EvalRunner() {
     (async () => {
       for (let i = 0; i < todo.length; i++) {
         setState(`running ${i + 1}/${todo.length}`);
-        // A provider that's busy (503), rate-limited or slow is retried twice; the recording is the reply itself.
+        // A provider that's busy (503) or slow is retried twice; the recording is the reply itself. A quota error is
+        // never retried, and stops the run: more calls only spend what's left of the key's limit.
         let line = await runOne(todo[i], mode, i);
-        for (let t = 1; t <= 2 && !line.r && /provider 5\d\d|quota|timeout|provider 429/.test(line.e ?? ""); t++) {
+        for (let t = 1; t <= 2 && !line.r && (line.h >= 500 || line.h === 0 || /provider 5\d\d|timeout/.test(line.e ?? "")); t++) {
           await new Promise((r) => setTimeout(r, 6000));
           line = { ...(await runOne(todo[i], mode, i)), tries: t + 1 };
         }
         setLines((x) => [...x, line]);
+        if (/quota/.test(line.e ?? "")) {
+          localStorage.setItem(STORE, JSON.stringify([...saved(), JSON.stringify(line)]));
+          setState(`stopped at ${i + 1}/${todo.length}: quota`);
+          return;
+        }
         localStorage.setItem(STORE, JSON.stringify([...saved(), JSON.stringify(line)]));
         if (i < todo.length - 1) await new Promise((r) => setTimeout(r, gap));
       }
