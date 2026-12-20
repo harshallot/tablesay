@@ -13,6 +13,7 @@ import { formatPaise, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
 import { eligible } from "@/lib/meal/policy";
 import { MiniTray, OrderReceipt, type TrayMode } from "@/lib/meal/openui/OrderTray";
+import { WaiterVoiceFace, type VoiceControls } from "@/lib/meal/openui/WaiterVoice";
 import { foldedSummary } from "@/lib/meal/project";
 import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
@@ -29,6 +30,7 @@ type Wait = { started: number; text: string | null; ctrl: AbortController; ack?:
 
 export function Shell() {
   const [sheet, setSheet] = useState<Sheet>({ kind: "none" });
+  const [voiceDock, setVoiceDock] = useState<HTMLDivElement | null>(null);
   const [trayDock, setTrayDock] = useState<HTMLDivElement | null>(null);
   const [wait, setWait] = useState<Wait>(null);
   const [now, setNow] = useState(0);
@@ -105,6 +107,20 @@ export function Shell() {
     }
   }, [wait, corrects]);
   const rec = useRecorder(useCallback((wav: Blob) => void submit({ audio: wav }), [submit]));
+  const recording = rec.state === "recording";
+  const busy = !!wait || rec.state === "starting" || rec.state === "converting";
+  const missed = rec.state === "empty" || rec.state === "unsupported" || rec.state === "denied";
+  const showTurn = !wait && rec.state === "idle" && active?.program;
+  const sendText = (value: string) => {
+    if (!value.trim() || busy || recording) return;
+    if (missed) rec.cancel();
+    void submit({ text: value.trim() });
+  };
+  const voice: VoiceControls = {
+    dock: voiceDock,
+    onMic: recording ? rec.stop : () => { if (!busy) void rec.start(); },
+    onSuggestion: sendText,
+  };
 
   useEffect(() => {
     if (!wait) return;
@@ -129,6 +145,9 @@ export function Shell() {
   // A folded turn that said nothing and changed nothing (the welcome, a look at a dish) leaves no line.
   const folded = turns.filter((t) => t.status === "folded" && (t.input.text || t.input.kind === "voice" || foldedSummary(meal, t.turnId) !== "No changes"));
 
+  const firstTurn = active?.input.kind === "tap" && !folded.length && !pinned && !meal.lines.length &&
+    !meal.tasks.length && !meal.party.total && !meal.constraints.length && !meal.pending.length;
+
   return (
     <main className={`app v4-app v4-shell ${varela.variable}`}>
       <div className="v4-scroll">
@@ -151,15 +170,21 @@ export function Shell() {
               )}
             </div>
           ))}
-          {wait && <Bridge meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />}
-          {!wait && active?.program && (
-            <TurnContext.Provider value={{ turn: active, trayDock, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
+          {wait ? (
+            <Bridge voice={voice} meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />
+          ) : rec.state !== "idle" ? (
+            <div aria-live="polite">
+              <WaiterVoiceFace {...voice} state={recording ? "listening" : missed ? "missed" : "thinking"}
+                message={recordingPrompt[rec.state]} />
+              {missed && <button type="button" className="link" onClick={rec.cancel}>Back to order</button>}
+            </div>
+          ) : active?.program ? (
+            <TurnContext.Provider value={{ turn: active, voice, firstTurn, trayDock, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
               <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
-                {active.input.text && <p className="v4-said">“{active.input.text}”</p>}
                 <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />
               </div>
             </TurnContext.Provider>
-          )}
+          ) : <WaiterVoiceFace {...voice} state="idle" message="What would you like?" />}
         </section>
       </div>
 
@@ -171,34 +196,32 @@ export function Shell() {
           </div>
         </div>
       )}
+      <div ref={setVoiceDock} className="wv-dock" />
       <form
         className="v4-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) void submit({ text: text.trim() });
+          sendText(text);
         }}
       >
-        {rec.state === "recording" ? (
+        {recording ? (
           <>
-            <span className="rec-state"><span className="rec-dot" aria-hidden /> Listening… {rec.seconds}s</span>
+            <span className="rec-state" role="timer">{rec.seconds}s / 30s</span>
             <button type="button" className="primary" onClick={rec.stop}>Done</button>
             <button type="button" className="secondary" onClick={rec.cancel}>Cancel</button>
           </>
         ) : (
           <>
-            <button type="button" className="v4-mic" aria-label="Speak" onClick={() => void rec.start()} disabled={!!wait}>🎙</button>
             <label className="sr-only" htmlFor="v4-text">Say anything, or tap</label>
-            <input id="v4-text" ref={input} className="v4-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Say anything, or tap" autoComplete="off" disabled={!!wait} />
-            <button type="submit" className="primary" disabled={!text.trim() || !!wait}>Send</button>
+            <input id="v4-text" ref={input} className="v4-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Say anything, or tap" autoComplete="off" disabled={busy} />
+            <button type="submit" className="primary" disabled={!text.trim() || busy}>Send</button>
           </>
         )}
       </form>
-      {rec.state === "denied" && <p className="v4-note small">The mic is blocked for this site. You can type instead.</p>}
-      {rec.state === "empty" && <p className="v4-note small">I didn't hear anything. Try again, or type it.</p>}
       {corrects && <p className="v4-note small">Editing what you said. Send to replace it.</p>}
 
       <div ref={setTrayDock} />
-      {(wait || !active?.program || !active.actionMap.tray) && (
+      {(!showTurn || !active.actionMap.tray) && (
         <MiniTray meal={meal} onOpen={() => setSheet({ kind: "tray" })} />
       )}
 
@@ -242,7 +265,16 @@ function TableChip({ table }: { table: string }) {
 
 // ---------- bridge while waiting ----------
 
-function Bridge({ meal, waited, said, ack, onStop, onMenu }: { meal: Meal; waited: number; said: string | null; ack: string | null; onStop: () => void; onMenu: () => void }) {
+const recordingPrompt = {
+  starting: "Opening your microphone…",
+  recording: "Go ahead, I am listening.",
+  converting: "Getting your voice note ready…",
+  denied: "The mic is blocked for this site. You can type instead.",
+  unsupported: "I couldn't use the mic on this device. You can type instead.",
+  empty: "I didn't hear anything. Try again, or type it.",
+};
+
+function Bridge({ voice, meal, waited, said, ack, onStop, onMenu }: { voice: VoiceControls; meal: Meal; waited: number; said: string | null; ack: string | null; onStop: () => void; onMenu: () => void }) {
   const checks = useMemo(() => {
     const out: string[] = [];
     if (meal.audiences.some((a) => a.rules.includes("jain"))) out.push("Jain dishes for the Jain guests");
@@ -253,8 +285,7 @@ function Bridge({ meal, waited, said, ack, onStop, onMenu }: { meal: Meal; waite
   }, [meal]);
   return (
     <div className="v4-bridge" aria-live="polite">
-      {said && <p className="v4-said">“{said}”</p>}
-      <p className="v4-line">{ack ?? "Working on it…"}</p>
+      <WaiterVoiceFace {...voice} state="thinking" message={ack ?? "Checking the menu…"} transcript={said ?? undefined} />
       {checks.length > 0 && <ul className="v4-checks">{checks.map((c) => <li key={c}>Checking: {c}</li>)}</ul>}
       {waited >= 6000 && (
         <p className="v4-still">Still working. <button type="button" className="link" onClick={onStop}>Stop</button></p>

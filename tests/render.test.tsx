@@ -12,7 +12,10 @@ import { DISH_BY_ID } from "../src/data/menu";
 import { bestMatch, cardReason, DishCardFace } from "../src/lib/meal/openui/DishCard";
 import { freshMeal } from "../src/lib/meal/fresh";
 import { MiniTray, OrderReceipt, type TrayMode } from "../src/lib/meal/openui/OrderTray";
-import { cardActions, trayAction } from "../src/lib/meal/openui/registry";
+import { WaiterVoiceFace, type VoiceState } from "../src/lib/meal/openui/WaiterVoice";
+import { buildView, type ViewInput } from "../src/lib/meal/openui/brief";
+import { turnFor } from "../src/lib/meal/turnlog";
+import { cardActions, trayAction, tablesayLibrary, TurnContext } from "../src/lib/meal/openui/registry";
 import type { Line, Meal, Task, Turn } from "../src/lib/meal/types";
 import { EMPTY_PARTY, parseNote } from "../src/lib/party";
 
@@ -511,4 +514,89 @@ test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, 
   assert.match(locked, /Tapped by mistake\? Ask your server to remove it/);
   assert.doesNotMatch(editor, /Tapped by mistake/);
   assert.doesNotMatch(editor, /dm-allergy-locked/, "unlocked chips show no lock note");
+});
+
+const voice = { onMic: noop, onSuggestion: noop };
+const waiter = (state: VoiceState, transcript?: string) => renderToStaticMarkup(
+  <WaiterVoiceFace {...voice} state={state} message="A reply." transcript={transcript} />,
+);
+
+test("WaiterVoice: speaking has a transcript, rocking bell, 14 moving bars and one mic", () => {
+  const html = waiter("speaking", "A starter, please.");
+  assert.match(html, /You said.*A starter, please\./);
+  assert.match(html, /wv-lid.*Tablesay, your waiter.*wv-in.*A reply\./);
+  assert.equal(html.match(/class="wv-bar"/g)?.length, 14);
+  assert.equal(html.match(/<button/g)?.length, 1);
+  assert.match(html, /role="status">Tap to talk.*aria-label="Speak"/);
+  assert.doesNotMatch(html, /wv-ring|wv-tilt|wv-steam/);
+});
+
+test("WaiterVoice: listening can stop, thinking disables the mic and switches to three dots", () => {
+  const listen = waiter("listening");
+  assert.match(listen, /role="status">Listening….*wv-ring.*aria-label="Stop listening"/);
+  assert.doesNotMatch(listen, /disabled|You said|wv-lid/);
+  assert.equal(listen.match(/class="wv-bar"/g)?.length, 14);
+  const thinking = waiter("thinking");
+  assert.match(thinking, /role="status">Thinking….*aria-label="Speak" disabled/);
+  for (const cls of ["wv-dot", "wv-steam"]) assert.equal(thinking.split('class="' + cls + '"').length - 1, 3);
+  assert.doesNotMatch(thinking, /wv-ring|wv-bar|wv-lid/);
+});
+
+test("WaiterVoice: idle and missed have named example buttons, a retry and no invented transcript", () => {
+  const idle = waiter("idle");
+  const missed = waiter("missed", "…mild?");
+  assert.match(idle, /You can say things like.*Tap to talk/);
+  assert.doesNotMatch(idle, /You said|wv-tilt/);
+  assert.match(missed, /…mild\?.*wv-tilt.*Tablesay, leaning in.*Or tap one of these.*Try again/);
+  for (const html of [idle, missed]) {
+    assert.equal(html.match(/<button/g)?.length, 4);
+    assert.match(html, /aria-label="Speak"/);
+    assert.match(html, /“Two of us, mild please”.*“What is good here\?”.*“Something under ₹300”/);
+    assert.equal(html.match(/class="wv-rest"/g)?.length, 14);
+  }
+});
+
+function voiceTurn(input: Turn["input"], extra: Partial<ViewInput>, firstTurn = false) {
+  const view = buildView({ meal: freshMeal(), turnId: "t", newLineId: (k) => k, ...extra });
+  const { turn } = turnFor(view, "t", input);
+  assert.ok(turn.program);
+  const html = renderToStaticMarkup(
+    <TurnContext.Provider value={{ turn, voice, firstTurn, glow: null }}>
+      <Renderer response={turn.program} library={tablesayLibrary} isStreaming={false} />
+    </TurnContext.Provider>,
+  );
+  assert.equal(html.match(/class="wv-panel"/g)?.length, 1);
+  assert.equal(html.match(/class="wv-mic/g)?.length, 1);
+  return { html, turn };
+}
+
+test("WaiterVoice: the renderer shows one host note or one turn line, never two replies", () => {
+  assert.match(voiceTurn({ kind: "tap" }, {}, true).html, /data-state="idle".*Tell me who is eating/);
+  const input = { kind: "text", text: "Some starters" } as const;
+  const response = { changes: [], questions: [], intents: [] };
+  const { html } = voiceTurn(input, { response: { ...response, status: "ok", ack: "Sure, here are other vegan starters." } });
+  assert.match(html, /Some starters.*Sure, here are other vegan starters\./);
+  assert.doesNotMatch(html, /What would you like/);
+  for (const status of ["unclear", "no_speech", "error"] as const) {
+    assert.match(voiceTurn(input, { response: { ...response, status } }).html, /data-state="missed"/);
+  }
+});
+
+test("WaiterVoice: a spoken proposal keeps one transcript and the original voice confirmation actions", () => {
+  const transcript = "We are four.";
+  const { html, turn } = voiceTurn({ kind: "voice", text: transcript }, { heard: { transcript, source: "voice", changes: [{
+    id: "p", op: { kind: "party", total: 4, source: { kind: "guest" } }, refs: [], dependsOn: [], evidence: transcript,
+  }] } });
+  assert.equal(html.split(transcript).length - 1, 1);
+  assert.match(html, /What I heard.*Looks right.*Edit.*Not that/);
+  assert.deepEqual(Object.keys(turn.actionMap), ["q_heard_yes", "q_heard_edit", "q_heard_no"]);
+});
+
+test("WaiterVoice: every canvas keyframe has a binding and is disabled for reduced motion", () => {
+  const css = readFileSync("src/app/v4/_shell/shell.css", "utf8");
+  for (const name of ["bar", "dot", "lid", "steam", "b1", "b2", "b3", "b4", "ring", "in", "tilt"]) {
+    assert.ok(css.includes("@keyframes wv-" + name + " "));
+    assert.match(css, new RegExp("\\.wv-" + name + "\\s*\\{[^}]*animation:\\s*wv-" + name + "\\s"));
+    assert.match(css, new RegExp("@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)\\s*\\{[^{]*\\.wv-" + name + "\\b[^{]*\\{[^}]*animation:\\s*none"));
+  }
 });
