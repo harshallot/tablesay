@@ -194,9 +194,13 @@ test("D8: three tasks and two questions show one full task, the oldest question 
   assert.equal(v.brief.questions[0].id, "q_first");
   assert.deepEqual(v.brief.openTasks.map((x) => x.label), ["Who are the 2 masala chaas for?", "Vegan starters · 3 ideas", "Mains for the other two · 3 ideas"]);
   assert.ok(validateProgram(p, v.brief).ok, p);
-  const model = ModelBrief.parse(modelBrief(v.brief, m, {}, null));
+  const model = ModelBrief.parse(modelBrief(v.brief, m));
   assert.deepEqual(model.tasks.map((t) => t.taskId), ["drink"]);
-  assert.deepEqual(model.openTasks, v.brief.openTasks);
+  assert.deepEqual(model.question, v.brief.questions[0]);
+  assert.deepEqual(Object.keys(model).sort(), ["explain", "question", "tasks"]);
+  assert.ok(model.tasks[0].offer.length);
+  for (const dish of model.tasks[0].offer) assert.deepEqual(Object.keys(dish).sort(), ["card", "choose", "dishId"]);
+  assert.doesNotMatch(JSON.stringify(model), /q_later|Vegan starters|Mains for the other two/);
   const spliced = spliceHost(p, v.brief)!;
   assert.ok(validateProgram(spliced, v.brief).ok, spliced);
   assert.ok(!validateProgram(spliceHost(p.replace("Vegan starters", "Made up"), v.brief)!, v.brief).ok);
@@ -329,7 +333,7 @@ test("D3: stage B receives the ranked offer and cannot promote a weaker match or
   const m = starters(["veg"], { ingredient: "paneer" });
   const { brief } = view(m);
   const [t] = brief.tasks;
-  const [model] = ModelBrief.parse(modelBrief(brief, m, {}, null)).tasks;
+  const [model] = ModelBrief.parse(modelBrief(brief, m)).tasks;
   assert.equal(model.ingredient, "paneer");
   assert.equal(model.offer[0].dishId, t.visible[0]);
   const other = t.offer.find((id) => DISH_BY_ID[id].ingredient !== "paneer")!;

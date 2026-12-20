@@ -4,7 +4,7 @@ import "./setup";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { __setPost, __setPostB, __timings, confirmHeard, sendTurn, setComposeMode, type PostB } from "../src/lib/meal/dispatch";
+import { __setPost, __setPostB, __timings, confirmHeard, sendTurn, setComposeMode, tap, type PostB } from "../src/lib/meal/dispatch";
 import { compose } from "../src/lib/meal/openui/compose";
 import { programVisible, spliceHost } from "../src/lib/meal/openui/modelbrief";
 import { validateProgram } from "../src/lib/meal/openui/validate";
@@ -12,7 +12,7 @@ import { __resetMealStore, getMeal, hydrateMeal, startNewMeal } from "../src/lib
 import { cardName, chooseId } from "../src/lib/meal/openui/brief";
 import { expandReply } from "../src/lib/meal/turn/eval/record";
 import { needsStageB, serveTurn } from "../src/lib/meal/turn/serve";
-import { rewriteRefs, STAGE_B_RULES, STAGE_B_SYSTEM } from "../src/lib/meal/turn/stageb";
+import { rewriteRefs, stageBCompletion, STAGE_B_BUDGET_MS, STAGE_B_RULES, STAGE_B_SYSTEM } from "../src/lib/meal/turn/stageb";
 import { activeTurn } from "../src/lib/meal/turnlog";
 import { eligible } from "../src/lib/meal/policy";
 import { DISH_BY_ID } from "../src/data/menu";
@@ -41,7 +41,7 @@ const writer =
       const ids = pick(t.offer.map((o) => o.dishId), t);
       const cards = ids.map((d) => t.offer.find((o) => o.dishId === d)?.card ?? cardName(t.taskId, d));
       ids.forEach((d, i) => lines.push(`${cards[i]} = DishCard("${t.taskId}", "${d}", "${ids.length > 2 ? "compact" : "full"}", @Do("${t.offer.find((o) => o.dishId === d)?.choose ?? chooseId(t.taskId, d)}"))`));
-      lines.push(`${t.section} = DietMix("${t.taskId}", [${cards.join(", ")}], ["${t.options.at(-1)!.id}"])`);
+      lines.push(`${t.section} = DietMix("${t.taskId}", [${cards.join(", ")}], ["${t.options.at(-1)!}"])`);
       sections.push(t.section);
     }
     // A host section the model has no business writing is dropped by the splice.
@@ -63,6 +63,7 @@ test("stage B: runs for a turn that opens tasks, and its program shows once spli
   const t = activeTurn(getMeal())!;
   assert.equal(t.generated, "model", `fell back: ${timing.fallback}`);
   assert.equal(timing.source, "model");
+  assert.equal(t.composer, "b");
   assert.ok(timing.tokens.a && timing.tokens.b);
   // The question about the lollipop and the host's own sections are there; the model's made-up note is not.
   assert.ok(/ChoiceChips\("q_/.test(t.program!), "the pending question is on screen");
@@ -74,6 +75,9 @@ test("stage B: runs for a turn that opens tasks, and its program shows once spli
     assert.ok(ids.every((d) => task.shown.includes(d)));
     for (const d of ids) assert.ok(eligible(DISH_BY_ID[d], task.audienceIds, getMeal(), { purpose: "suggest" }).ok, `${d} suits its group`);
   }
+  const focus = Object.keys(t.actionMap).find((id) => id.startsWith("f_"))!;
+  assert.ok(tap(focus).ok);
+  assert.equal(activeTurn(getMeal())!.composer, "b", "local navigation preserves the original outcome");
   setComposeMode("a+composer");
 });
 
@@ -82,7 +86,7 @@ test("stage B: a wrong-audience dish, a made-up action or a missed budget falls 
     // An ineligible dish has no choose option in the brief at all, so its card can't name one.
     ["wrong audience", writer(() => ["chicken-lollipop"]), "option"],
     ["made-up action", (async (b) => ({ program: `root = Turn("Hi there.", [${b.tasks.map((t) => t.section).join(", ")}])\n${b.tasks.map((t) => `${t.section} = DietMix("${t.taskId}", [], ["order_now"])`).join("\n")}`, ms: 5 })) as PostB, "dish"],
-    ["slow", writer((o) => o.slice(0, 2), 1700), "timeout"],
+    ["server timeout", (async () => ({ program: null, reason: "timeout", ms: STAGE_B_BUDGET_MS })) as PostB, "timeout"],
   ] as const) {
     fresh();
     setComposeMode("a+b");
@@ -92,6 +96,7 @@ test("stage B: a wrong-audience dish, a made-up action or a missed budget falls 
     const t = activeTurn(getMeal())!;
     assert.equal(t.generated, "composer", name);
     assert.equal(timing.fallback, reason, name);
+    assert.equal(t.composer, reason === "timeout" ? "b_timeout" : "b_rejected", name);
   }
   setComposeMode("a+composer");
 });
@@ -160,4 +165,53 @@ test("splice: the composer's own program passes through unchanged in meaning", (
   const spliced = spliceHost(prog, brief)!;
   assert.ok(validateProgram(spliced, brief).ok, validateProgram(spliced, brief).ok ? "" : JSON.stringify(validateProgram(spliced, brief)));
   assert.ok(!validateProgram(`root = Turn("Hi.", [])`, brief).ok, "a program that drops the question and the hold is rejected");
+});
+
+test("D9: the planning wait covers a 1.7 s reply and ends at the shared deadline for a late one", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  assert.equal(STAGE_B_BUDGET_MS, Number(process.env.TABLESAY_STAGE_B_MS ?? 2500));
+  setComposeMode("a+b");
+  try {
+    for (const late of [false, true]) {
+      fresh();
+      reply = { r: typed["six-turn-1"].reply, text: TEXT1 };
+      let started!: () => void;
+      const fetching = new Promise<void>((resolve) => { started = resolve; });
+      const delay = late ? STAGE_B_BUDGET_MS + 100 : Math.min(1700, STAGE_B_BUDGET_MS - 1);
+      __setPostB((brief, signal) => {
+        started();
+        return writer((o) => o.slice(0, 2), delay)(brief, signal);
+      });
+      let ack = false, settled = false;
+      const result = sendTurn({ text: TEXT1 }, { onAck: () => { ack = true; } }).finally(() => { settled = true; });
+      await fetching;
+      assert.ok(ack);
+      t.mock.timers.tick(Math.min(delay, STAGE_B_BUDGET_MS) - 1);
+      await Promise.resolve();
+      assert.equal(settled, false);
+      assert.equal(activeTurn(getMeal()), null, "no new screen before the reply or timeout");
+      t.mock.timers.tick(1);
+      const { timing } = await result;
+      assert.equal(timing.fallback, late ? "timeout" : undefined);
+      const turn = activeTurn(getMeal())!;
+      assert.equal(turn.composer, late ? "b_timeout" : "b");
+      t.mock.timers.tick(101);
+      await timing.settled;
+      assert.equal(activeTurn(getMeal()), turn, "a late program never replaces the fallback");
+    }
+  } finally {
+    setComposeMode("a+composer");
+    __setPostB(null);
+  }
+});
+
+test("D9: Stage B caps output at 700 tokens and only its user message changes", () => {
+  const a = stageBCompletion({ tasks: [], question: { id: "q_first", options: ["q_first_0"] }, explain: [] });
+  const b = stageBCompletion({ tasks: [], question: null, explain: ["paneer-tikka"] });
+  assert.equal(a.max_tokens, 700);
+  assert.deepEqual(a.messages[0], { role: "system", content: STAGE_B_SYSTEM });
+  assert.deepEqual(a.messages[0], b.messages[0]);
+  assert.doesNotMatch(a.messages[0].content, /q_first/);
+  assert.match(a.messages[1].content, /q_first/);
+  assert.notEqual(a.messages[1].content, b.messages[1].content);
 });

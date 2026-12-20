@@ -104,6 +104,8 @@ export interface Turn {
   actionMap: Record<string, BoundAction>;
   status: "active" | "folded";
   generated: "model" | "composer";
+  /** Original Stage B outcome, retained across local taps. Absent on legacy turns and single-arm model screens. */
+  composer?: "b" | "composer" | "b_rejected" | "b_timeout";
   /** Host-written facts the turn's components read by id: question prompts, notes, what was heard. Never model text. */
   facts?: Record<string, TurnFact>;
   /** What this turn changed, in host words, written by the dispatcher as each change commits. "group" marks a noted group. */

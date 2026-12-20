@@ -419,7 +419,7 @@ async function firstTurn() {
     const lines = [`root = Turn("Here are some ideas.", [${tasks.map((t) => t.section).join(", ")}])`];
     for (const task of tasks) {
       const cards = task.offer.slice(0, 2);
-      lines.push(`${task.section} = DietMix("${task.taskId}", [${cards.map((c) => c.card).join(", ")}], ["${task.options.at(-1)!.id}"])`);
+      lines.push(`${task.section} = DietMix("${task.taskId}", [${cards.map((c) => c.card).join(", ")}], ["${task.options.at(-1)!}"])`);
       for (const c of cards) lines.push(`${c.card} = DishCard("${task.taskId}", "${c.dishId}", "full", @Do("${c.choose}"))`);
     }
     return { program: lines.join("\n"), ms: 1 };

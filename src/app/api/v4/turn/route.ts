@@ -3,7 +3,7 @@
 // allergy details or provider payloads: only the outcome and how long it took.
 import OpenAI from "openai";
 import { COMPOSE_MODES, serveTurn, type ComposeMode, type StageACall, type StageAResult } from "../../../../lib/meal/turn/serve";
-import { STAGE_B_SYSTEM, SINGLE_JSON_SCHEMA, StageBRequest, cleanProgram, stageBMessage } from "../../../../lib/meal/turn/stageb";
+import { STAGE_B_BUDGET_MS, SINGLE_JSON_SCHEMA, StageBRequest, cleanProgram, stageBCompletion } from "../../../../lib/meal/turn/stageb";
 import { STAGE_A_JSON_SCHEMA, providerSchema } from "../../../../lib/meal/turn/schema";
 import { MAX_SECONDS, wavProblem } from "../../../../lib/meal/turn/audio";
 import { VOICE_MAX_BYTES, takeSlot } from "../../../../lib/voiceGate";
@@ -12,8 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PROVIDER_MS = 10_000;
-/** Stage B's budget. Evaluation builds let the call run on, so a late program can be studied; the phone still keeps to 1.5 s. */
-const STAGE_B_MS = 1_500;
+/** Evaluation can observe late completions, without extending the phone's deadline. */
 const STAGE_B_EVAL_MS = 8_000;
 const JSON_MAX = 64 * 1024;
 
@@ -152,19 +151,15 @@ async function stageB(req: Request, raw: unknown): Promise<Response> {
   const slot = evalOn() ? { release: () => {} } : takeSlot(`${clientKey(req)}:b`, started);
   if (slot === "busy" || slot === "rate") return fail(429, slot);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), evalOn() ? STAGE_B_EVAL_MS : STAGE_B_MS);
+  const timer = setTimeout(() => ctrl.abort(), evalOn() ? Math.max(STAGE_B_EVAL_MS, STAGE_B_BUDGET_MS) : STAGE_B_BUDGET_MS);
   const stop = () => ctrl.abort();
   req.signal?.addEventListener("abort", stop);
   try {
     const res = await client().chat.completions.create(
       {
         model: composeModel(),
-        max_tokens: 1500,
+        ...stageBCompletion(parsed.data.brief),
         reasoning_effort: (process.env.GEMINI_STAGE_B_EFFORT || "minimal") as "low",
-        messages: [
-          { role: "system", content: STAGE_B_SYSTEM },
-          { role: "user", content: stageBMessage(parsed.data.brief) },
-        ],
       },
       { signal: ctrl.signal },
     );
