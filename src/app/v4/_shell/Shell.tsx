@@ -12,7 +12,7 @@ import { formatPaise, lineAmount, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
 import { eligible } from "@/lib/meal/policy";
 import { foldedSummary, lanes, totals } from "@/lib/meal/project";
-import { getMeal, hydrateMeal, useMeal } from "@/lib/meal/store";
+import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
 import { useRecorder } from "./useRecorder";
@@ -117,7 +117,7 @@ export function Shell() {
         <div className="wordmark">Tablesay</div>
         <div className="masthead-side v4-head-side">
           <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} onClick={() => setSheet({ kind: "menu" })}>Menu</button>
-          <span className="table-chip" aria-label={`Table ${meal.table}`}>Table {meal.table}</span>
+          <TableChip table={meal.table} />
         </div>
       </header>
 
@@ -198,6 +198,29 @@ const PROBLEMS: Record<string, string> = {
   needs_confirmation: "Please confirm that change first.", network: "That didn't go through. Try again.",
 };
 const problemText = (p: string) => PROBLEMS[p] ?? "That couldn't be done. Nothing changed.";
+
+/** The table chip. Starting over for the next group lives here, out of the way, and asks first. */
+function TableChip({ table }: { table: string }) {
+  const [open, setOpen] = useState(false);
+  const [armed, setArmed] = useState(false);
+  return (
+    <span className="v4-table">
+      <button type="button" className="table-chip" aria-expanded={open} onClick={() => { setOpen(!open); setArmed(false); }}>Table {table}</button>
+      {open && (
+        <span className="v4-table-menu">
+          {!armed ? (
+            <button type="button" className="secondary" onClick={() => setArmed(true)}>New group at this table</button>
+          ) : (
+            <>
+              <button type="button" className="primary" onClick={() => { startNewMeal(); welcome(); setOpen(false); }}>Yes, start a new order</button>
+              <button type="button" className="secondary" onClick={() => setOpen(false)}>Not yet</button>
+            </>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
 
 // ---------- bridge while waiting ----------
 
