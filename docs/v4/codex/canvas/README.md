@@ -35,6 +35,15 @@ Each file expects a `support.js` design runtime that isn't included, so opening 
 | BudgetPicker (C6) | `BudgetPicker.dc.html` | `BudgetPickerStates.dc.html` |
 | Server view | `ServerView.dc.html` | |
 
+## Menu home hero: the waiter's pad (latest, approved)
+
+`waiters-pad/index.html` + `waiters-pad/pad.js` is a runnable page (open index.html in a browser). It is the **latest reference for the Menu home hero and docked mic strip**, and it supersedes Main.dc.html where they differ:
+- The pad cover shows the Tablesay bell logo (no tile, no keyline) above the word "Tablesay", with no underline. `pad.js` `wordmark()` is the source: port that function into `src/lib/pad/notepad.ts` (the motion code is otherwise identical).
+- Hero: mango card with the pad (tap = start talking), "Not sure what to order?", "Ask or type a dish, a budget, who's eating…", and a live line showing the guest's words while listening.
+- Waiter bubble with the logo avatar, hint chips, Plan a round, Veg / Jain / Mild / Under ₹200.
+- Docked mic strip: a red/saffron glow that drifts very subtly at rest and noticeably faster while listening or thinking; "Tap to talk" / "Listening…" / "Thinking…"; level bars; input and Send below.
+Speech in that page is simulated; the app uses the real mic level as it does today.
+
 ## Screens and layouts
 
 | Screen | Files |
