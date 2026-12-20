@@ -26,11 +26,13 @@ export interface Outcome {
 }
 
 export async function replay(c: EvalCase, mode: Mode, rec: Recording): Promise<{ response: TurnResponse | null; why: string | null }> {
-  if (!rec.reply) return { response: null, why: `no reply (${rec.error ?? "error"})` };
+  // Plainly non-English typed text never reaches the model, so there's nothing to replay but the service itself.
+  const modelFree = !rec.reply && mode === "typed" && /not_english/.test(rec.error ?? "");
+  if (!rec.reply && !modelFree) return { response: null, why: `no reply (${rec.error ?? "error"})` };
   const typed = mode === "typed" ? c.text : null;
-  const raw = JSON.stringify(expandReply(rec.reply, typed));
+  const raw = rec.reply ? JSON.stringify(expandReply(rec.reply, typed)) : "";
   const env = { contractVersion: 1, eventId: `eval_${c.key}_${mode}`, mealId: "meal_eval", baseRev: 0, seq: 1, menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en", input: mode === "typed" ? { text: c.text } : { audio: true }, context: c.context() };
-  const served = await serveTurn(env, mode === "voice" ? new Uint8Array(64) : null, { model: rec.model, callA: async () => ({ ok: true, raw, ms: rec.ms ?? 0 }) });
+  const served = await serveTurn(env, mode === "voice" ? new Uint8Array(64) : null, { model: rec.model, callA: async () => (modelFree ? { ok: false, reason: "provider", ms: 0 } : { ok: true, raw, ms: rec.ms ?? 0 }) });
   if ("error" in served) return { response: null, why: `envelope ${served.error}` };
   return { response: served.body, why: c.check(served.body) };
 }

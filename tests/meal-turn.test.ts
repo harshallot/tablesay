@@ -324,3 +324,19 @@ test("serve: 'two Jain masala papad' with the Jain word moved to a diet note sti
   const plain = await serve("Two Masala Papad", reply({ changes: [change({ op: "order", phrase: "Masala Papad", qty: 2, evidence: "Two Masala Papad" })] }));
   assert.ok(plain.changes[0].op.kind === "stage" && plain.changes[0].op.lines[0].dishId === "masala-papad");
 });
+
+test("serve: the model's pick of a line is only taken when the words name it", async () => {
+  const guess = await serve("Make it three", reply({ changes: [change({ op: "set_qty", qty: 3, targetRef: "ln_paneer", evidence: "Make it three" })] }), CONTEXTS.twoLines());
+  assert.equal(guess.changes.length, 0);
+  assert.equal(guess.questions[0].kind, "which_line");
+  const named = await serve("Make the paneer three", reply({ changes: [change({ op: "set_qty", qty: 3, targetRef: "ln_paneer", evidence: "Make the paneer three" })] }), CONTEXTS.twoLines());
+  assert.ok(named.changes[0].op.kind === "setQty" && named.changes[0].op.lineId === "ln_paneer");
+});
+
+test("serve: a dish put on the whole table that doesn't suit everyone asks who it's for", async () => {
+  const m = run(meal(), { kind: "party", total: 6, source: guest }, aud({ id: "J", count: 2, relation: { kind: "subset", of: ["aud_table"] }, rules: ["jain"] }));
+  const r = await serve("Two plates of chicken lollipop", reply({ changes: [change({ op: "order", phrase: "chicken lollipop", qty: 2, for: ["aud_table"], evidence: "Two plates of chicken lollipop" })] }), compactContext(m));
+  assert.equal(r.changes.length, 0);
+  const qn = r.questions[0];
+  assert.ok(qn.kind === "which_audience" && qn.qty === 2 && qn.rest === undefined);
+});

@@ -21,6 +21,8 @@ export const STAGE_A_FIELDS = `Field notes:
 - rules: veg, jain, vegan, nonveg_ok (eats meat or fish), kids.
 - changes.op: order, set_qty, step, remove, replace, restrict, relax, suggest, decline, defer, more ("something different"), neither ("neither of those").
 - changes.for: audience ids or refs the change is for. Empty when nobody said.
+- A kind of dish asked for without naming one ("spicy starters", "something light", "ideas for the Jain pair") is op suggest, with course and taste. A taste is not a restriction.
+- targetRef only when the diner's words say which line or task; otherwise leave it null.
 - If the diner is not speaking English, return status unclear and no changes.
 - If there is no speech, return status no_speech.`;
 

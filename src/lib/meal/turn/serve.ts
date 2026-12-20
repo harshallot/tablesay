@@ -288,12 +288,22 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
 
   const people = ctx.partyTotal ?? reply.partyTotal;
   const roundId = ctx.draftRoundId ?? mint("round", "draft");
+  // A line the reply points at is taken only when the guest's words name its dish, or it's the only line, or it's on
+  // screen. "Make it three" with two lines asks which; the model's pick is never enough.
+  const dishWords = (id: string) => new Set(DISH_BY_ID[id] ? [DISH_BY_ID[id].name, ...DISH_BY_ID[id].aliases].join(" ").toLowerCase().match(/[a-z]{4,}/g) ?? [] : []);
+  // The words name the dish: a word of its name that no other line on the table shares ("the paneer", "lollipop").
+  const named = (c: StageAChange, dishId: string) => {
+    const said = new Set(`${c.phrase ?? ""} ${c.evidence}`.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+    const others = new Set(ctx.lines.filter((l) => l.dishId !== dishId).flatMap((l) => [...dishWords(l.dishId)]));
+    return [...dishWords(dishId)].some((w) => (said.has(w) || said.has(`${w}s`) || said.has(w.replace(/s$/, ""))) && !others.has(w));
+  };
   const lineFor = (c: StageAChange, verb: "set_qty" | "step" | "remove" | "replace") => {
+    const live = ctx.lines.filter((l) => l.status !== "held");
     if (c.targetRef) {
       const l = ctx.lines.find((x) => x.lineId === c.targetRef);
-      if (l) return l;
+      if (l && (live.length === 1 || named(c, l.dishId) || ctx.lastView.includes(l.dishId))) return l;
     }
-    let pool = ctx.lines.filter((l) => l.status !== "held");
+    let pool = live;
     const phrase = verb === "replace" ? null : c.phrase;
     if (phrase) {
       const r = resolvePhrase(phrase);
@@ -355,6 +365,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
         const qty = plates ?? 1;
         const target = who.length ? who : [root];
         const verdict = eligible(dish, target, { audiences, constraints }, { purpose: "stage" });
+        const forTable = !who.length || (who.length === 1 && who[0] === root);
         if (!verdict.ok) {
           const fits = audiences.filter((a) => a.relation.kind !== "root" && eligible(dish, [a.id], { audiences, constraints }, { purpose: "stage" }).ok).map((a) => a.id);
           // Nobody said who it's for and it doesn't suit everyone: ask. When the table's named groups don't add up
@@ -363,7 +374,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
           const named = parts.reduce((n, a) => n + (a.count ?? NaN), 0);
           const others = people !== null && parts.length && Number.isFinite(named) && people - named > 0 ? people - named : 0;
           const line = (ids: string[]): Change => ({ id: cid, op: { kind: "stage", roundId, lines: [{ lineId: mint("ln", c.ref), dishId: dish.id, qty, audienceIds: ids, prep: null, note: null }], source: source(c.evidence) }, refs: [dish.id, ...ids], dependsOn: depsOf(c, ids), evidence: c.evidence });
-          if (!who.length && verdict.problem === "diet" && (fits.length || others)) {
+          if (forTable && verdict.problem === "diet") {
             const restId = mint("aud", `${c.ref}:others`);
             const rest: Change | undefined = others
               ? { id: `${cid}:others`, op: { kind: "audience", audience: { id: restId, count: others, relation: { kind: "partition", of: root }, rules: [], source: source(c.evidence) } }, refs: [restId, root], dependsOn: [], evidence: c.evidence }
