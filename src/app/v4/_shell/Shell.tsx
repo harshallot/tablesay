@@ -20,6 +20,7 @@ import type { Meal } from "@/lib/meal/types";
 import { useRecorder } from "./useRecorder";
 import "./shell.css";
 import "./compare-explainer.css";
+import "./status-dietmix.css";
 
 const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 

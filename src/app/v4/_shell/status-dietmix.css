@@ -1,0 +1,95 @@
+/* StatusNotice and DietMix, matched to docs/v4/codex/canvas/StatusNotice.dc.html and
+   DietMix.dc.html within what the existing props/store carry. Kept out of shell.css so other
+   Task 6 work does not conflict. Brand tokens are defined on .v4-shell in shell.css. */
+
+/* Keyframes copied from the canvas CSS (only the states the props can carry). */
+@keyframes sn-in { from { transform: translateY(-8px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sn-pulse { 0% { box-shadow: 0 0 0 0 rgba(165,40,27,.45); } 100% { box-shadow: 0 0 0 12px rgba(165,40,27,0); } }
+@keyframes sn-pop { 0% { transform: scale(.5); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes dm-leaf { 0%,100% { transform: rotate(0); } 30% { transform: rotate(-18deg); } 70% { transform: rotate(12deg); } }
+@keyframes dm-sub { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ms-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* StatusNotice */
+.sn-notice {
+  box-sizing: border-box;
+  color: var(--ts-tamarind, #2b1a12);
+  font: 400 16px system-ui, -apple-system, sans-serif;
+  border: 1.5px solid var(--ts-line, #e5ceb4);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sn-in { animation: sn-in .35s cubic-bezier(.3,1.2,.5,1); }
+.sn-allergy { background: #fdeee2; border-color: #f2c3a5; }
+.sn-conflict { background: #fff; border-color: var(--ts-line, #e5ceb4); }
+.sn-row { display: flex; gap: 12px; align-items: flex-start; }
+.sn-icon {
+  flex: none;
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+}
+.sn-allergy .sn-icon { background: #a5281b; color: #fff; }
+.sn-conflict .sn-icon { background: var(--ts-tamarind, #2b1a12); color: var(--ts-saffron, #f6b23e); }
+.sn-pulse { animation: sn-pulse 1.2s ease-out 3; }
+.sn-pop { animation: sn-pop .4s cubic-bezier(.3,1.4,.5,1); }
+.sn-text { flex: 1; min-width: 0; }
+.sn-title { margin: 0; font-size: 16px; line-height: 1.3; }
+.sn-body { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: #4a3326; }
+.sn-held { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #a5281b; }
+
+/* DietMix: one task's section in the canvas visual language. */
+.dm-mix {
+  box-sizing: border-box;
+  color: var(--ts-tamarind, #2b1a12);
+  font: 400 16px system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid var(--ts-line, #e5ceb4);
+  border-radius: 16px;
+  padding: 14px;
+}
+.ms-rise { animation: ms-rise .35s ease-out; }
+.dm-head { display: flex; flex-direction: column; gap: 4px; }
+.dm-heading {
+  margin: 0;
+  font: 400 20px/1.3 var(--ts-varela, "Varela Round"), sans-serif;
+  display: flex; align-items: center; gap: 8px;
+}
+.dm-marks { display: inline-flex; gap: 4px; flex: none; }
+.dm-mark {
+  width: 18px; height: 18px;
+  border: 1.5px solid var(--ts-leaf, #1e7a3c);
+  border-radius: 3px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ts-leaf, #1e7a3c);
+  background: #fff;
+}
+.dm-mark-nonveg { border-color: #a5281b; color: #a5281b; }
+.dm-mark-egg { border-color: #9a5a00; color: #9a5a00; }
+.dm-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.dm-leaf { animation: dm-leaf .6s ease-in-out; }
+.dm-diet { margin: 0; font-size: 13px; color: var(--ts-tamarind-soft, #5a3f30); font-weight: 600; }
+.dm-sub { animation: dm-sub .3s ease-out; }
+.dm-allergy { margin: 0; font-size: 13px; color: #a5281b; font-weight: 600; }
+.dm-mix .v4-cards { display: grid; gap: 8px; }
+.dm-mix .v4-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dm-mix .v4-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ts-line, #e5ceb4);
+  background: #fff;
+  color: var(--ts-tamarind, #2b1a12);
+  font: 600 13px system-ui, sans-serif;
+}
+.dm-mix .v4-chip.primary { background: var(--ts-tomato, #c0391f); border-color: var(--ts-tomato, #c0391f); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-in, .sn-pulse, .sn-pop, .dm-leaf, .dm-sub, .ms-rise { animation: none !important; }
+}

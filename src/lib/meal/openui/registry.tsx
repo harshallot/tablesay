@@ -12,6 +12,7 @@ import { DishCardFace } from "./DishCard";
 import { chosenCompareIndex, compareChoose, DishCompareFace, DishExplainerFace } from "./CompareExplainer";
 import { sid } from "./brief";
 import { MiniTray } from "./OrderTray";
+import { DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "./StatusDietMix";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -66,14 +67,21 @@ const StatusNotice = defineComponent({
   component: function StatusNoticeView({ props }) {
     const hold = useMeal((m) => m.holds.find((h) => h.id === props.holdId) ?? null);
     const who = useMeal((m) => (hold && hold.scope !== "table" ? audiencesLabel(m, hold.scope.audienceIds) : "the table"));
+    const allergen = useMeal((m) => {
+      const c = hold?.constraintId ? m.constraints.find((x) => x.id === hold.constraintId) : undefined;
+      return c?.type === "allergy" && typeof c.value === "string" ? c.value : undefined;
+    });
+    const heldDishes = useMeal((m) => {
+      if (!hold) return [];
+      const ids = hold.scope === "table" ? null : hold.scope.audienceIds;
+      const names = m.lines
+        .filter((l) => l.status === "held" && (!ids || l.audienceIds.some((id) => ids.includes(id))))
+        .map((l) => DISH_BY_ID[l.dishId]?.name)
+        .filter((n): n is string => !!n);
+      return [...new Set(names)];
+    });
     if (!hold || hold.releasedAt) return null;
-    return (
-      <div className="v4-notice" role="status">
-        {hold.reason === "allergy"
-          ? `Dishes for ${who} are on hold until your server checks the allergy with you. Nothing on hold is counted or sent.`
-          : `Some dishes for ${who} no longer fit what you told me. They're on hold, not removed.`}
-      </div>
-    );
+    return <StatusNoticeFace hold={hold} who={who} allergen={allergen} heldDishes={heldDishes} />;
   },
 });
 
@@ -183,21 +191,37 @@ const DietMix = defineComponent({
     const scope = useScope();
     const task = useMeal((m) => m.tasks.find((x) => x.id === props.taskId) ?? null);
     const who = useMeal((m) => (task ? audiencesLabel(m, task.audienceIds) : ""));
+    const rules = useMeal((m) => (task ? m.audiences.filter((a) => task.audienceIds.includes(a.id)).flatMap((a) => a.rules) : []));
+    const allergyLine = useMeal((m) => {
+      if (!task) return undefined;
+      const names = m.constraints
+        .filter((c) => c.type === "allergy" && c.strength === "restriction" && typeof c.value === "string"
+          && (c.subject === "meal" || (typeof c.subject === "object" && "audienceId" in c.subject && task.audienceIds.includes(c.subject.audienceId))))
+        .map((c) => String(c.value));
+      const unique = [...new Set(names)];
+      return unique.length ? `Allergy: ${unique.join(", ")}` : undefined;
+    });
     // No task: the closest alternatives to a dish that is not on the menu. The host note above says so.
     if (!task && props.taskId === "") {
       return (
-        <section className="v4-task" aria-label="Closest on the menu">
-          {props.cards.length > 0 && <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:missing`} /></div>}
-        </section>
+        <DietMixFace
+          ariaLabel="Closest on the menu"
+          cards={props.cards.length > 0 ? <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:missing`} /></div> : null}
+        />
       );
     }
     if (!task) return null;
+    const heading = `${courseWord(task.course)} for ${who}`.replace(/^./, (c) => c.toUpperCase());
     return (
-      <section className="v4-task" aria-label={`${courseWord(task.course)} for ${who}`}>
-        <h3 className="v4-task-head">{`${courseWord(task.course)} for ${who}`.replace(/^./, (c) => c.toUpperCase())}</h3>
-        {props.cards.length > 0 && <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:${props.taskId}`} /></div>}
-        <div className="v4-chips">{props.optionIds.map((id) => <OptionButton key={id} id={id} />)}</div>
-      </section>
+      <DietMixFace
+        heading={heading}
+        ariaLabel={`${courseWord(task.course)} for ${who}`}
+        marks={dietMarksFor(rules)}
+        dietLine={dietLineFor(rules) || undefined}
+        allergyLine={allergyLine}
+        cards={props.cards.length > 0 ? <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:${props.taskId}`} /></div> : null}
+        options={<div className="v4-chips">{props.optionIds.map((id) => <OptionButton key={id} id={id} />)}</div>}
+      />
     );
   },
 });

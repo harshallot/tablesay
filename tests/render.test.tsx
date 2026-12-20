@@ -386,3 +386,77 @@ test("protein line hides under 2 g on cards, compare and explainer; compact alte
   assert.doesNotMatch(explainer, /g protein/);
   assert.match(explainer, /Serves 1\./);
 });
+
+import { DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFor } from "../src/lib/meal/openui/StatusDietMix";
+import type { Hold } from "../src/lib/meal/types";
+
+test("StatusNotice: canvas allergy and conflict looks, same copy meaning, no buttons, released renders nothing", () => {
+  const allergy: Hold = { id: "h1", scope: "table", reason: "allergy", constraintId: "c1" };
+  const html = renderToStaticMarkup(
+    <StatusNoticeFace hold={allergy} who="the table" allergen="peanut" heldDishes={["Sev Puri"]} />,
+  );
+  assert.match(html, /class="sn-notice sn-in sn-allergy" role="status"/);
+  assert.match(html, /sn-icon sn-pulse/);
+  assert.match(html, /<h3[^>]*>Peanut check before we cook<\/h3>/);
+  assert.match(html, /Dishes for the table are on hold until your server checks the allergy with you\. Nothing on hold is counted or sent\./);
+  assert.match(html, /On hold: Sev Puri/);
+  assert.doesNotMatch(html, /<button|Okay, thanks|Swap the dish/);
+  const noAllergen = renderToStaticMarkup(<StatusNoticeFace hold={allergy} who="the Jain pair" />);
+  assert.match(noAllergen, /Allergy check before we cook/);
+  assert.match(noAllergen, /Dishes for the Jain pair are on hold/);
+  const conflict: Hold = { id: "h2", scope: { audienceIds: ["a1"] }, reason: "conflict" };
+  const cHtml = renderToStaticMarkup(<StatusNoticeFace hold={conflict} who="the vegans" />);
+  assert.match(cHtml, /sn-notice sn-in sn-conflict" role="status"/);
+  assert.match(cHtml, /sn-icon sn-pop/);
+  assert.match(cHtml, /<h3[^>]*>Some dishes are on hold<\/h3>/);
+  assert.match(cHtml, /Some dishes for the vegans no longer fit what you told me\. They&#x27;re on hold, not removed\./);
+  assert.doesNotMatch(cHtml, /<button/);
+  assert.equal(renderToStaticMarkup(<StatusNoticeFace hold={{ ...allergy, releasedAt: 1 }} who="the table" />), "");
+});
+
+test("DietMix: canvas heading, diet marks and allergy line; task-less alternatives keep compact cards", () => {
+  assert.deepEqual(dietMarksFor(["jain", "veg"]), ["jain"]);
+  assert.deepEqual(dietMarksFor(["veg", "nonveg_ok"]), ["veg", "nonveg"]);
+  assert.equal(dietLineFor(["jain", "veg"]), "Jain · no onion, garlic or root veg");
+  assert.equal(dietLineFor([]), "");
+  const fired: string[] = [];
+  const html = renderToStaticMarkup(
+    <DietMixFace
+      heading="Starters for the Jain pair"
+      ariaLabel="starters for the Jain pair"
+      marks={dietMarksFor(["jain", "veg"])}
+      dietLine={dietLineFor(["jain", "veg"])}
+      allergyLine="Allergy: peanut"
+      cards={<DishCardFace dish={DISH_BY_ID["jain-kothimbir-vadi"]} variant="full" onAdd={() => fired.push("add")} />}
+      options={<div className="v4-chips"><button type="button" className="v4-chip" onClick={() => fired.push("x_t")}>More ideas</button></div>}
+    />,
+  );
+  assert.match(html, /class="dm-mix ms-rise" aria-label="starters for the Jain pair"/);
+  assert.match(html, /dm-mark dm-mark-jain" role="img" aria-label="Jain"/);
+  assert.match(html, /<h3 class="dm-heading">.*Starters for the Jain pair<\/h3>/);
+  assert.match(html, /Jain · no onion, garlic or root veg/);
+  assert.match(html, /class="dm-allergy">Allergy: peanut/);
+  assert.match(html, /Jain Kothimbir Vadi/);
+  for (const b of buttonNames(html)) assert.match(b, /aria-label="[^"]+"|class="v4-chip"/); // chip text is its accessible name
+  assert.match(html, /<button type="button" class="v4-chip">More ideas<\/button>/);
+  const missing = renderToStaticMarkup(
+    <DietMixFace
+      ariaLabel="Closest on the menu"
+      cards={<DishCardFace dish={DISH_BY_ID["aam-panna"]} variant="compact" why="Closest to a mango lassi: sweet-sour and fruity." onAdd={noop} />}
+    />,
+  );
+  assert.match(missing, /aria-label="Closest on the menu"/);
+  assert.doesNotMatch(missing, /dm-heading|g protein/);
+  assert.match(missing, /aria-label="Add Aam Panna, ₹135"/);
+  assert.match(missing, /Closest to a mango lassi: sweet-sour and fruity\./);
+});
+
+test("StatusNotice and DietMix: canvas keyframes copied, reduced motion stops them, css imported", () => {
+  const css = readFileSync("src/app/v4/_shell/status-dietmix.css", "utf8");
+  for (const name of ["sn-in", "sn-pulse", "sn-pop", "dm-leaf", "dm-sub", "ms-rise"]) {
+    assert.match(css, new RegExp(`@keyframes ${name}\\b`));
+  }
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.sn-in, \.sn-pulse, \.sn-pop, \.dm-leaf, \.dm-sub, \.ms-rise \{ animation: none !important; \}/);
+  const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
+  assert.match(shell, /import "\.\/status-dietmix\.css";/);
+});
