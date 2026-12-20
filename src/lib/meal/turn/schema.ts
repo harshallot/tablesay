@@ -190,13 +190,14 @@ export const STAGE_A_JSON_SCHEMA = {
  * The same schema in the form Gemini's structured output accepts: one type per field with `nullable: true`, no
  * null inside enums, no additionalProperties. `bare` also drops sizes and bounds (Zod still checks them).
  */
-export function providerSchema(s: unknown = STAGE_A_JSON_SCHEMA, bare = false): unknown {
+export function providerSchema(s: unknown = STAGE_A_JSON_SCHEMA, bare: boolean | "bounds" = false): unknown {
   if (Array.isArray(s)) return s.map((x) => providerSchema(x, bare));
   if (!s || typeof s !== "object") return s;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(s as Record<string, unknown>)) {
     if (k === "additionalProperties") continue;
-    if (bare && ["maxItems", "minItems", "minimum", "maximum", "description"].includes(k)) continue;
+    if (bare === true && ["maxItems", "minItems", "minimum", "maximum", "description"].includes(k)) continue;
+    if (bare === "bounds" && ["minimum", "maximum"].includes(k)) continue;
     if (k === "type" && Array.isArray(v)) {
       const types = v.filter((t) => t !== "null");
       out.type = types[0];
