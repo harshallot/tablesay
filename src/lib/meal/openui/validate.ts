@@ -117,8 +117,9 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         if (cards.length > 3 || (!t.pending && !cards.length)) return { ok: false, why: "dish" };
         if (!Array.isArray(p.optionIds) || p.optionIds.some((id) => !t.options.includes(String(id)))) return { ok: false, why: "option" };
         const variant = cards.length <= 2 ? "full" : "compact";
-        for (const c of cards) {
+        for (const [i, c] of cards.entries()) {
           if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== t.taskId || c.props.variant !== variant) return { ok: false, why: "dish" };
+          if (t.scores[String(c.props.dishId)] < t.scores[t.offer[i]]) return { ok: false, why: "dish" };
         }
         shownTasks.add(t.taskId);
         break;

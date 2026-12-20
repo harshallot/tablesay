@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { __setPost, __setPostB, sendTurn, setComposeMode, tap, undo } from "../src/lib/meal/dispatch";
+import { DISH_BY_ID } from "../src/data/menu";
 import { buildView } from "../src/lib/meal/openui/brief";
 import { activeTurn } from "../src/lib/meal/turnlog";
 import { wavProblem } from "../src/lib/meal/turn/audio";
@@ -670,4 +671,27 @@ test("D1: a later subset for the others replaces an unconfirmed group on an olde
   }));
   assert.ok(tap(othersChips()[0]).ok);
   assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [[idMap.others], [idMap.others]]);
+});
+
+test("Task 3: both turns explain the smoky fallback, rank paneer, then offer fresh vegan starters warmly", async () => {
+  const ids = await firstTurn();
+  const before = getMeal().tasks.find((t) => t.id === ids.veganIdeas)!.visible!.ids;
+  assert.deepEqual(activeTurn(getMeal())?.facts?.n_waiter, { kind: "note", text: "No smoky starter suits the two vegans. Here are the closest." });
+  assert.ok(tap(`f_${ids.otherIdeas}`).ok);
+  const paneer = getMeal().tasks.find((t) => t.id === ids.otherIdeas)!.visible!.ids;
+  assert.ok(paneer.length && paneer.every((id) => DISH_BY_ID[id].ingredient === "paneer" && !id.startsWith("jain-")));
+  assert.ok(tap(`f_${ids.veganIdeas}`).ok);
+  const r = await say(turn2, { ...secondReply(ids, "neither"), ack: "Got it, rejecting those suggestions." });
+  assert.equal(r.ack, "Sure, let me find some other ideas.");
+  const after = getMeal().tasks.find((t) => t.id === ids.veganIdeas)!.visible!.ids;
+  assert.ok(after.length && after.every((id) => !before.includes(id) && DISH_BY_ID[id].vegan === "yes"));
+  assert.ok([...before, ...after].every((id) => !id.startsWith("jain-")));
+  assert.deepEqual(activeTurn(getMeal())?.facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters." });
+  assert.equal(othersChips().length, 1);
+  assert.equal(getMeal().lines[0].dishId, "paneer-tikka");
+});
+
+test("the interim acknowledgement drops the forbidden word even outside a browse", async () => {
+  const r = await serve("Paneer tikka please", reply({ ack: "REJECTING those.", changes: [change({ op: "order", phrase: "paneer tikka", qty: 1, evidence: "Paneer tikka" })] }));
+  assert.equal(r.ack, undefined);
 });

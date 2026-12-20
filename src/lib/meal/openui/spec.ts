@@ -6,7 +6,7 @@ import { action } from "@openuidev/lang-core";
 import { z } from "zod/v4";
 
 /** Text a program may write: short, no digits or rupees, and no allergy, health, safety or kitchen-status words. */
-const BANNED = /\d|₹|rs\.?\s|rupee|allerg|safe|health|medical|kitchen|chef|cook|ready|minute|wait|stock|sold out|popular|bestsell|best-sell|trending|confirm|server|paid|payment|calorie|protein|gluten|nut-free|guarantee/i;
+const BANNED = /\brejecting\b|\d|₹|rs\.?\s|rupee|allerg|safe|health|medical|kitchen|chef|cook|ready|minute|wait|stock|sold out|popular|bestsell|best-sell|trending|confirm|server|paid|payment|calorie|protein|gluten|nut-free|guarantee/i;
 export const lintText = (s: unknown) => typeof s === "string" && s.trim().length > 0 && s.length <= 140 && !BANNED.test(s);
 
 export const NOTE_REASONS = ["added", "refused", "missing", "conflict", "unclear", "no_speech", "error", "ran_out", "nothing", "kept"] as const;

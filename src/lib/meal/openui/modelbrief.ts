@@ -40,6 +40,7 @@ export function modelBrief(b: Brief, m: Meal, labels: Record<string, string>, pr
         }),
         purpose: t.purpose,
         course: task.course,
+        ingredient: typeof task.prefs.ingredient === "string" ? task.prefs.ingredient.slice(0, 40) : null,
         taste: typeof task.prefs.taste === "string" ? task.prefs.taste.slice(0, 40) : null,
         pending: t.pending,
         compare: t.compare,

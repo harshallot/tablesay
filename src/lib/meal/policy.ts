@@ -18,6 +18,31 @@ export function veganFor(d: Dish, prep: "vegan" | null | undefined): boolean {
   return d.vegan === "on_request" && prep === "vegan";
 }
 
+// Lowercase and compare whole ingredient words, including regular menu plurals.
+function ingredientWords(text: string): string {
+  return text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((word) => {
+    if (word.endsWith("ies")) return word.slice(0, -3) + "y";
+    if (/(?:sh|ch|x|z|ss|o)es$/.test(word)) return word.slice(0, -2);
+    return word.length > 2 && !word.endsWith("ss") ? word.replace(/s$/, "") : word;
+  }).join(" ");
+}
+
+/** Each catalogue signal contributes once. A preference never makes a dish eligible. */
+export function matchScore(dish: Dish, prefs: { ingredient?: unknown; taste?: unknown }): number {
+  const ingredient = typeof prefs.ingredient === "string" ? ingredientWords(prefs.ingredient) : "";
+  const taste = typeof prefs.taste === "string" ? prefs.taste.trim().toLowerCase() : "";
+  let score = 0;
+  if (ingredient) {
+    if (ingredientWords(dish.ingredient) === ingredient) score += 3;
+    if ([dish.name, ...dish.aliases].some((name) => ` ${ingredientWords(name)} `.includes(` ${ingredient} `))) score += 2;
+  }
+  if (taste) {
+    if (dish.textures.some((value) => value.toLowerCase().includes(taste))) score += 2;
+    if (dish.desc.toLowerCase().includes(taste)) score++;
+  }
+  return score;
+}
+
 // ---------- audiences ----------
 
 const parentsOf = (a: Audience): string[] => (a.relation.kind === "root" ? [] : a.relation.kind === "partition" ? [a.relation.of] : a.relation.of);
@@ -72,6 +97,12 @@ export function rulesFor(audiences: Audience[], constraints: Constraint[], id: s
   for (const x of chain) for (const r of audiences.find((a) => a.id === x)?.rules ?? []) rules.add(r);
   for (const c of constraints) if (c.type === "diet" && c.strength === "restriction" && appliesTo(c, chain)) rules.add(c.value as Rule);
   return rules;
+}
+
+/** Include inherited rules and everyone sharing this request, as in eligible(). */
+export function audienceRules(facts: { audiences: Audience[]; constraints: Constraint[] }, ids: string[]): Set<Rule> {
+  const targets = ids.length ? ids : facts.audiences.filter((a) => a.relation.kind === "root").map((a) => a.id);
+  return new Set(fedBy(facts.audiences, targets).flatMap((id) => [...rulesFor(facts.audiences, facts.constraints, id)]));
 }
 
 const HEAT = ["none", "mild", "medium", "hot"] as const;

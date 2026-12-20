@@ -13,6 +13,9 @@ import { compose } from "../src/lib/meal/openui/compose";
 import { lintText, validateProgram } from "../src/lib/meal/openui/validate";
 import { tablesayServerLibrary } from "../src/lib/meal/openui/schema";
 import { tablesayLibrary } from "../src/lib/meal/openui/registry";
+import { DISH_BY_ID } from "../src/data/menu";
+import { candidates } from "../src/lib/meal/project";
+import { matchScore } from "../src/lib/meal/policy";
 import { freshMeal } from "../src/lib/meal/fresh";
 import { reduce } from "../src/lib/meal/reduce";
 import type { Meal, OpBody } from "../src/lib/meal/types";
@@ -271,4 +274,74 @@ test("D8: one host note combines a checked acknowledgement and all notices", () 
   assert.ok(validateProgram(p, v.brief).ok);
   assert.match(JSON.stringify(v.facts), /Thanks\..*Masala Chaas.*Paneer Tikka/);
   assert.doesNotMatch(JSON.stringify(withAck("Everything is safe.").facts), /safe/);
+});
+
+const starters = (rules: string[], prefs: { taste?: string; ingredient?: string }) => {
+  const total = rules.includes("jain") ? 2 : 4;
+  return build({ kind: "party", total, source: g }, part("group", total, rules), task("starters", "group"),
+    { kind: "updatePrefs", taskId: "starters", prefs });
+};
+
+test("D3/D7: paneer starters lead for four vegetarian guests and the Jain version leads for two Jain guests", () => {
+  const m = starters(["veg"], { ingredient: "paneer" });
+  const v = view(m);
+  const [t] = v.brief.tasks;
+  assert.equal(DISH_BY_ID[t.visible[0]].ingredient, "paneer");
+  assert.ok(t.visible.every((id) => DISH_BY_ID[id].ingredient === "paneer"));
+  assert.ok(!t.eligible.some((id) => id.startsWith("jain-")));
+  assert.deepEqual(t.visible, candidates(m, t.taskId).filter((id) => DISH_BY_ID[id].ingredient === "paneer").slice(0, 3));
+  assert.equal(v.brief.notes.length, 0);
+  const jain = view(starters(["jain"], { ingredient: "paneer" })).brief.tasks[0];
+  assert.equal(jain.visible[0], "jain-paneer-tikka");
+  assert.ok(!jain.eligible.includes("paneer-tikka"));
+  assert.ok(jain.eligible.every((id) => DISH_BY_ID[id].jain === "yes"));
+});
+
+test("D3: an unmatched taste keeps the vegan pool and explains the closest choices", () => {
+  const m = starters(["vegan"], { taste: "smoky" });
+  const v = view(m);
+  const [t] = v.brief.tasks;
+  assert.ok(t.visible.length);
+  assert.ok(t.visible.every((id) => DISH_BY_ID[id].vegan === "yes"));
+  if (t.eligible.every((id) => matchScore(DISH_BY_ID[id], { taste: "smoky" }) === 0)) {
+    assert.deepEqual(t.visible, candidates(m, t.taskId).slice(0, 3));
+    assert.deepEqual(v.facts.n_waiter, { kind: "note", text: "No smoky starter suits the vegans. Here are the closest." });
+  }
+  assert.ok(validateProgram(compose(v.brief), v.brief).ok);
+  const different = view(starters(["veg"], { taste: "zesty" }));
+  assert.match(JSON.stringify(different.facts), /No zesty starter/);
+  const match = view(starters(["veg"], { taste: "smoky" }));
+  const scores = match.brief.tasks[0].visible.map((id) => matchScore(DISH_BY_ID[id], { taste: "smoky" }));
+  assert.ok(scores[0] > 0);
+  assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
+  assert.equal(match.brief.notes.length, 0);
+});
+
+test("D3: impossible ingredients get an honest alternative even when the taste matches", () => {
+  const v = view(starters(["vegan"], { ingredient: "Paneer", taste: "crispy" }));
+  assert.deepEqual(v.facts.n_waiter, { kind: "note", text: "Paneer isn't vegan, so here are vegan starters instead." });
+  assert.ok(v.brief.tasks[0].visible.every((id) => DISH_BY_ID[id].vegan === "yes"));
+  assert.match(JSON.stringify(view(starters(["veg"], { ingredient: "artichoke" })).facts), /No artichoke starter/);
+  assert.doesNotMatch(JSON.stringify(view(starters(["veg"], { taste: "safe for ₹100" })).facts), /safe|₹/);
+});
+
+test("D3: stage B receives the ranked offer and cannot promote a weaker match or use cold waiter copy", () => {
+  const m = starters(["veg"], { ingredient: "paneer" });
+  const { brief } = view(m);
+  const [t] = brief.tasks;
+  const [model] = ModelBrief.parse(modelBrief(brief, m, {}, null)).tasks;
+  assert.equal(model.ingredient, "paneer");
+  assert.equal(model.offer[0].dishId, t.visible[0]);
+  const other = t.offer.find((id) => DISH_BY_ID[id].ingredient !== "paneer")!;
+  assert.ok(other);
+  const weaker = compose({ ...brief, tasks: [{ ...t, visible: [other, ...t.visible.slice(1)] }] });
+  assert.ok(!validateProgram(weaker, brief).ok);
+  const cold = compose(brief).replace(brief.line, "Rejecting those ideas.");
+  assert.equal(validateProgram(cold, brief).ok, false);
+});
+
+test("a local tap on Neither of these warmly offers new vegan starters", () => {
+  start(starters(["vegan"], {}));
+  assert.ok(tap("n_starters").ok);
+  assert.deepEqual(active().facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters." });
 });

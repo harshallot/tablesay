@@ -12,7 +12,7 @@ Refer to existing groups, lines and visible dishes by the ids in CONTEXT. Do not
 If two speakers disagree, return a conflict with both claims and change nothing they disagree about.
 To remove or relax a restriction, propose it; the host will ask the diner to confirm.
 Never invent a dish id, price, nutrition fact, kitchen fact, allergy assurance, completed action or payment. Unknown stays unknown.
-Write ack as one short friendly line under 80 characters that says what you understood. No numbers or prices in ack.
+Write ack as one short friendly line under 80 characters that says what you understood. No numbers or prices in ack. If the guest wants different ideas, warmly offer alternatives without repeating what they turned down.
 Respond only with the JSON schema provided.`;
 
 /** How to fill the flat schema. Mechanics only; the rules above stay as written. */
