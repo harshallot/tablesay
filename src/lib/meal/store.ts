@@ -191,16 +191,18 @@ export const subscribeMeal = subscribe;
 
 /** A selection from the meal that re-renders only when the selection changes. */
 export function useMeal<T>(select: (m: Meal) => T, equal: (a: T, b: T) => boolean = Object.is): T {
-  const cache = useRef<{ meal: Meal; value: T } | null>(null);
+  // Cached per meal and per selector: a component that gets new props (another task id) with the same meal must
+  // select again, or it would show the old selection.
+  const cache = useRef<{ meal: Meal; select: (m: Meal) => T; value: T } | null>(null);
   const read = (m: Meal) => {
     const c = cache.current;
-    if (c && c.meal === m) return c.value;
+    if (c && c.meal === m && c.select === select) return c.value;
     const value = select(m);
     if (c && equal(c.value, value)) {
-      cache.current = { meal: m, value: c.value };
+      cache.current = { meal: m, select, value: c.value };
       return c.value;
     }
-    cache.current = { meal: m, value };
+    cache.current = { meal: m, select, value };
     return value;
   };
   return useSyncExternalStore(subscribe, () => read(state), () => read(SERVER_MEAL));
