@@ -376,7 +376,10 @@ test("protein line hides under 2 g on cards, compare and explainer; compact alte
   assert.match(compact, /Why I would pick it/);
   assert.match(compact, /Closest to a mango lassi: sweet-sour and fruity\./);
   assert.match(compact, /aria-label="Add Aam Panna, ₹135"/);
-  assert.doesNotMatch(compact, /g protein/);
+  assert.doesNotMatch(compact, /g protein|Jain|Vegan/i);
+  const withRule = renderToStaticMarkup(<DishCardFace dish={aam} variant="compact" why={why + " Vegan too."} onAdd={noop} />);
+  assert.match(withRule, /Vegan too/);
+  assert.doesNotMatch(withRule, /Jain/);
   const compare = renderToStaticMarkup(<DishCompareFace dishes={[aam, DISH_BY_ID["nimbu-soda"]]} chosen={-1} onChoose={[noop, noop]} />);
   assert.doesNotMatch(compare, /Protein|g protein/);
   const mixed = renderToStaticMarkup(<DishCompareFace dishes={[aam, sweet]} chosen={-1} onChoose={[noop, noop]} />);
