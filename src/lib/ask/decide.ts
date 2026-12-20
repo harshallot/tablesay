@@ -5,6 +5,9 @@
 // No model here, and no exact-sentence matching: each field is read on its own, the same for typing,
 // voice and the home examples. Prices, counts, eligibility and budgets are all computed here.
 import { DISH_BY_ID, MENU, jainOk } from "../../data/menu";
+
+/** A vegan suggestion is only ever a dish that is vegan as served. A vegan preparation is the guest's own choice. */
+export const veganAsServed = (d: Dish) => d.veg === "yes" && d.vegan === "yes";
 import type { Allergen, Dish } from "../../data/types";
 import { closestDish, readOrderItems } from "../orderText";
 import { allergensIn, headcount, parseNote, tableRules, type Party } from "../party";
@@ -35,6 +38,8 @@ export interface Read {
   spicy: boolean;
   veg: boolean;
   jain: boolean;
+  /** Vegan asked for: only dishes that are vegan as served. Never relaxed to plain veg. */
+  vegan: boolean;
   budget: number | null;
   /** A limit said in this request itself, not one carried over from the table. */
   ownBudget: number | null;
@@ -129,6 +134,7 @@ export function readAsk(text: string, base: Party | null = null): Read {
     spicy: /\b(spicy|hot)\b/.test(t) && !/\b(not (too )?spicy|less spicy)\b/.test(t),
     veg: /\b(veg|vegetarian)\b/.test(t) && !/\bnon[- ]?veg\b/.test(t),
     jain: /\bjain\b/.test(t),
+    vegan: /\bvegans?\b/.test(t),
     budget: protein && gramsM && money === Number(gramsM[1]) ? null : money,
     ownBudget: protein ? null : parseNote(text).budget,
     perPerson: /\b(each|per (person|head))\b/.test(t) && money !== null,
@@ -223,7 +229,7 @@ function reasonFor(d: Dish, r: Read): string {
 /** The usual eligibility for a list: on today's menu, no bar drinks, and the table's own rules. */
 function eligiblePool(r: Read, party: Party): Dish[] {
   const rules = tableRules(party);
-  return MENU.filter((d) => d.available && !d.alcohol && (!rules.jain || jainOk(d)) && (!rules.veg || d.veg === "yes") && (!r.veg || d.veg === "yes") && (!r.jain || jainOk(d)));
+  return MENU.filter((d) => d.available && !d.alcohol && (!rules.jain || jainOk(d)) && (!rules.veg || d.veg === "yes") && (!r.veg || d.veg === "yes") && (!r.jain || jainOk(d)) && (!r.vegan || veganAsServed(d)));
 }
 
 function rankFor(d: Dish, r: Read): number {
@@ -301,7 +307,7 @@ export function decide(r: Read, ctx: DecideContext): Decision {
     return { ...base, people: count, kind: "compare", headline: "Two ways to go", allowed: ids, compare: { dishIds: ids, count, each, cap: cap ?? foodCap(party, ctx.subtotal).cap, capFor: allDessert && r.ownBudget ? "these" : party.budgetScope === "round" ? "round" : "meal", options } };
   }
 
-  const onlyPeople = Boolean(r.people) && !r.craving.length && !r.course && !r.subject.length && !r.mild && !r.veg && !r.jain && !r.spicy && !r.budget;
+  const onlyPeople = Boolean(r.people) && !r.craving.length && !r.course && !r.subject.length && !r.mild && !r.veg && !r.jain && !r.vegan && !r.spicy && !r.budget;
   if ((r.surprise && !r.craving.length && !r.course) || onlyPeople) {
     return { ...base, kind: "surprise", headline: "What sounds good?", surprise: { choices: ["crispy", "meal", "drink"] } };
   }
@@ -332,7 +338,7 @@ export function decide(r: Read, ctx: DecideContext): Decision {
   if (r.spicy) candidates = candidates.filter((d) => d.spice === "hot" || d.spice === "medium");
   const fresh = candidates.filter((d) => !(ctx.seen ?? []).includes(d.id));
   const ranked = (fresh.length ? fresh : candidates).sort((a, b) => rankFor(b, r) - rankFor(a, r));
-  if (ranked.length && (r.craving.length || r.course || r.subject.length || r.people || r.mild || r.veg || r.jain || r.spicy)) {
+  if (ranked.length && (r.craving.length || r.course || r.subject.length || r.people || r.mild || r.veg || r.jain || r.vegan || r.spicy)) {
     const items = ranked.slice(0, 3).map((d) => ({ dishId: d.id, reason: reasonFor(d, r), ...shareFor(d, r.people) }));
     const refine: Decision["refine"] = [];
     if (!r.mild && items.some((i) => !mildOk(DISH_BY_ID[i.dishId]))) refine.push("mild");

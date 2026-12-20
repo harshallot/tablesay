@@ -4,7 +4,7 @@
 // Matching works on words and menu data only; there are no stored sentences, scenarios or case ids.
 import { DISH_BY_ID, MENU, jainOk } from "../data/menu";
 import type { Dish } from "../data/types";
-import { decide, readAsk, type Read } from "./ask/decide";
+import { decide, readAsk, veganAsServed, type Read } from "./ask/decide";
 import { fold } from "./guide/state";
 import { readDiet, readOrderItems, type ItemMatch } from "./orderText";
 import { EMPTY_PARTY, headcount, type Party } from "./party";
@@ -36,6 +36,8 @@ export interface Advice {
   spicy: boolean;
   veg: boolean;
   jain: boolean;
+  /** Vegan asked for: suggestions are only dishes that are vegan as served. */
+  vegan: boolean;
   /** "Something new": something unlike what they named. */
   fresh: boolean;
 }
@@ -185,8 +187,9 @@ export function readRequest(text: string, party: Party = EMPTY_PARTY): Request {
       craving: read.craving.filter((c) => c !== "sweet" || course === "dessert"),
       mild: read.mild,
       spicy: read.spicy,
-      veg: read.veg,
+      veg: read.veg || read.vegan,
       jain: read.jain,
+      vegan: read.vegan,
       fresh: /\b(new|different|something else)\b/.test(rest),
     };
   }
@@ -207,11 +210,11 @@ export function suggestFor(r: Request, party: Party, exclude: string[] = []): st
   const a = r.advice;
   const named = r.items.filter((i) => i.dishId).map((i) => i.dishId!);
   const skip = new Set([...named, ...exclude]);
-  const read: Read = { ...r.read, dishes: [], unknown: [], fact: null, choosing: false, protein: null, service: null, allergyAsk: false, surprise: false, more: false, subject: [], course: a.course, craving: a.craving, mild: a.mild, spicy: a.spicy, veg: a.veg, jain: a.jain };
+  const read: Read = { ...r.read, dishes: [], unknown: [], fact: null, choosing: false, protein: null, service: null, allergyAsk: false, surprise: false, more: false, subject: [], course: a.course, craving: a.craving, mild: a.mild, spicy: a.spicy, veg: a.veg, jain: a.jain, vegan: a.vegan };
   const d = decide(read, { party, subtotal: 0, seen: [...skip] });
   let pool = (d.kind === "shortlist" ? d.allowed : []).map((id) => DISH_BY_ID[id]).filter((x): x is Dish => Boolean(x) && !skip.has(x.id) && x.available);
   if (!pool.length) {
-    pool = MENU.filter((x) => x.available && !x.alcohol && !skip.has(x.id) && x.course === a.course && (!a.veg || x.veg === "yes") && (!a.jain || jainOk(x)) && (!a.mild || mildOk(x)));
+    pool = MENU.filter((x) => x.available && !x.alcohol && !skip.has(x.id) && x.course === a.course && (!a.veg || x.veg === "yes") && (!a.jain || jainOk(x)) && (!a.vegan || veganAsServed(x)) && (!a.mild || mildOk(x)));
   }
   if (a.fresh && named.length) {
     const ing = new Set(named.map((id) => DISH_BY_ID[id].ingredient));

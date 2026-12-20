@@ -118,8 +118,12 @@ export function buildIndex(menu: Dish[]): DishIndex {
 
 export interface UnknownAsk { phrase: string; qty: number | null; at: number }
 
+/** Words for one serving of a dish: "two plates of X" counts plates of X. Pieces are not plates, so they never count. */
+const SERVING = /^(plates?|portions?|orders?|servings?|bowls?|glass(?:es)?|cups?|bottles?)$/;
 const qtyBefore = (t: string, at: number) => {
   const before = t.slice(0, at).trim().split(" ");
+  if (before[before.length - 1] === "of") before.pop();
+  if (SERVING.test(before[before.length - 1] ?? "")) before.pop();
   const q = num(before[before.length - 1]);
   return Number.isFinite(q) ? q : null;
 };
