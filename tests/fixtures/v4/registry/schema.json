@@ -1,0 +1,338 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "properties": {
+  "Turn": {
+   "$ref": "#/$defs/Turn"
+  },
+  "StatusNotice": {
+   "$ref": "#/$defs/StatusNotice"
+  },
+  "WaiterVoice": {
+   "$ref": "#/$defs/WaiterVoice"
+  },
+  "ChoiceChips": {
+   "$ref": "#/$defs/ChoiceChips"
+  },
+  "DietMix": {
+   "$ref": "#/$defs/DietMix"
+  },
+  "DishCompare": {
+   "$ref": "#/$defs/DishCompare"
+  },
+  "DishExplainer": {
+   "$ref": "#/$defs/DishExplainer"
+  },
+  "OrderTray": {
+   "$ref": "#/$defs/OrderTray"
+  },
+  "DishCard": {
+   "$ref": "#/$defs/DishCard"
+  }
+ },
+ "required": [
+  "Turn",
+  "StatusNotice",
+  "WaiterVoice",
+  "ChoiceChips",
+  "DietMix",
+  "DishCompare",
+  "DishExplainer",
+  "OrderTray",
+  "DishCard"
+ ],
+ "additionalProperties": false,
+ "$defs": {
+  "Turn": {
+   "type": "object",
+   "properties": {
+    "line": {
+     "type": "string"
+    },
+    "sections": {
+     "type": "array",
+     "items": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/StatusNotice"
+       },
+       {
+        "$ref": "#/$defs/WaiterVoice"
+       },
+       {
+        "$ref": "#/$defs/ChoiceChips"
+       },
+       {
+        "$ref": "#/$defs/DietMix"
+       },
+       {
+        "$ref": "#/$defs/DishCompare"
+       },
+       {
+        "$ref": "#/$defs/DishExplainer"
+       },
+       {
+        "$ref": "#/$defs/OrderTray"
+       }
+      ]
+     }
+    }
+   },
+   "required": [
+    "line",
+    "sections"
+   ],
+   "additionalProperties": false,
+   "description": "One waiter turn: a line and its sections. Root component."
+  },
+  "StatusNotice": {
+   "type": "object",
+   "properties": {
+    "holdId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "holdId"
+   ],
+   "additionalProperties": false,
+   "description": "A hold on part of the order (an allergy or a conflict), with what happens next."
+  },
+  "WaiterVoice": {
+   "type": "object",
+   "properties": {
+    "noteId": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string",
+     "enum": [
+      "added",
+      "refused",
+      "missing",
+      "conflict",
+      "unclear",
+      "no_speech",
+      "error",
+      "ran_out",
+      "nothing",
+      "kept"
+     ]
+    }
+   },
+   "required": [
+    "noteId",
+    "reason"
+   ],
+   "additionalProperties": false,
+   "description": "A short note from the waiter: something left out, not found, or not caught."
+  },
+  "ChoiceChips": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "A question with the host's options as buttons."
+  },
+  "DietMix": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "cards": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/DishCard"
+     }
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "taskId",
+    "cards",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "One task's section: who it's for, its dish cards and its own options."
+  },
+  "DishCard": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "dishId": {
+     "type": "string"
+    },
+    "variant": {
+     "type": "string",
+     "enum": [
+      "full",
+      "compact"
+     ]
+    },
+    "choose": {
+     "$ref": "#/$defs/ActionExpression"
+    }
+   },
+   "required": [
+    "taskId",
+    "dishId",
+    "variant",
+    "choose"
+   ],
+   "additionalProperties": false,
+   "description": "One dish with its name, price, diet marks and an Add button."
+  },
+  "ActionExpression": {
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "open_url"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type",
+      "url"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "continue_conversation"
+      },
+      "context": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "params": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "type"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "DishCompare": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "dishIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "chooseA": {
+     "$ref": "#/$defs/ActionExpression"
+    },
+    "chooseB": {
+     "$ref": "#/$defs/ActionExpression"
+    }
+   },
+   "required": [
+    "taskId",
+    "dishIds",
+    "chooseA",
+    "chooseB"
+   ],
+   "additionalProperties": false,
+   "description": "Two dishes side by side, each with its own Add."
+  },
+  "DishExplainer": {
+   "type": "object",
+   "properties": {
+    "dishId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "dishId"
+   ],
+   "additionalProperties": false,
+   "description": "What a dish is: description, portion, heat, diet marks and protein."
+  },
+  "OrderTray": {
+   "type": "object",
+   "properties": {
+    "roundId": {
+     "type": "string"
+    },
+    "optionId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "roundId",
+    "optionId"
+   ],
+   "additionalProperties": false,
+   "description": "The round so far, with a button to review it."
+  }
+ },
+ "actions": {
+  "Do": {
+   "description": "Runs one host option by its id.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "actionId": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "actionId"
+    ],
+    "additionalProperties": false
+   }
+  }
+ }
+}

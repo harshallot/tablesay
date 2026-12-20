@@ -52,6 +52,8 @@ export interface Task {
   rejected: string[];
   page: number;
   pendingQuestionId?: string;
+  /** The dishes on screen for this task and the page they were picked for, so a recompose shows the same ones. */
+  visible?: { page: number; ids: string[] };
 }
 
 export interface Line {
@@ -83,9 +85,13 @@ export type ViewIntent = "compare" | "explain" | "answer" | "clarify" | "review"
 
 /** What a tap on @Do(actionId) means. Taps never carry prices, totals, audiences or status from the screen. */
 export type BoundAction =
-  | { kind: "op"; op: OpBody }
-  | { kind: "intent"; intent: ViewIntent; taskId?: string; dishIds?: string[] }
-  | { kind: "decision"; taskId: string; text: string };
+  | { kind: "op"; op: OpBody; label?: string }
+  /** Several writes from one tap, in order (a new group, then the dish for it). Each is its own guarded write. */
+  | { kind: "ops"; ops: OpBody[]; label?: string }
+  | { kind: "intent"; intent: ViewIntent; taskId?: string; dishIds?: string[]; label?: string }
+  | { kind: "decision"; taskId: string; text: string }
+  /** A shell control: no write, the shell opens or changes something on screen. */
+  | { kind: "shell"; control: "menu" | "edit" | "order" | "dismiss"; taskId?: string; label?: string };
 
 export interface Turn {
   turnId: string;
@@ -94,7 +100,14 @@ export interface Turn {
   actionMap: Record<string, BoundAction>;
   status: "active" | "folded";
   generated: "model" | "composer";
+  /** Host-written facts the turn's components read by id: question prompts, notes, what was heard. Never model text. */
+  facts?: Record<string, TurnFact>;
 }
+
+export type TurnFact =
+  | { kind: "question"; prompt: string }
+  | { kind: "note"; text: string }
+  | { kind: "heard"; transcript: string; items: string[]; source: "voice" | "text" };
 
 export interface Hold {
   id: string;
@@ -122,7 +135,7 @@ export type OpBody =
   | { kind: "party"; total: number | null; source: Source }
   | { kind: "audience"; audience: Audience }
   | { kind: "constraint"; constraint: Constraint; remove?: boolean }
-  | { kind: "stage"; roundId: string; roundTitle?: string; lines: StageLine[]; source: Source; confirmedQty?: boolean }
+  | { kind: "stage"; roundId: string; roundTitle?: string; lines: StageLine[]; source: Source; confirmedQty?: boolean; fulfils?: string }
   | { kind: "setQty"; lineId: string; qty: number; confirmedQty?: boolean }
   | { kind: "step"; lineId: string; delta: number }
   | { kind: "remove"; lineId: string }
@@ -137,7 +150,9 @@ export type OpBody =
   | { kind: "serverConfirm"; roundId: string; by: "server-view"; at: number }
   | { kind: "releaseHold"; holdId: string; by: "server-view"; at: number }
   | { kind: "undo"; roundId?: string }
-  | { kind: "restore"; entries: RestoreEntry[] };
+  | { kind: "restore"; entries: RestoreEntry[] }
+  /** Appends a turn (or replaces one with the same id) and folds the others. Keeps the last 20. Not undoable. */
+  | { kind: "turn"; turn: Turn };
 
 /** Every op carries its id, the meal it was made for and the revision it was made against. */
 export type Op = OpBody & {

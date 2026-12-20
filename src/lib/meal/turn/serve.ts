@@ -382,7 +382,9 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
           const fits = audiences.filter((a) => a.relation.kind !== "root" && eligible(dish, [a.id], { audiences, constraints }, { purpose: "stage" }).ok).map((a) => a.id);
           // Nobody said who it's for and it doesn't suit everyone: ask. When the table's named groups don't add up
           // to the party, "the others" is offered as a group the guest can confirm; it is never created unasked.
-          const parts = audiences.filter((a) => a.relation.kind === "partition" && a.relation.of === root);
+          // The named groups directly under the table: its partitions, or else its diet subsets ("two of us are Jain").
+          const partitions = audiences.filter((a) => a.relation.kind === "partition" && a.relation.of === root);
+          const parts = partitions.length ? partitions : audiences.filter((a) => a.relation.kind === "subset" && a.relation.of.length === 1 && a.relation.of[0] === root && a.rules.some((r) => r !== "nonveg_ok"));
           const named = parts.reduce((n, a) => n + (a.count ?? NaN), 0);
           const others = people !== null && parts.length && Number.isFinite(named) && people - named > 0 ? people - named : 0;
           const line = (ids: string[]): Change => ({ id: cid, op: { kind: "stage", roundId, lines: [{ lineId: mint("ln", c.ref), dishId: dish.id, qty, audienceIds: ids, prep: null, note: null }], source: source(c.evidence) }, refs: [dish.id, ...ids], dependsOn: depsOf(c, ids), evidence: c.evidence });
