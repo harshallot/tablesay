@@ -64,7 +64,7 @@ export interface ViewInput {
   heard?: { changes: Change[]; transcript: string; source: "voice" | "text" } | null;
   conflicts?: Change[];
   /** What the last tap did, for the waiter line. */
-  did?: "added" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
+  did?: "added" | "changed" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
   compare?: { taskId: string; dishIds: string[] } | null;
   explain?: string[];
 }
@@ -261,6 +261,7 @@ function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes:
   if (x.did === "undid") return "Done, that's back as it was.";
   if (x.did === "saved") return "Your round is saved.";
   if (x.did === "added") return tasks.some((t) => !t.pending) ? "Added. Here's what's still open." : "Added to your round.";
+  if (x.did === "changed" || x.did === "removed") return tasks.some((t) => !t.pending) ? "Done. Here's what's still open." : "Done, your round is updated.";
   if (x.did === "declined" || x.did === "deferred") return tasks.length ? "Sure. Here's what's still open." : "Sure, no problem.";
   if (x.did === "browsed") return "Here are some different ones.";
   if (x.did === "noted") return tasks.some((t) => !t.pending) ? "Got it. Here's what's still open." : "Got it.";
@@ -302,5 +303,48 @@ export function describeChange(m: Meal, c: Change): string {
       return "Later";
     default:
       return "A change";
+  }
+}
+
+/**
+ * What a committed op did, for the folded turn's one line: "Table of 6", "2 × Chicken Lollipop", "Chicken
+ * Lollipop: 3". "group" stands for a noted group and is counted by foldedSummary. Read against the meal before
+ * the op, so a changed line still has its dish.
+ */
+export function doneText(m: Meal, op: OpBody): string[] {
+  const line = (id: string) => m.lines.find((l) => l.lineId === id);
+  switch (op.kind) {
+    case "party":
+      return op.total ? [`Table of ${op.total}`] : [];
+    case "audience":
+      return op.audience.relation.kind === "root" ? [] : ["group"];
+    case "stage":
+      return op.lines.map((l) => `${l.qty} × ${dishName(l.dishId)}`);
+    case "setQty": {
+      const l = line(op.lineId);
+      return l ? [`${dishName(l.dishId)}: ${op.qty}`] : [];
+    }
+    case "step": {
+      const l = line(op.lineId);
+      return l ? [`${dishName(l.dishId)}: ${Math.max(0, l.qty + op.delta)}`] : [];
+    }
+    case "remove": {
+      const l = line(op.lineId);
+      return l ? [`Removed ${dishName(l.dishId)}`] : [];
+    }
+    case "replace": {
+      const l = line(op.lineId);
+      return l ? [`${dishName(op.with.dishId)} instead of ${dishName(l.dishId)}`] : [];
+    }
+    case "browse":
+      return ["Asked for something different"];
+    case "decline":
+      return ["Not this time"];
+    case "defer":
+      return ["Later"];
+    case "constraint":
+      return op.constraint.type === "budget" ? ["Budget noted"] : [];
+    default:
+      return [];
   }
 }

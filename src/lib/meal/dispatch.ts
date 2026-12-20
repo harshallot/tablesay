@@ -2,7 +2,7 @@
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
 // meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
-import { buildView, type ViewInput } from "./openui/brief";
+import { buildView, doneText, type ViewInput } from "./openui/brief";
 import { uuid, MENU_VERSION, REGISTRY_VERSION } from "./fresh";
 import { compactContext } from "./project";
 import { rebase, type Change } from "./rebase";
@@ -47,8 +47,10 @@ export interface Outcome {
 const inputs = new Map<string, Omit<ViewInput, "meal" | "turnId" | "newLineId">>();
 const lineIdFor = (turnId: string) => (key: string) => `ln_${turnId.slice(-8)}_${key.slice(-24)}_${uuid().slice(0, 6)}`;
 
-function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "meal" | "turnId" | "newLineId">): void {
+function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "meal" | "turnId" | "newLineId">, did: string[] = []): void {
   let m = getMeal();
+  // What the turn changed so far, kept across its rewrites, so its folded line says what it did.
+  const sofar = [...(m.turns.find((t) => t.turnId === turnId)?.did ?? []), ...did].slice(-12);
   const view = buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) });
   for (const w of view.taskWrites) commit(opFor(w));
   m = getMeal();
@@ -56,7 +58,7 @@ function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "mea
   const again = view.taskWrites.length ? buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) }) : view;
   inputs.set(turnId, x);
   for (const k of [...inputs.keys()].slice(0, -20)) inputs.delete(k);
-  commit(opFor(turnFor(again, turnId, input)));
+  commit(opFor(turnFor(again, turnId, input, sofar)));
 }
 
 const hash = (s: string) => {
@@ -113,14 +115,18 @@ export async function sendTurn(input: { text: string } | { audio: Blob }, opts: 
   const rb = rebase(r.changes, getMeal());
   let applied = 0;
   const conflicts: Change[] = rb.conflicts.map((c) => c.change);
+  const done: string[] = [];
   for (const c of rb.apply) {
+    const before = getMeal();
     const res = commit(opFor(c.op, { opId: `${eventId}:${c.id}`, ...(c.target?.ver !== undefined ? { expectedVer: c.target.ver } : {}), at: Date.now() }));
-    if (res.ok) applied++;
-    else conflicts.push(c);
+    if (res.ok) {
+      applied++;
+      done.push(...doneText(before, c.op));
+    } else conflicts.push(c);
   }
   const kinds = rb.apply.map((c) => c.op.kind);
-  const did = kinds.some((k) => k === "stage" || k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "added" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
-  writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did });
+  const did = kinds.includes("stage") ? "added" : kinds.some((k) => k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "changed" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
+  writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did }, done);
   return { turnId, response: r, applied, held: 0 };
 }
 
@@ -141,16 +147,20 @@ export function tap(actionId: string): Outcome {
     case "ops": {
       const ops = a.kind === "op" ? [a.op] : a.ops;
       let last: OpResult = { ok: false, problem: "invalid" };
+      const done: string[] = [];
       for (let i = 0; i < ops.length; i++) {
+        const now = getMeal();
         // One id per tap on this version of the turn: a double tap on the same screen is one write.
         last = commitOp(ops[i], `${t.turnId}:${actionId}:${hash(t.program ?? "")}${ops.length > 1 ? `:${i}` : ""}`);
         if (!last.ok) break;
+        // A replayed tap changes nothing, so it adds nothing to what the turn did.
+        if (getMeal().rev !== now.rev) done.push(...doneText(now, ops[i]));
       }
       const after = getMeal();
       if (!last.ok) return { ok: false, problem: last.problem, changed: [] };
       const kind = ops.at(-1)!.kind;
-      const did = kind === "stage" || kind === "replace" || kind === "setQty" || kind === "step" ? "added" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : kind === "remove" ? "added" : null;
-      writeTurn(t.turnId, t.input, { ...rest, did });
+      const did = kind === "stage" ? "added" : kind === "replace" || kind === "setQty" || kind === "step" || kind === "remove" ? "changed" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : null;
+      writeTurn(t.turnId, t.input, { ...rest, did }, done);
       return { ok: true, label: last.label, changed: changedLines(before, after) };
     }
     case "intent": {
@@ -189,8 +199,8 @@ function control(op: OpBody, opId: string, did: ViewInput["did"], expectedVer?: 
 }
 
 /** A stepper tap. Two deliberate taps count twice: each has its own op id. */
-export const step = (lineId: string, delta: number) => control({ kind: "step", lineId, delta }, `step_${uuid()}`, "added");
-export const removeLine = (lineId: string) => control({ kind: "remove", lineId }, `remove_${uuid()}`, "added", getMeal().lines.find((l) => l.lineId === lineId)?.ver);
+export const step = (lineId: string, delta: number) => control({ kind: "step", lineId, delta }, `step_${uuid()}`, "changed");
+export const removeLine = (lineId: string) => control({ kind: "remove", lineId }, `remove_${uuid()}`, "changed", getMeal().lines.find((l) => l.lineId === lineId)?.ver);
 export const undo = () => control({ kind: "undo" }, `undo_${uuid()}`, "undid");
 
 /** Adds a dish from the menu sheet for the given groups (the table when none). */
@@ -217,7 +227,7 @@ export function send(roundId: string): Outcome {
 }
 
 /** Only the server-facing view calls these. */
-export const serverConfirm = (roundId: string) => control({ kind: "serverConfirm", roundId, by: "server-view", at: Date.now() }, `confirm_${roundId}`, null);
+export const serverConfirm = (roundId: string) => control({ kind: "serverConfirm", roundId, by: "server-view", at: Date.now() }, `confirm_${roundId}`, "saved");
 export const releaseHold = (holdId: string) => control({ kind: "releaseHold", holdId, by: "server-view", at: Date.now() }, `release_${holdId}`, null);
 
 /** Opens the first turn of a visit. */

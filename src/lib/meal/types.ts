@@ -102,6 +102,8 @@ export interface Turn {
   generated: "model" | "composer";
   /** Host-written facts the turn's components read by id: question prompts, notes, what was heard. Never model text. */
   facts?: Record<string, TurnFact>;
+  /** What this turn changed, in host words, written by the dispatcher as each change commits. "group" marks a noted group. */
+  did?: string[];
 }
 
 export type TurnFact =

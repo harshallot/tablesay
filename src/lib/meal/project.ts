@@ -82,6 +82,15 @@ const name = (id: string) => DISH_BY_ID[id]?.name ?? "a dish";
 
 /** One line for a folded turn, read from the meal as it is now, never from what was said or written then. */
 export function foldedSummary(m: Meal, turnId: string): string {
+  const turn = m.turns.find((t) => t.turnId === turnId);
+  if (turn?.did?.length) {
+    // What the turn did when it was committed, not the lines as they are now.
+    const groups = turn.did.filter((d) => d === "group").length;
+    // Two browses in one turn (one per task) read as one; plates are counted as they came.
+    const rest = turn.did.filter((d, i, all) => d !== "group" && (/^\d+ × /.test(d) || all.indexOf(d) === i));
+    const parts = [...rest.filter((d) => d.startsWith("Table of")), ...(groups ? [groups === 1 ? "1 group noted" : `${groups} groups noted`] : []), ...rest.filter((d) => !d.startsWith("Table of"))];
+    return parts.length > 4 ? `${parts.slice(0, 4).join(" · ")} and ${parts.length - 4} more` : parts.join(" · ");
+  }
   const out: string[] = [];
   if (m.party.source.turnId === turnId && m.party.total) out.push(`Table of ${m.party.total}`);
   const groups = m.audiences.filter((a) => a.source.turnId === turnId && a.relation.kind !== "root");

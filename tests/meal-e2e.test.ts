@@ -10,6 +10,7 @@ import test from "node:test";
 import { __setPost, send, sendTurn, step, tap, undo, welcome } from "../src/lib/meal/dispatch";
 import { __resetMealStore, getMeal, hydrateMeal, startNewMeal } from "../src/lib/meal/store";
 import { activeTurn } from "../src/lib/meal/turnlog";
+import { foldedSummary } from "../src/lib/meal/project";
 import { expandReply } from "../src/lib/meal/turn/eval/record";
 import { serveTurn } from "../src/lib/meal/turn/serve";
 import type { Meal } from "../src/lib/meal/types";
@@ -129,6 +130,11 @@ test("§07 typed: four turns, a tap, a correction, a reload, an undo and a doubl
   await say("six-turn-4");
   assert.equal(lolli().length, 1);
   assert.equal(lolli()[0].qty, 3);
+
+  // Each folded turn says what it did then, not how the order stands now.
+  const folded = getMeal().turns.filter((x) => x.status === "folded" && x.input.text).map((x) => foldedSummary(getMeal(), x.turnId));
+  assert.deepEqual(folded.slice(-3), ["Table of 6 · 3 groups noted · 2 × Chicken Lollipop", "1 group noted", "Asked for something different"]);
+  assert.deepEqual(activeTurn(getMeal())!.did, ["Chicken Lollipop: 3"]);
 
   // A tap on an idea for the Jain pair: one plate for them, and that task is done.
   const t = activeTurn(getMeal())!;
