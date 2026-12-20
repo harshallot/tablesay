@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DishExplainer component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes de-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes de-chip{from{transform:translateY(8px) scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes de-chomp{0%,100%{transform:scale(1)}20%{transform:scale(.9) rotate(-6deg)}40%{transform:scale(1.04) rotate(4deg)}}
+@keyframes de-step{from{transform:translateX(-10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ms-pop{0%{transform:scale(.7)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
+.de-grow{transform-origin:0 50%;animation:de-grow .7s cubic-bezier(.3,1.1,.5,1) both}
+.de-chip{animation:de-chip .35s cubic-bezier(.3,1.3,.5,1) both}
+.de-chomp{transform-box:fill-box;transform-origin:center;animation:de-chomp .5s ease-in-out}
+.de-step{animation:de-step .35s ease-out both}
+.ms-pop{animation:ms-pop .35s cubic-bezier(.3,1.4,.5,1)}
+@media (prefers-reduced-motion: reduce){.de-grow,.de-chip,.de-chomp,.de-step,.ms-pop{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: 16px; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+    <div>
+      <div style="font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b4a2e">New to this?</div>
+      <h2 style="margin: 2px 0 0; font-family: 'Varela Round', sans-serif; font-size: 23px; line-height: 1.2; font-weight: 400">{{ dish.name }}</h2>
+    </div>
+    <span style="display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 700; white-space: nowrap"><span aria-label="{{ dietLabel }}" style="width: 16px; height: 16px; border: 1.5px solid {{ dietColor }}; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: {{ dietShape }}; background: {{ dietColor }}"></span></span>{{ price }}</span>
+  </div>
+
+  <section aria-label="What is in it">
+    <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px">What is in it</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px">
+      <sc-for list="{{ ingredients }}" as="g" hint-placeholder-count="6">
+        <span class="de-chip" style="height: 30px; padding: 0 10px 0 6px; border-radius: 999px; background: #fff; border: 1px solid #e5ceb4; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; animation-delay: {{ g.d }}s"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; background: {{ g.color }}; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12)"></span>{{ g.name }}</span>
+      </sc-for>
+    </div>
+  </section>
+
+  <section aria-label="How it tastes" style="background: #fff; border: 1px solid #e5ceb4; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: 64px minmax(0, 1fr) 98px; gap: 10px 12px; align-items: center">
+    <sc-for list="{{ tastes }}" as="t" hint-placeholder-count="4">
+      <span style="font-size: 13px; font-weight: 600">{{ t.label }}</span>
+      <span aria-hidden="true" style="display: block; height: 8px; border-radius: 4px; background: #f3e4d0"><span class="de-grow" style="display: block; height: 8px; border-radius: 4px; width: {{ t.pct }}%; background: {{ t.color }}; animation-delay: {{ t.d }}s"></span></span>
+      <span style="justify-self: end; height: 24px; padding: 0 9px; border-radius: 999px; background: {{ t.tint }}; color: #2b1a12; font-size: 12px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center">{{ t.word }}</span>
+    </sc-for>
+  </section>
+
+  <sc-if value="{{ showPortion }}" hint-placeholder-val="{{ true }}">
+  <section aria-label="How big" style="display: flex; align-items: center; gap: 12px">
+    <sc-if value="{{ showHand }}" hint-placeholder-val="{{ true }}">
+    <svg width="116" height="72" viewBox="0 0 116 72" aria-hidden="true" style="flex: none">
+      <g transform="translate(12 0)">
+      <g fill="#d9a35e" stroke="#d9a35e" stroke-width="3" stroke-linejoin="round">
+        <rect x="10.5" y="16" width="7" height="28" rx="3.5"/><rect x="18" y="10" width="7" height="34" rx="3.5"/><rect x="25.5" y="12" width="7" height="32" rx="3.5"/><rect x="33" y="19" width="6.5" height="25" rx="3.25"/>
+        <rect x="7" y="36" width="7.5" height="20" rx="3.75" transform="rotate(-35 10.75 54)"/><rect x="10" y="36" width="30" height="28" rx="10"/>
+      </g>
+      <g fill="#f6e3c9">
+        <rect x="10.5" y="16" width="7" height="28" rx="3.5"/><rect x="18" y="10" width="7" height="34" rx="3.5"/><rect x="25.5" y="12" width="7" height="32" rx="3.5"/><rect x="33" y="19" width="6.5" height="25" rx="3.25"/>
+        <rect x="7" y="36" width="7.5" height="20" rx="3.75" transform="rotate(-35 10.75 54)"/><rect x="10" y="36" width="30" height="28" rx="10"/>
+      </g>
+      <circle cx="25.5" cy="51" r="9" fill="#e8b65a" stroke="#a8692b" stroke-width="1.4"/>
+      <path d="M20.5 48a5.5 5.5 0 0 1 4.5-3" stroke="#f6d99a" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+      </g>
+      <sc-for list="{{ pieces }}" as="p" hint-placeholder-count="6">
+        <circle cx="{{ p.x }}" cy="{{ p.y }}" r="7" fill="#e8b65a" stroke="#a8692b" stroke-width="1.2"/>
+      </sc-for>
+    </svg>
+    </sc-if>
+    <div>
+      <div style="font-size: 15px; font-weight: 700">{{ portionLine }}</div>
+      <div style="font-size: 13px; color: #5a3f30">{{ portionSize }}</div>
+    </div>
+  </section>
+  </sc-if>
+
+  <section aria-label="How to eat it" style="background: #fde3c8; border-radius: 16px; padding: 12px 14px">
+    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px">
+      <svg class="{{ chompCls }}" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2a11 11 0 1 0 11 11 4 4 0 0 1-4-4 4 4 0 0 1-3-3 4 4 0 0 1-4-4z" fill="#e8b65a" stroke="#a8692b" stroke-width="1.4"/><circle cx="9" cy="14" r="1.2" fill="#a8692b"/><circle cx="14" cy="18" r="1.2" fill="#a8692b"/></svg>
+      <strong style="font-size: 14px">How to eat it</strong>
+    </div>
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{ steps }}" as="s" hint-placeholder-count="3">
+        <li class="de-step" style="display: flex; gap: 10px; font-size: 14px; line-height: 1.4; animation-delay: {{ s.d }}s"><span style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #2b1a12; color: #f6b23e; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{ s.n }}</span>{{ s.text }}</li>
+      </sc-for>
+    </ol>
+  </section>
+
+  <div style="margin-top: auto; display: flex; gap: 8px">
+    <button onClick="{{ milder }}" style="height: 48px; padding: 0 14px; border: 1.5px solid #2b1a12; border-radius: 14px; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">{{ altLabel }}</button>
+    <sc-if value="{{ notAdded }}" hint-placeholder-val="{{ true }}"><button onClick="{{ add }}" style="flex: 1; height: 48px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">I will try it</button></sc-if>
+    <sc-if value="{{ added }}" hint-placeholder-val="{{ false }}"><span role="status" class="ms-pop" style="flex: 1; height: 48px; border-radius: 14px; background: #e3f1e6; color: #14532d; display: flex; align-items: center; justify-content: center; gap: 6px; font: 700 15px system-ui, sans-serif">Brave choice. Added!</span></sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dish":{"editor":null,"tsType":"{ id: string; name: string; price: number; diet: \"veg\" | \"jain\" | \"egg\" | \"nonveg\" }"},"ingredients":{"editor":null,"tsType":"{ name: string; color: string }[]  // 3–7, from the recipe card"},"taste":{"editor":null,"tsType":"{ tangy: 0-5; sweet: 0-5; spicy: 0-5; crunchy: 0-5 }"},"portion":{"editor":null,"tsType":"{ count: number; unit: string; size?: string; handheld?: boolean } | null  // OPTIONAL. Only send if the menu lists a piece count. Leave out and the whole How big row is skipped. Never estimate it. The palm drawing shows only when handheld is true and count is 1–8; otherwise the row is text only"},"howTo":{"editor":null,"tsType":"string[]  // 2–3 short steps, the kitchen’s own advice"},"altLabel":{"editor":"text","default":"Something milder?","tsType":"string  // the secondary ask, set by the AI"},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onAdd":{"editor":null,"tsType":"(e: { id: string }) => void"},"onAlt":{"editor":null,"tsType":"(e: { id: string }) => void"},"$preview":{"width":390,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dish = this.props.dish ?? { id: 'dbp', name: 'Dahi Batata Puri', price: 155, diet: 'veg' };
+    const ingredients = (this.props.ingredients ?? [
+      { name: 'Puri', color: '#e8b65a' }, { name: 'Potato', color: '#f3d58c' }, { name: 'Sweet curd', color: '#fbf3ea' },
+      { name: 'Tamarind chutney', color: '#7a3a22' }, { name: 'Mint chutney', color: '#4e9a3b' }, { name: 'Sev', color: '#f2b233' }
+    ]).map((g, i) => ({ ...g, d: i * 0.05 }));
+    const taste = this.props.taste ?? { tangy: 4, sweet: 3, spicy: 1, crunchy: 4 };
+    // Each trait has its own words, so a level reads naturally: "Hot" for spice, "Very crunchy" for texture.
+    const meta = {
+      tangy: ['Tangy', '#7fa83a', '#eef5e0', ['None', 'A touch', 'Light', 'Tangy', 'Very tangy', 'Sour']],
+      sweet: ['Sweet', '#d9762a', '#fcebd9', ['None', 'A touch', 'Light', 'Sweet', 'Very sweet', 'Dessert']],
+      spicy: ['Spicy', '#c0391f', '#f9e1db', ['None', 'A touch', 'Mild', 'Medium', 'Hot', 'Very hot']],
+      crunchy: ['Crunchy', '#b8862a', '#f6ecd5', ['Soft', 'A little', 'Some', 'Crunchy', 'Very crunchy', 'Very crunchy']]
+    };
+    const tastes = Object.keys(meta).map((k, i) => { const lv = Math.max(0, Math.min(5, Math.round(taste[k] || 0))); return { label: meta[k][0], color: meta[k][1], tint: meta[k][2], pct: lv * 20, word: meta[k][3][lv], d: 0.1 + i * 0.1 }; });
+    const demo = this.props.dish == null;
+    const portion = this.props.portion ?? (demo ? { count: 6, unit: 'puris', size: 'Each about the size of your palm', handheld: true } : null);
+    const showPortion = !!(portion && portion.count > 0 && portion.unit);
+    const showHand = showPortion && portion.handheld === true && portion.count <= 8;
+    const n = showHand ? portion.count : 0;
+    const cols = n <= 4 ? n : (n <= 6 ? 3 : 4);
+    const pieces = Array.from({ length: n }, (_, i) => {
+      const r = cols ? Math.floor(i / cols) : 0, c = cols ? i % cols : 0;
+      return { x: 84 + (c - (cols - 1) / 2) * 15, y: n <= 4 ? 36 : (r ? 44 : 28) };
+    });
+    const steps = (this.props.howTo ?? ['Eat it quickly, before the curd softens the puri.', 'One puri, one bite. Do not try to cut it.', 'Scoop up the extra curd with the last one.']).map((text, i) => ({ text, n: i + 1, d: 0.3 + i * 0.12 }));
+    const diets = { veg: ['#1e7a3c', 'Veg', '50%'], jain: ['#1e7a3c', 'Jain', '50%'], egg: ['#9a5a00', 'Contains egg', '50%'], nonveg: ['#a5281b', 'Non-veg', '0'] };
+    const d = diets[dish.diet] || diets.veg;
+    const added = !!this.state.added;
+    return {
+      minH: (this.props.fit ?? false) ? '0' : '680px',
+      dish, price: '₹' + dish.price, dietColor: d[0], dietLabel: d[1], dietShape: d[2],
+      ingredients, tastes, pieces,
+      showPortion, showHand,
+      portionLine: showPortion ? portion.count + ' ' + portion.unit + ' a plate' : '',
+      portionSize: showPortion ? (portion.size || '') : '',
+      steps, chompCls: added ? 'de-chomp' : '',
+      altLabel: this.props.altLabel ?? 'Something milder?',
+      added, notAdded: !added,
+      add: () => { this.setState({ added: true }); this.props.onAdd && this.props.onAdd({ id: dish.id }); },
+      milder: () => { this.props.onAlt && this.props.onAlt({ id: dish.id }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

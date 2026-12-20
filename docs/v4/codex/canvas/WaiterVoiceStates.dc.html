@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C1 states · WaiterVoice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 2094px; height: 482px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Speaking</div><div style="font-size: 12px; color: #5a3f30">The bell rocks as Tablesay talks</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="WaiterVoice" state="speaking" hint-size="390px,390px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Listening</div><div style="font-size: 12px; color: #5a3f30">Mic fills white and pulses; the ember edge keeps moving</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="WaiterVoice" state="listening" transcript="" message="Go ahead, I am listening." hint-size="390px,390px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Thinking</div><div style="font-size: 12px; color: #5a3f30">The dots inside the bell bounce</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="WaiterVoice" state="thinking" message="Checking what the kitchen has ready…" hint-size="390px,390px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Idle, first turn</div><div style="font-size: 12px; color: #5a3f30">Example phrases teach guests what to say</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="WaiterVoice" state="idle" transcript="" message="Namaste! I'm Tablesay. Tell me who is eating and what you feel like." hint-size="390px,390px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Missed it</div><div style="font-size: 12px; color: #5a3f30">Tablesay leans in, the edge warms to saffron, taps offered</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="WaiterVoice" state="missed" transcript="…four… something… mild?" hint-size="390px,390px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 2094, "height": 482}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

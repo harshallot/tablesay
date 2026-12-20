@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu home, editorial</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1b1a17}
+@keyframes ms-drift{from{background-position:0% 50%}to{background-position:100% 50%}}
+@media (prefers-reduced-motion: reduce){.ms-drift{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #f7f3ec; color: #1b1a17; font-family: Inter, system-ui, sans-serif; box-sizing: border-box">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 12px; border-bottom: 1px solid #d8d0c2">
+    <span style="font: 500 11px Inter, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase">Table 7</span>
+    <h1 style="margin: 0; font: italic 400 26px/1 'Instrument Serif', Georgia, serif">Tablesay</h1>
+    <span style="display: flex; gap: 2px; font: 500 11px Inter, system-ui, sans-serif; letter-spacing: .12em"><button style="height: 32px; min-width: 32px; border: 0; border-bottom: 1px solid #1b1a17; background: transparent; color: #1b1a17; font: inherit">EN</button><button style="height: 32px; min-width: 32px; border: 0; background: transparent; color: #6b6458; font: inherit">ES</button></span>
+  </header>
+
+  <section style="padding: 22px 20px 20px">
+    <p style="margin: 0 0 8px; font: 500 11px Inter, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #7a2e1d">This evening</p>
+    <h2 style="margin: 0 0 18px; font: 400 38px/1.02 'Instrument Serif', Georgia, serif; letter-spacing: -.01em">What shall we <em>eat</em> tonight?</h2>
+    <div class="ms-drift" style="display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 6px 0 18px; border-radius: 999px; background: linear-gradient(110deg, #1b1a17 0%, #2c3a33 35%, #4a2a22 65%, #1b1a17 100%); background-size: 260% 100%; background-position: 30% 50%; animation: ms-drift 12s ease-in-out infinite alternate">
+      <span style="flex: 1; color: #f7f3ec; font: 400 14px Inter, system-ui, sans-serif">Ask for a dish, a budget, who's eating…</span>
+      <button aria-label="Hold to speak" style="flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #f7f3ec; color: #1b1a17; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px">
+      <button style="height: 44px; padding: 0; border: 0; border-bottom: 1px solid #1b1a17; background: transparent; color: #1b1a17; font: 500 14px Inter, system-ui, sans-serif; display: flex; align-items: center; gap: 8px">Plan a round for the table <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <span style="font: italic 400 16px 'Instrument Serif', Georgia, serif; color: #6b6458">or browse</span>
+    </div>
+  </section>
+
+  <nav style="display: flex; gap: 20px; padding: 0 20px; border-top: 1px solid #d8d0c2; border-bottom: 1px solid #d8d0c2; font: 500 12px Inter, system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase">
+    <button style="height: 44px; padding: 0; border: 0; border-bottom: 2px solid #1b1a17; background: transparent; color: #1b1a17; font: inherit; letter-spacing: inherit">Veg</button>
+    <button style="height: 44px; padding: 0; border: 0; background: transparent; color: #6b6458; font: inherit; letter-spacing: inherit">Jain</button>
+    <button style="height: 44px; padding: 0; border: 0; background: transparent; color: #6b6458; font: inherit; letter-spacing: inherit">Mild</button>
+    <button style="height: 44px; padding: 0; border: 0; background: transparent; color: #6b6458; font: inherit; letter-spacing: inherit">Under ₹200</button>
+  </nav>
+
+  <div style="padding: 18px 20px 0">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px">
+      <h3 style="margin: 0; font: 400 24px/1 'Instrument Serif', Georgia, serif">Mumbai favourites</h3>
+      <span style="font: 500 11px Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #6b6458">See all</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px">
+      <article>
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 150px; background: #e7dfd1; color: #6b6458; font: 12px Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center">Vada Pav</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 14px; height: 14px; background: #f7f3ec; border: 1px solid #2f6b3f; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2f6b3f"></span></span>
+          
+        </div>
+        <h4 style="margin: 10px 0 2px; font: 400 20px/1.1 'Instrument Serif', Georgia, serif">Vada Pav</h4>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 500 13px Inter, system-ui, sans-serif; letter-spacing: .04em">₹85</span><button aria-label="Add Vada Pav" style="width: 36px; height: 36px; border: 1px solid #1b1a17; border-radius: 50%; background: transparent; color: #1b1a17; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </article>
+      <article>
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 150px; background: #e7dfd1; color: #6b6458; font: 12px Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center">Sev Puri</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 14px; height: 14px; background: #f7f3ec; border: 1px solid #2f6b3f; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2f6b3f"></span></span>
+          
+        </div>
+        <h4 style="margin: 10px 0 2px; font: 400 20px/1.1 'Instrument Serif', Georgia, serif">Sev Puri</h4>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 500 13px Inter, system-ui, sans-serif; letter-spacing: .04em">₹125</span><span style="display: flex; align-items: center; height: 36px; border-radius: 999px; background: #1b1a17; color: #f7f3ec; font: 500 13px Inter, system-ui, sans-serif"><button aria-label="Remove one" style="width: 32px; height: 36px; border: 0; background: transparent; color: inherit; font-size: 16px">−</button>1<button aria-label="Add one" style="width: 32px; height: 36px; border: 0; background: transparent; color: inherit; font-size: 16px">+</button></span></div>
+      </article>
+      <article>
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 150px; background: #e7dfd1; color: #6b6458; font: 12px Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center">Dahi Batata Puri</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 14px; height: 14px; background: #f7f3ec; border: 1px solid #2f6b3f; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2f6b3f"></span></span>
+          <span style="position: absolute; bottom: 8px; left: 8px; padding: 3px 7px; background: #f7f3ec; font: 500 10px Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase">Mild</span>
+        </div>
+        <h4 style="margin: 10px 0 2px; font: 400 20px/1.1 'Instrument Serif', Georgia, serif">Dahi Batata Puri</h4>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 500 13px Inter, system-ui, sans-serif; letter-spacing: .04em">₹155</span><button aria-label="Add Dahi Batata Puri" style="width: 36px; height: 36px; border: 1px solid #1b1a17; border-radius: 50%; background: transparent; color: #1b1a17; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </article>
+      <article>
+        <div style="position: relative">
+          <div data-picture-slot style="width: 100%; height: 150px; background: #e7dfd1; color: #6b6458; font: 12px Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center">Pav Bhaji</div>
+          <span aria-label="Veg" style="position: absolute; top: 8px; left: 8px; width: 14px; height: 14px; background: #f7f3ec; border: 1px solid #2f6b3f; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2f6b3f"></span></span>
+          
+        </div>
+        <h4 style="margin: 10px 0 2px; font: 400 20px/1.1 'Instrument Serif', Georgia, serif">Pav Bhaji</h4>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px"><span style="font: 500 13px Inter, system-ui, sans-serif; letter-spacing: .04em">₹220</span><button aria-label="Add Pav Bhaji" style="width: 36px; height: 36px; border: 1px solid #1b1a17; border-radius: 50%; background: transparent; color: #1b1a17; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </article>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 14px; right: 14px; bottom: 16px; height: 56px; border-radius: 4px; background: #1b1a17; color: #f7f3ec; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 18px">
+    <span style="font: 400 14px Inter, system-ui, sans-serif"><span style="font: italic 400 18px 'Instrument Serif', Georgia, serif">Your order</span> · 1 item · ₹125</span>
+    <button style="height: 44px; padding: 0 16px; border: 0; border-radius: 2px; background: #f7f3ec; color: #1b1a17; font: 500 13px Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase">View</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

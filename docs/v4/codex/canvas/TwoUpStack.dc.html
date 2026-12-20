@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D1 · Answers stack up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+      <button aria-label="Talk to Tablesay" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </span>
+  </header>
+  <div aria-label="Step 2 of 4" style="display: flex; gap: 4px; padding: 0 16px; margin-top: 10px">
+    <span style="flex: 1; height: 4px; border-radius: 2px; background: #1e7a3c"></span>
+    <span style="flex: 1; height: 4px; border-radius: 2px; background: #2b1a12"></span>
+    <span style="flex: 1; height: 4px; border-radius: 2px; background: #e5ceb4"></span>
+    <span style="flex: 1; height: 4px; border-radius: 2px; background: #e5ceb4"></span>
+  </div>
+  <div style="display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px 4px">
+    <span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #f6b23e; color: #2b1a12; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 9V7M10 7h4"/></svg></span>
+    <p style="margin: 0; padding-top: 5px; font-size: 15px; line-height: 1.4">Four of you, got it. Now, who eats what?</p>
+  </div>
+  <div style="padding: 10px 16px 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b4a2e">Settled</div>
+  <dc-import name="PartySize" status="confirmed" count="{{ a_count }}" kids="{{ a_kids }}" fit="{{ a_fit }}" hint-size="390px,76px"></dc-import>
+  <div style="padding: 10px 16px 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b4a2e">Now</div>
+  <dc-import name="DietMix" fit="{{ b_fit }}" counts="{{ b_counts }}" allergies="{{ b_allergies }}" hint-size="390px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"a_count": 4, "a_kids": 1, "a_fit": true, "b_fit": true, "b_counts": {"veg": 3, "nonveg": 0, "jain": 1}, "b_allergies": []};
+  }
+}
+</script>
+</body>
+</html>

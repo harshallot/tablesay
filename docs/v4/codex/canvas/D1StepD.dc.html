@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D1 → D · Starters sent, onto the mains</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes d1-shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes d1-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.d1-sk{background:linear-gradient(90deg,#f3e4d0 0%,#f3e4d0 40%,#fbf1e6 50%,#f3e4d0 60%,#f3e4d0 100%);background-size:300% 100%;animation:d1-shimmer 1.4s linear infinite}
+.d1-dot{animation:d1-dot 1.2s ease-in-out infinite}
+@keyframes d4-fold{from{transform:translateY(150px) scaleY(2.6);opacity:.35}to{transform:none;opacity:1}}
+@keyframes d4-rise{from{transform:translateY(28px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+@keyframes d4-ring{0%,62%,100%{transform:rotate(0)}68%{transform:rotate(-9deg)}74%{transform:rotate(8deg)}80%{transform:rotate(-5deg)}86%{transform:rotate(3deg)}}
+@keyframes d4-cycle{0%{opacity:0;transform:translateY(6px)}3%,22%{opacity:1;transform:none}25%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes d4-b1{0%{transform:translate(0,0) scale(1,1)}100%{transform:translate(12%,-8px) scale(1.1,1.25)}}
+@keyframes d4-b2{0%{transform:translate(0,4px) scale(1.1,.9)}100%{transform:translate(-14%,-6px) scale(.95,1.2)}}
+@keyframes d4-b3{0%{transform:translate(0,-6px) scale(1,1.2)}100%{transform:translate(-10%,6px) scale(1.15,.85)}}
+@keyframes d4-b4{0%{transform:translate(0,0);opacity:.55}100%{transform:translate(-30%,-10px);opacity:.85}}
+.d4-fold{transform-origin:50% 0;animation:d4-fold .2s cubic-bezier(.3,1.1,.4,1)}
+.d4-sum{animation:d4-rise .25s ease-out .12s both}
+.d4-rise{animation:d4-rise .45s cubic-bezier(.3,1.3,.5,1) .2s both}
+.d4-btns{animation:d4-rise .35s ease-out .35s both}
+.d4-ring{transform-box:fill-box;transform-origin:50% 20%;animation:d4-ring 3.2s ease-in-out .9s infinite}
+.d4-p{position:absolute;left:0;right:0;top:0;white-space:nowrap;animation:d4-cycle 12s ease-in-out infinite both}
+.d4-b{position:absolute;bottom:0;border-radius:50%}
+.d4-b1{animation:d4-b1 9s ease-in-out infinite alternate}
+.d4-b2{animation:d4-b2 13s ease-in-out infinite alternate}
+.d4-b3{animation:d4-b3 11s ease-in-out infinite alternate}
+.d4-b4{animation:d4-b4 15s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.d1-sk,.d1-dot,.d4-fold,.d4-sum,.d4-rise,.d4-btns,.d4-ring,.d4-p,.d4-b1,.d4-b2,.d4-b3,.d4-b4{animation:none !important}.d4-p:not(:first-child){display:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+      <button aria-label="Talk to Tablesay" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </span>
+  </header>
+  <div class="d4-fold" style="margin: 8px 16px 0; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid #e5ceb4; border-top: 4px double #1e7a3c; display: flex; align-items: center; gap: 12px">
+    <span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 50%; background: #e3f1e6; color: #1e7a3c; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>
+    <div style="flex: 1; min-width: 0">
+      <div style="font-size: 14px; font-weight: 700">Starters sent to the kitchen</div>
+      <div style="font-size: 13px; color: #5a3f30">5 items · ₹1,210 · cooking, about 12 min</div>
+    </div>
+    <button style="height: 44px; padding: 0 8px; border: 0; background: transparent; color: #2b1a12; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">See</button>
+  </div>
+  <div class="d4-sum" style="margin: 6px 16px 0; font-size: 13px; color: #5a3f30; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a3c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>4 people · 1 kid · 3 veg, 1 of them Jain</div>
+
+  <section class="d4-rise" aria-labelledby="mains-q" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 16px 24px">
+    <span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 50%; background: #f6b23e; color: #2b1a12; display: flex; align-items: center; justify-content: center; margin-bottom: 16px"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="d4-ring"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 9V7M10 7h4"/></g></svg></span>
+    <h2 id="mains-q" style="margin: 0; font: 400 40px/1.1 'Varela Round', sans-serif">Onto the mains?</h2>
+    <p style="margin: 12px 0 0; max-width: 300px; font-size: 16px; line-height: 1.45; color: #5a3f30">Starters take about 12 minutes. Plan mains now and they can follow right after.</p>
+    <div style="margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px">
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">Something light</button>
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">Big plates to share</button>
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff; color: #2b1a12; font: 600 14px system-ui, sans-serif">Dal, rice and breads</button>
+    </div>
+  </section>
+
+  <div class="d4-btns" style="padding: 8px 16px 10px; display: flex; flex-direction: column; gap: 10px">
+    <button style="height: 54px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 700 16px system-ui, sans-serif">Plan the mains</button>
+    <button style="height: 48px; border: 1.5px solid #2b1a12; border-radius: 14px; background: #fff; color: #2b1a12; font: 600 15px system-ui, sans-serif">Later, ask me when starters land</button>
+  </div>
+  <div style="position: relative; flex: none; height: 76px; overflow: hidden">
+    <div aria-hidden="true" style="position: absolute; left: -12%; right: -12%; bottom: -26px; height: 112px; filter: blur(18px)">
+      <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 50px; background: #c0391f"></span>
+      <span class="d4-b d4-b1" style="left: 0; width: 52%; height: 84px; background: #b3321a"></span>
+      <span class="d4-b d4-b2" style="left: 30%; width: 46%; height: 100px; background: #d24627"></span>
+      <span class="d4-b d4-b3" style="right: 0; width: 44%; height: 72px; background: #9c2a16"></span>
+      <span class="d4-b d4-b4" style="right: 8%; width: 30%; height: 64px; background: #f6b23e"></span>
+    </div>
+    <div style="position: absolute; left: 20px; right: 12px; bottom: 10px; height: 48px; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 15px; font-weight: 600; line-height: 22px; text-shadow: 0 1px 2px rgba(80,20,8,.35)">
+      <span style="position: relative; flex: 1; min-width: 0; height: 22px; overflow: hidden"><span class="d4-p">“Something with gravy”</span><span class="d4-p" style="animation-delay: 3s">“Rice or rotis?”</span><span class="d4-p" style="animation-delay: 6s">“One more Jain plate”</span><span class="d4-p" style="animation-delay: 9s">“Keep it under ₹1500”</span></span>
+      <button aria-label="Say what you want for mains" style="flex: none; width: 48px; height: 48px; border: 2px solid rgba(255,255,255,.9); border-radius: 50%; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Confirm the order</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Capriola&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&text=0123456789&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#103e33}a:hover{color:#3d5c53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: rgba(16,62,51,.55); font-family: system-ui, -apple-system, sans-serif; color: #103e33">
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 16px; background: #fffaf0; border-radius: 24px; padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 40px rgba(16,62,51,.3)">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 48px; height: 48px; flex: none; border-radius: 50%; background: #ffd06a; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#103e33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16M5 18a7 7 0 0 1 14 0M12 8V6M10 6h4"/></svg></span>
+      <div>
+        <h1 style="margin: 0; font-family: 'Varela Round', Capriola, sans-serif; font-size: 22px; font-weight: 400">Send this to the kitchen?</h1>
+        <p style="margin: 2px 0 0; font-size: 13px; color: #3d5c53">Table 7 · 3 dishes</p>
+      </div>
+    </div>
+
+    <div style="background: #fff; border: 1px solid #e9e1cf; border-radius: 16px; padding: 2px 14px">
+      <div style="display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid #e9e1cf; font-size: 15px"><span><strong>1×</strong> Dahi Batata Puri</span><span>₹155</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid #e9e1cf; font-size: 15px"><span><strong>1×</strong> Sev Puri</span><span>₹125</span></div>
+      <div style="padding: 11px 0; font-size: 15px">
+        <div style="display: flex; justify-content: space-between; gap: 10px"><span><strong>1×</strong> Paneer Tikka</span><span>₹420</span></div>
+        <p style="margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #8a4b00; display: flex; align-items: center; gap: 5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20c0-9 5-15 15-16-1 10-7 15-15 16zM5 20l8-8"/></svg>Made Jain, the kitchen confirms</p>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px">Food total</span><strong style="font-family: 'Varela Round', Capriola, sans-serif; font-size: 24px; font-weight: 400">₹700</strong></div>
+    <p style="margin: -8px 0 0; font-size: 12px; color: #3d5c53">Taxes and service charge are added to the bill.</p>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 2px">
+      <button style="width: 100%; height: 54px; border: 0; border-radius: 14px; background: #103e33; color: #fffaf0; font: 600 16px system-ui; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Yes, place the order</button>
+      <button style="width: 100%; height: 48px; border: 0; border-radius: 14px; background: transparent; color: #103e33; font: 600 15px system-ui">Not yet, keep editing</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
