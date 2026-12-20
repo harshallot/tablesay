@@ -22,6 +22,13 @@ export function veganFor(d: Dish, prep: "vegan" | null | undefined): boolean {
 
 const parentsOf = (a: Audience): string[] => (a.relation.kind === "root" ? [] : a.relation.kind === "partition" ? [a.relation.of] : a.relation.of);
 
+/** Stage A can describe "the others" as either a partition or a direct subset of the table. */
+export function isOtherGroup(a: Pick<Audience, "relation" | "rules" | "count">, root: string, count: number | null): boolean {
+  if (!count || a.count !== count || a.rules.length) return false;
+  const r = a.relation;
+  return r.kind === "partition" ? r.of === root : r.kind === "subset" && r.of.length === 1 && r.of[0] === root;
+}
+
 /** The audience and every audience it sits inside. */
 export function ancestorsOf(audiences: Audience[], id: string): string[] {
   const out: string[] = [];

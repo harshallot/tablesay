@@ -83,7 +83,7 @@ export function migrateV2(t: TableState): Meal {
   return {
     v: 3, mealId: importedMealId(t), table: t.table, rev: 1, stamp: `import:${t.session}`, menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en",
     party: { total: audiences[0].count, source: SRC },
-    audiences, constraints, tasks: [], lines, rounds, turns: [], holds, declined: [...t.declined], ops: {}, undo: [],
+    audiences, constraints, tasks: [], pending: [], lines, rounds, turns: [], holds, declined: [...t.declined], ops: {}, undo: [],
     ...(Object.keys(placedCounts).length ? { placedCounts } : {}),
   };
 }

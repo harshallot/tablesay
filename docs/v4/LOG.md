@@ -192,3 +192,16 @@ Known gaps:
 - Smoke test on tablesay.netlify.app, typed, six-person meal: turns 1–4, "For the other two", the Jain add, a reload, two-step Send and the server's Confirm order all worked, ending at "Confirmed by your server".
 - Experiment stopped: only a+b typed ran (40 sessions, about 150 Gemini calls in phase 4). In it stage B usually landed near 1.6–1.8 s and missed the budget or dropped a task, so most screens came from the composer. Not run: the single arm, the spoken runs, the a+composer replay, the results table and the 1–5 helpfulness scoring.
 - Untested: voice in production (TABLESAY_VOICE_ENABLED is unset there), real phones over 4G, the held-out paraphrase set, and phases 5 and 6, which are skipped.
+
+## 20 Dec 2026 · Task 1 · [PR #10](https://github.com/harshallot/kesar-lantern-table/pull/10)
+
+- D1 and D4. Each dish question offers the same group once. Answerable questions survive later turns and reloads. Answering or ordering the same dish for a named group clears the question with the write, so Undo restores it. Notices stay on their original turn. Older v3 meals load with an empty pending list.
+- D2, D5 and D6. Stage A keeps ingredient and taste. Follow-ups reuse the matching task and reject only the dishes actually on screen. A named order can fulfil a matching request. The compact context already had task IDs and shown history, but the action map included unseen offers. Added the visible page and preferences for matching.
+- Node 22 at `077168c` passed `npm ci`, lint, all 343 baseline tests and the production build. After the changes, lint and build passed and 356 tests passed, 0 failed, 0 skipped. One sandboxed run blocked 18 local server tests. They passed with loopback access.
+- Both plan turns ran against mocked replies. Live preview testing is pending. Ingredient ranking remains in Task 3.
+
+### 20 Dec 2026 · PR #10 · D1 live preview follow-up
+
+- On the 375 × 812 preview at `503ee2a`, Gemini described both pairs as subsets. The earlier fixture described the other pair as a partition. Two identical chaas choices appeared. The second created a separate tray group for the drinks. The vegan suggestions changed without repeats, Paneer Tikka closed the other task, and Undo and reload kept the question.
+- The turn service and pending questions now reuse a matching direct subset as well as a partition. The count must match and the group must have no rules. Nested and intersecting groups stay separate.
+- Two regression tests failed before the fix and passed afterward. A policy test covers the group boundaries. Lint, all 359 tests and the production build passed. See the PR for live retest results.

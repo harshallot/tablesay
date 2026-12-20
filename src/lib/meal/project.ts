@@ -1,7 +1,7 @@
 // Pure projections of the meal for screens and for the turn route: the tray in lanes by audience, totals, the
 // dishes each task may offer, the actions each task allows, a one-line summary for a folded turn, and the
 // compact context sent to stage A. Nothing here writes.
-import { DISH_BY_ID, MENU } from "../../data/menu";
+import { DISH_BY_ID, MENU, type Dish } from "../../data/menu";
 import { addPaise, lineAmount } from "./money";
 import { eligible } from "./policy";
 import type { Line, Meal, Paise, Task } from "./types";
@@ -64,7 +64,13 @@ export function dishSums(m: Meal): { dishId: string; prep: "vegan" | null; qty: 
 export function candidates(m: Meal, taskId: string): string[] {
   const t = m.tasks.find((x) => x.id === taskId);
   if (!t) return [];
-  return MENU.filter((d) => (!t.course || (COURSE_MATCH[t.course] ?? ((c: string) => c === t.course))(d.course)) && !t.rejected.includes(d.id) && eligible(d, t.audienceIds, m, { purpose: "suggest" }).ok).map((d) => d.id);
+  return MENU.filter((d) => isCandidate(m, t, d)).map((d) => d.id);
+}
+
+/** Also used by the turn service to match a named order without rebuilding the whole meal. */
+export function isCandidate(m: Pick<Meal, "audiences" | "constraints">, t: Pick<Task, "course" | "audienceIds" | "rejected">, d: Dish): boolean {
+  const course = !t.course || (COURSE_MATCH[t.course]?.(d.course) ?? d.course === t.course);
+  return course && !t.rejected.includes(d.id) && eligible(d, t.audienceIds, m, { purpose: "suggest" }).ok;
 }
 
 export interface LegalActions { choose: string[]; more: boolean; decline: boolean; defer: boolean; compare: boolean }
@@ -122,7 +128,11 @@ export interface CompactContext {
   restrictions: { id: string; subject: unknown; type: string; value: unknown; confirmed: boolean }[];
   budgetPaise: Paise | null;
   partyTotal: number | null;
-  tasks: Pick<Task, "id" | "audienceIds" | "purpose" | "course" | "status" | "shown" | "rejected" | "pendingQuestionId">[];
+  tasks: (Pick<Task, "id" | "audienceIds" | "purpose" | "course" | "status" | "shown" | "rejected" | "pendingQuestionId"> & {
+    visible?: string[];
+    prefs?: { taste?: string; ingredient?: string };
+  })[];
+  pendingOrders: { id: string; dishId: string }[];
   /** Dish ids on the last visible view, in order. */
   lastView: string[];
   /** The round new lines go to: the newest draft round, or null when there is none yet. */
@@ -150,7 +160,16 @@ export function compactContext(m: Meal, caps: { lines?: number; history?: number
       .map((c) => ({ id: c.id, subject: c.subject, type: c.type, value: c.type === "exclude" ? { dishId: (c.value as { dishId?: string }).dishId ?? null } : c.value, confirmed: c.confirmed })),
     budgetPaise: budget ? Number(budget.value) : null,
     partyTotal: m.party.total,
-    tasks: open.map(({ id, audienceIds, purpose, course, status, shown, rejected, pendingQuestionId }) => ({ id, audienceIds, purpose, course, status, shown, rejected, ...(pendingQuestionId ? { pendingQuestionId } : {}) })),
+    tasks: open.map(({ id, audienceIds, purpose, course, status, shown, rejected, pendingQuestionId, prefs, visible, page }) => ({
+      id, audienceIds, purpose, course, status, shown, rejected,
+      ...(pendingQuestionId ? { pendingQuestionId } : {}),
+      ...(visible ? { visible: visible.page === page ? visible.ids : [] } : {}),
+      prefs: {
+        ...(typeof prefs.taste === "string" ? { taste: prefs.taste } : {}),
+        ...(typeof prefs.ingredient === "string" ? { ingredient: prefs.ingredient } : {}),
+      },
+    })),
+    pendingOrders: m.pending.flatMap(({ id, payload }) => payload.kind === "which_audience" ? [{ id, dishId: payload.dishId }] : []),
     lastView: active ? viewRefs(active) : [],
     draftRoundId: m.rounds.filter((r) => r.channel === "draft").at(-1)?.roundId ?? null,
     pendingQuestion: pending ? { taskId: pending.id, questionId: pending.pendingQuestionId! } : null,

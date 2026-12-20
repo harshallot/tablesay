@@ -3,6 +3,9 @@
 // meal-turn-recorded.test.ts.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { __setPost, __setPostB, sendTurn, setComposeMode, tap, undo } from "../src/lib/meal/dispatch";
+import { buildView } from "../src/lib/meal/openui/brief";
+import { activeTurn } from "../src/lib/meal/turnlog";
 import { wavProblem } from "../src/lib/meal/turn/audio";
 import { coverage, normalizeAllergen } from "../src/lib/meal/turn/coverage";
 import { CONTEXTS } from "../src/lib/meal/turn/eval/corpus";
@@ -11,12 +14,12 @@ import { STAGE_A_JSON_SCHEMA, StageAReply, changeProblem, providerSchema, readSt
 import { serveTurn, type ServeDeps, type TurnResponse } from "../src/lib/meal/turn/serve";
 import { compactContext, type CompactContext } from "../src/lib/meal/project";
 import { rebase } from "../src/lib/meal/rebase";
-import { MENU_VERSION, REGISTRY_VERSION } from "../src/lib/meal/store";
+import { __resetMealStore, getMeal, hydrateMeal, startNewMeal, MENU_VERSION, REGISTRY_VERSION } from "../src/lib/meal/store";
 import { aud, guest, meal, run, sixPartition, stage } from "./meal/helpers";
 
 type Partial2<T> = { [K in keyof T]?: T[K] };
 const change = (c: Partial2<StageAChange> & Pick<StageAChange, "op">): StageAChange => ({
-  ref: "c1", for: [], phrase: null, qty: null, unit: null, course: null, taste: null, targetRef: null, constraintType: null, value: null, strength: null, dependsOn: [], evidence: "", ...c,
+  ref: "c1", for: [], phrase: null, qty: null, unit: null, course: null, taste: null, ingredient: null, targetRef: null, constraintType: null, value: null, strength: null, dependsOn: [], evidence: "", ...c,
 });
 const reply = (r: Partial2<StageAReply> = {}): StageAReply => ({
   status: "ok", transcript: "", ack: null, partyTotal: null, audiences: [], changes: [], intents: [], unresolved: [], conflict: null, next: { focus: null, decision: null }, ...r,
@@ -352,4 +355,295 @@ test("serve: a limit that rides on a suggestion becomes its own restriction; a b
 test("serve: the 'veg' in a dish's name is not a diet rule for the table", async () => {
   const r = await serve("Two veg spring roll", reply({ changes: [change({ op: "order", phrase: "spring roll", qty: 2, evidence: "Two veg spring roll" }), change({ ref: "c2", op: "restrict", for: ["aud_table"], constraintType: "diet", value: "veg", evidence: "veg spring roll" })] }));
   assert.deepEqual(r.changes.map((c) => c.op.kind), ["stage"]);
+});
+
+// Task 1 acceptance script. The server, dispatcher, store, validator and brief all run for real.
+const turn1 = "We're four. Two of us are vegan. Get two masala chaas, and suggest a smoky starter for the vegans and something with paneer for the others.";
+const turn2 = "Neither of those for the vegans, anything else? And add one paneer tikka for the others.";
+const firstReply = () => reply({
+  partyTotal: 4,
+  audiences: [
+    { ref: "vegans", relation: "subset", of: ["aud_table"], count: 2, rules: ["vegan"], evidence: "Two of us are vegan" },
+    { ref: "others", relation: "partition", of: ["aud_table"], count: 2, rules: [], evidence: "for the others" },
+  ],
+  changes: [
+    change({ ref: "drinks", op: "order", phrase: "masala chaas", qty: 2, evidence: "Get two masala chaas" }),
+    change({ ref: "veganIdeas", op: "suggest", for: ["vegans"], course: "starter", taste: "smoky", evidence: "suggest a smoky starter for the vegans" }),
+    change({ ref: "otherIdeas", op: "suggest", for: ["others"], ingredient: "paneer", evidence: "something with paneer for the others" }),
+  ],
+});
+const secondReply = (ids: TurnResponse["idMap"], op: "suggest" | "neither") => reply({
+  changes: [
+    change({ ref: "ideas", op, for: [ids.vegans], targetRef: op === "neither" ? ids.veganIdeas : null, evidence: "Neither of those for the vegans, anything else?" }),
+    change({ ref: "add", op: "order", for: [ids.others], phrase: "paneer tikka", qty: 1, evidence: "add one paneer tikka for the others" }),
+  ],
+});
+
+async function say(text: string, answer: StageAReply) {
+  __setPost(async ({ json }) => {
+    const result = await serveTurn(json, null, deps(answer));
+    return "body" in result ? result.body : { error: result.error };
+  });
+  try {
+    const { response, held } = await sendTurn({ text });
+    assert.equal(held, 0);
+    assert.ok(response && response.status === "ok", JSON.stringify(response));
+    assert.ok(activeTurn(getMeal())?.program);
+    return response;
+  } finally {
+    __setPost(null);
+  }
+}
+
+function freshTable() {
+  __resetMealStore();
+  hydrateMeal("7");
+  startNewMeal();
+}
+
+const currentView = () => buildView({ meal: getMeal(), turnId: activeTurn(getMeal())!.turnId, newLineId: (id) => id });
+const othersChips = () => {
+  const { brief, actionMap } = currentView();
+  return brief.questions.flatMap((q) => q.options.filter((id) => {
+    const a = actionMap[id];
+    return "label" in a && a.label === "For the other two";
+  }));
+};
+
+// Show exactly two cards from each offer, so the test can distinguish what was seen from the full action map.
+async function firstTurn() {
+  freshTable();
+  setComposeMode("a+b");
+  __setPostB(async ({ tasks }) => {
+    const lines = [`root = Turn("Here are some ideas.", [${tasks.map((t) => t.section).join(", ")}])`];
+    for (const task of tasks) {
+      const cards = task.offer.slice(0, 2);
+      lines.push(`${task.section} = DietMix("${task.taskId}", [${cards.map((c) => c.card).join(", ")}], ["${task.options.at(-1)!.id}"])`);
+      for (const c of cards) lines.push(`${c.card} = DishCard("${task.taskId}", "${c.dishId}", "full", @Do("${c.choose}"))`);
+    }
+    return { program: lines.join("\n"), ms: 1 };
+  });
+  try {
+    const r = await say(turn1, firstReply());
+    assert.equal(activeTurn(getMeal())?.generated, "model");
+    return r.idMap;
+  } finally {
+    setComposeMode("a+composer");
+    __setPostB(null);
+  }
+}
+
+test("D2: stage A retains paneer and smoky on their own tasks", async () => {
+  const ids = await firstTurn();
+  const tasks = getMeal().tasks;
+  assert.deepEqual(tasks.find((t) => t.id === ids.otherIdeas)?.prefs, { ingredient: "paneer" });
+  assert.deepEqual(tasks.find((t) => t.id === ids.veganIdeas)?.prefs, { taste: "smoky" });
+  assert.match(stageAMessage(compactContext(getMeal()), turn2), /ingredient "paneer"/);
+});
+
+for (const op of ["suggest", "neither"] as const) {
+  test(`D5/D6: ${op} rejects the visible vegan pair and a named order fulfils only the others' task`, async () => {
+    const ids = await firstTurn();
+    const seen = getMeal().tasks.find((t) => t.id === ids.veganIdeas)!.visible!.ids;
+    assert.equal(seen.length, 2);
+    await say(turn2, secondReply(ids, op));
+    const m = getMeal();
+    assert.equal(m.tasks.length, 2);
+    assert.equal(m.tasks.find((t) => t.id === ids.otherIdeas)?.status, "fulfilled");
+    assert.deepEqual(m.lines.map((l) => [l.dishId, l.qty, l.audienceIds]), [["paneer-tikka", 1, [ids.others]]]);
+    const vegan = m.tasks.find((t) => t.id === ids.veganIdeas)!;
+    assert.equal(vegan.page, 1);
+    assert.deepEqual(vegan.rejected, seen);
+    const tasks = currentView().brief.tasks;
+    assert.deepEqual(tasks.map((t) => t.taskId), [vegan.id]);
+    assert.ok(tasks[0].visible.length);
+    for (const id of seen) assert.ok(!tasks[0].eligible.includes(id) && !tasks[0].offer.includes(id) && !tasks[0].visible.includes(id));
+  });
+}
+
+test("D5: a refinement merges prefs without rejecting previous cards, and neither rejects only the new page", async () => {
+  const ids = await firstTurn();
+  const more = change({ op: "suggest", for: [ids.vegans], ingredient: "corn", evidence: "Something with corn for the vegans" });
+  await say(more.evidence, reply({ changes: [more] }));
+  const task = getMeal().tasks.find((t) => t.id === ids.veganIdeas)!;
+  assert.deepEqual(task.prefs, { taste: "smoky", ingredient: "corn" });
+  assert.deepEqual(task.rejected, []);
+  assert.ok(task.shown.length > task.visible!.ids.length);
+  await say(turn2, secondReply(ids, "neither"));
+  assert.deepEqual(getMeal().tasks.find((t) => t.id === ids.veganIdeas)?.rejected, task.visible!.ids);
+});
+
+test("D6: ingredient or taste breaks a tie between compatible requests, including nested audience sets", async () => {
+  const ctx = CONTEXTS.sixWithTasks();
+  const order = reply({ changes: [change({ op: "order", phrase: "paneer tikka", for: ["aud_rest"], evidence: "paneer tikka for the others" })] });
+  for (const prefs of [{ ingredient: "Paneer" }, { taste: "smoky" }]) {
+    const base = { ...ctx.tasks[0], audienceIds: ["aud_rest"], course: null };
+    const match = { ...base, id: "match", audienceIds: ["aud_rest", "aud_jain"], course: "starter", prefs };
+    const r = await serve("Paneer tikka for the others", order, { ...ctx, tasks: [base, match] });
+    const op = r.changes[0].op;
+    assert.ok(op.kind === "stage" && op.fulfils === match.id);
+  }
+});
+
+test("D4: the chaas chip survives turn two and reload, and Undo restores an answerable chip", async () => {
+  const ids = await firstTurn();
+  const [pending] = getMeal().pending;
+  assert.equal(pending.kind, "which_audience");
+  assert.equal(pending.askedTurnId, activeTurn(getMeal())!.turnId);
+  assert.equal(othersChips().length, 1);
+  await say(turn2, secondReply(ids, "suggest"));
+  __resetMealStore();
+  hydrateMeal("7");
+  assert.deepEqual(getMeal().pending, [pending]);
+  const chips = othersChips();
+  assert.equal(chips.length, 1);
+  assert.ok(activeTurn(getMeal())?.program?.includes(chips[0]));
+  assert.ok(tap(chips[0]).ok);
+  const m = getMeal();
+  assert.deepEqual(m.pending, []);
+  assert.deepEqual(m.lines.map((l) => [l.dishId, l.qty, l.audienceIds]), [["paneer-tikka", 1, [ids.others]], ["chaas", 2, [ids.others]]]);
+  assert.equal(m.rounds.length, 1);
+  assert.deepEqual(othersChips(), []);
+  assert.ok(undo().ok);
+  assert.deepEqual(getMeal().pending, [pending]);
+  assert.deepEqual(getMeal().lines.map((l) => l.dishId), ["paneer-tikka"]);
+  assert.ok(tap(othersChips()[0]).ok);
+  assert.equal(getMeal().lines.filter((l) => l.dishId === "chaas").length, 1);
+});
+
+test("D4: only a successful named order for the same dish supersedes the question", async () => {
+  const ids = await firstTurn();
+  const named = (id: string) => reply({ changes: [change({ op: "order", phrase: "masala chaas", qty: 2, for: [id], evidence: "two masala chaas" })] });
+  await say("Two masala chaas for the vegans", named(ids.vegans));
+  assert.equal(othersChips().length, 1);
+  await say("Two masala chaas for the others", named(ids.others));
+  assert.deepEqual(getMeal().pending, []);
+  assert.deepEqual(getMeal().lines.map((l) => [l.dishId, l.qty]), [["chaas", 2]]);
+  assert.ok(undo().ok);
+  assert.equal(othersChips().length, 1);
+  assert.equal(getMeal().lines.length, 0);
+});
+
+test("D1: each dish gets one independent chip for the same existing group", async () => {
+  freshTable();
+  const r = firstReply();
+  r.changes.push(change({ ref: "extra", op: "order", phrase: "paneer tikka", qty: 1, evidence: "and one paneer tikka" }));
+  const { questions, idMap } = await say(`${turn1} And one paneer tikka.`, r);
+  assert.equal(questions.length, 2);
+  for (const q of questions) {
+    assert.ok(q.kind === "which_audience");
+    assert.equal(q.rest, undefined);
+    assert.deepEqual(q.options, [idMap.others]);
+  }
+  assert.equal(getMeal().audiences.filter((a) => a.relation.kind === "partition" && !a.rules.length).length, 1);
+  const chips = othersChips();
+  assert.equal(chips.length, 2);
+  for (const q of currentView().brief.questions) assert.equal(q.options.filter((id) => chips.includes(id)).length, 1);
+  assert.ok(tap(chips[1]).ok);
+  assert.deepEqual(othersChips(), [chips[0]]);
+  assert.equal(getMeal().lines.length, 1);
+  assert.ok(tap(chips[0]).ok);
+  assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [[idMap.others], [idMap.others]]);
+  assert.deepEqual(getMeal().pending, []);
+});
+
+test("D1: either question can create the proposed remainder and the other reuses it", async () => {
+  freshTable();
+  const r = firstReply();
+  r.audiences.pop();
+  r.changes = [r.changes[0], change({ ref: "extra", op: "order", phrase: "paneer tikka", qty: 1, evidence: "one paneer tikka" })];
+  const { questions } = await say("We're four. Two of us are vegan. Get two masala chaas and one paneer tikka.", r);
+  const [a, b] = questions;
+  assert.ok(a.kind === "which_audience" && b.kind === "which_audience" && a.rest && b.rest);
+  assert.deepEqual(a.options, b.options);
+  assert.equal(a.options.length, 1);
+  const chips = othersChips();
+  assert.equal(chips.length, 2);
+  assert.ok(tap(chips[1]).ok);
+  assert.equal(activeTurn(getMeal())!.actionMap[chips[0]].kind, "op", "no second audience write");
+  assert.ok(tap(chips[0]).ok);
+  assert.equal(getMeal().audiences.filter((x) => x.relation.kind === "partition").length, 1);
+  assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [a.options, a.options]);
+});
+
+test("D4: leave it out resolves a question, Undo restores it, and notices stay on their original turn", async () => {
+  const ids = await firstTurn();
+  const skip = currentView().brief.questions[0].options.find((id) => id.endsWith("_skip"))!;
+  assert.ok(tap(skip).ok);
+  assert.deepEqual(getMeal().pending, []);
+  assert.ok(undo().ok);
+  assert.equal(othersChips().length, 1);
+  const refused = change({ op: "order", phrase: "paneer tikka", for: [ids.vegans], evidence: "paneer tikka for the vegans" });
+  await say(refused.evidence, reply({ changes: [refused] }));
+  assert.match(activeTurn(getMeal())!.program!, /WaiterVoice/);
+  assert.deepEqual(getMeal().pending.map((p) => p.kind), ["which_audience"]);
+  await say(turn2, secondReply(ids, "neither"));
+  assert.doesNotMatch(activeTurn(getMeal())!.program!, /"refused"/);
+  assert.equal(othersChips().length, 1);
+});
+
+test("D1/D4: a fresh ref for the others reuses the group, and two named lines resolve chaas once", async () => {
+  const ids = await firstTurn();
+  const r = reply({
+    audiences: [{ ref: "again", relation: "partition", of: ["aud_table"], count: 2, rules: [], evidence: "for the others" }],
+    changes: ["first", "second"].map((ref) => change({ ref, op: "order", phrase: "masala chaas", qty: 1, for: ["again"], evidence: "one masala chaas" })),
+  });
+  await say("One masala chaas and one more masala chaas for the others", r);
+  assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [[ids.others], [ids.others]]);
+  assert.deepEqual(getMeal().pending, []);
+});
+
+test("D4: a quantity correction question stays answerable on the existing line", async () => {
+  freshTable();
+  await say("One masala chaas", reply({ changes: [change({ op: "order", phrase: "masala chaas", qty: 1, evidence: "One masala chaas" })] }));
+  await say("Make it 40", reply({ changes: [change({ op: "set_qty", qty: 40, evidence: "Make it 40" })] }));
+  await say("We're four", reply({ partyTotal: 4 }));
+  const [q] = currentView().brief.questions;
+  assert.equal(getMeal().pending[0].kind, "confirm_qty");
+  assert.ok(tap(q.options[0]).ok);
+  assert.deepEqual(getMeal().lines.map((l) => l.qty), [4]);
+  assert.deepEqual(getMeal().pending, []);
+});
+
+test("D1: live reply describes both pairs as subsets and the chaas shares the Paneer Tikka group", async () => {
+  freshTable();
+  const r = firstReply();
+  r.audiences[1].relation = "subset";
+  const { idMap, questions } = await say(turn1, r);
+  const [q] = questions;
+  assert.ok(q.kind === "which_audience");
+  assert.deepEqual(q.options, [idMap.others]);
+  assert.equal(q.rest, undefined);
+  assert.equal(othersChips().length, 1);
+
+  await say(turn2, secondReply(idMap, "neither"));
+  const chips = othersChips();
+  assert.equal(chips.length, 1);
+  assert.ok(tap(chips[0]).ok);
+  assert.equal(getMeal().audiences.length, 3, "the table and two pairs");
+  assert.deepEqual(getMeal().lines.map((l) => [l.dishId, l.qty, l.audienceIds]), [
+    ["paneer-tikka", 1, [idMap.others]], ["chaas", 2, [idMap.others]],
+  ]);
+  assert.deepEqual(getMeal().pending, []);
+  assert.ok(undo().ok);
+  __resetMealStore();
+  hydrateMeal("7");
+  assert.deepEqual(othersChips(), chips);
+  assert.deepEqual(getMeal().lines.map((l) => l.dishId), ["paneer-tikka"]);
+});
+
+test("D1: a later subset for the others replaces an unconfirmed group on an older question", async () => {
+  freshTable();
+  const r = firstReply();
+  const others = r.audiences.pop()!;
+  r.changes = r.changes.slice(0, 1);
+  await say("We're four. Two of us are vegan. Get two masala chaas.", r);
+  const [q] = getMeal().pending;
+  assert.ok(q.payload.kind === "which_audience" && q.payload.rest);
+  const { idMap } = await say("Paneer tikka for the others", reply({
+    audiences: [{ ...others, relation: "subset" }],
+    changes: [change({ op: "order", phrase: "paneer tikka", for: [others.ref], evidence: "Paneer tikka for the others" })],
+  }));
+  assert.ok(tap(othersChips()[0]).ok);
+  assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [[idMap.others], [idMap.others]]);
 });

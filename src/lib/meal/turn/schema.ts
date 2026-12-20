@@ -45,6 +45,7 @@ const BaseChange = z.object({
   unit: text(24).nullable(),
   course: text(24).nullable(),
   taste: text(40).nullable(),
+  ingredient: text(40).nullable(),
   targetRef: ref.nullable(),
   constraintType: z.enum(CONSTRAINT_TYPES).nullable(),
   value: text(60).nullable(),
@@ -148,7 +149,7 @@ export const STAGE_A_JSON_SCHEMA = {
       {
         type: "object",
         additionalProperties: false,
-        required: ["ref", "op", "for", "phrase", "qty", "unit", "course", "taste", "targetRef", "constraintType", "value", "strength", "dependsOn", "evidence"],
+        required: ["ref", "op", "for", "phrase", "qty", "unit", "course", "taste", "ingredient", "targetRef", "constraintType", "value", "strength", "dependsOn", "evidence"],
         properties: {
           ref: { type: "string", description: "Short unique ref for this change, e.g. c1." },
           op: strEnum(STAGE_A_OPS),
@@ -158,6 +159,7 @@ export const STAGE_A_JSON_SCHEMA = {
           unit: nul("string", { description: "plates, pieces, glasses, bowls, people... as said." }),
           course: nul("string"),
           taste: nul("string", { description: "spicy, smoky, crispy, light... as said." }),
+          ingredient: nul("string", { description: "A main ingredient asked for, as said: paneer, chicken, mushroom, corn..." }),
           targetRef: nul("string", { description: "A line, task or audience id from CONTEXT that this change edits." }),
           constraintType: strEnum(CONSTRAINT_TYPES, true),
           value: nul("string", { description: "diet: veg/jain/vegan. allergy: the allergen. heat: none/mild/medium/hot. budget: whole rupees. exclude: the food." }),

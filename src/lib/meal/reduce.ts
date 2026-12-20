@@ -52,6 +52,7 @@ function diff(before: Meal, after: Meal): RestoreEntry[] {
   };
   by("line", before.lines, after.lines, (l: Line) => l.lineId);
   by("round", before.rounds, after.rounds, (r: Round) => r.roundId);
+  by("pending", before.pending, after.pending, (q) => q.id);
   by("task", before.tasks, after.tasks, (t: Task) => t.id);
   by("audience", before.audiences, after.audiences, (a: Audience) => a.id);
   by("constraint", before.constraints, after.constraints, (c: Constraint) => c.id);
@@ -60,8 +61,8 @@ function diff(before: Meal, after: Meal): RestoreEntry[] {
   return out;
 }
 
-const LIST = { line: "lines", round: "rounds", task: "tasks", audience: "audiences", constraint: "constraints", hold: "holds" } as const;
-const KEY = { line: "lineId", round: "roundId", task: "id", audience: "id", constraint: "id", hold: "id" } as const;
+const LIST = { pending: "pending", line: "lines", round: "rounds", task: "tasks", audience: "audiences", constraint: "constraints", hold: "holds" } as const;
+const KEY = { pending: "id", line: "lineId", round: "roundId", task: "id", audience: "id", constraint: "id", hold: "id" } as const;
 
 /** Puts entities back as they were, but only where nothing has changed them since. */
 function restore(m: Meal, entries: RestoreEntry[]): Reduced {
@@ -272,6 +273,22 @@ function apply(m: Meal, op: Op): Reduced {
       const w = { ...op.with, audienceIds: op.with.audienceIds.length ? op.with.audienceIds : l.audienceIds };
       return stageLines(m, { kind: "stage", roundId: l.roundId, lines: [w], source: op.source }, l);
     }
+    case "askPending": {
+      const q = op.question;
+      if (m.pending.some((p) => p.id === q.id)) return fail("invalid", "already pending");
+      return { ok: true, next: { ...m, pending: [...m.pending, q] }, inverse: undefined as never, label: "Question asked" };
+    }
+    case "resolvePending": {
+      const pending = m.pending.filter((q) => q.id !== op.id);
+      if (pending.length === m.pending.length) return fail("missing", "question");
+      return { ok: true, next: { ...m, pending }, inverse: undefined as never, label: "Question answered" };
+    }
+    case "updatePrefs": {
+      const t = m.tasks.find((x) => x.id === op.taskId);
+      if (!t) return fail("missing", "task");
+      const tasks = m.tasks.map((x) => x === t ? { ...t, prefs: { ...t.prefs, ...op.prefs } } : x);
+      return { ok: true, next: { ...m, tasks }, inverse: undefined as never, label: "Preferences updated" };
+    }
     case "openTask": {
       const t = op.task;
       if (t.audienceIds.some((id) => !m.audiences.some((a) => a.id === id))) return fail("missing", "audience");
@@ -361,7 +378,7 @@ function apply(m: Meal, op: Op): Reduced {
 }
 
 /** Kinds that can be taken back with Undo. Server-view acts and restores are not. */
-const UNDOABLE = new Set<OpBody["kind"]>(["party", "audience", "constraint", "stage", "setQty", "step", "remove", "replace", "openTask", "decline", "defer", "browse", "saveRound"]);
+const UNDOABLE = new Set<OpBody["kind"]>(["party", "audience", "constraint", "stage", "setQty", "step", "remove", "replace", "askPending", "resolvePending", "openTask", "updatePrefs", "decline", "defer", "browse", "saveRound"]);
 
 function seal(m: Meal, next: Meal, op: Op, label: string, extra: { undo?: Meal["undo"] } = {}): Meal {
   const ops = { ...m.ops, [op.opId]: { hash: opHash(op), result: { ok: true as const, label } } };
@@ -393,6 +410,13 @@ export function reduce(m: Meal, op: Op): Reduced {
   }
   const r = apply(m, op);
   if (!r.ok) return r;
+  // The answer and its question share one guarded commit and one inverse. A failed
+  // answer leaves the chip available, and Undo restores it without duplicating the dish.
+  for (const id of op.resolves ?? []) {
+    const resolved = apply(r.next, { kind: "resolvePending", id, opId: op.opId, mealId: m.mealId, baseRev: m.rev });
+    if (!resolved.ok) return resolved;
+    r.next = resolved.next;
+  }
   const entries = diff(m, r.next);
   const inverse: Op = { kind: "restore", entries, opId: `undo:${op.opId}`, mealId: m.mealId, baseRev: m.rev + 1 };
   const undo = UNDOABLE.has(op.kind) && entries.length ? [...m.undo, { opId: op.opId, inverse, label: r.label, roundId: touchedRound(m, op) }].slice(-UNDO_KEPT) : m.undo;

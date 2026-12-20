@@ -16,7 +16,7 @@ export function freshMeal(table: string = RESTAURANT.defaultTable, mealId: strin
     v: 3, mealId, table, rev: 0, stamp: "", menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en",
     party: { total: null, source: { kind: "host" } },
     audiences: [{ id: "aud_table", count: null, relation: { kind: "root" }, rules: [], source: { kind: "host" } }],
-    constraints: [], tasks: [], lines: [], rounds: [], turns: [], holds: [], declined: [], ops: {}, undo: [],
+    constraints: [], tasks: [], pending: [], lines: [], rounds: [], turns: [], holds: [], declined: [], ops: {}, undo: [],
   };
 }
 

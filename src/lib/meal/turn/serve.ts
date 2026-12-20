@@ -6,10 +6,10 @@
 // resolve phrases with policy, mint entity ids into idMap, project the facts into changes, return the response.
 import { createHash } from "node:crypto";
 import { z } from "zod/v4";
-import { DISH_BY_ID, MENU, jainOk, jainVersion } from "../../../data/menu";
+import { DISH_BY_ID, MENU, jainOk, jainVersion, type Dish } from "../../../data/menu";
 import { notEnglish } from "../../language";
-import { checkQty, eligible, resolvePhrase } from "../policy";
-import type { CompactContext } from "../project";
+import { checkQty, eligible, isOtherGroup, resolvePhrase } from "../policy";
+import { isCandidate, type CompactContext } from "../project";
 import type { Change } from "../rebase";
 import { MENU_VERSION, REGISTRY_VERSION } from "../fresh";
 import type { Audience, Constraint, Rule, Source, Task, ViewIntent } from "../types";
@@ -44,11 +44,14 @@ const Context = z.object({
         course: z.string().max(24).nullable(),
         status: z.enum(["open", "clarify", "fulfilled", "deferred", "declined"]),
         shown: z.array(id).max(60),
+        visible: z.array(id).max(60).optional(),
+        prefs: z.object({ taste: z.string().max(40).optional(), ingredient: z.string().max(40).optional() }).optional(),
         rejected: z.array(id).max(60),
         pendingQuestionId: id.optional(),
       }),
     )
     .max(20),
+  pendingOrders: z.array(z.object({ id, dishId: id })).default([]),
   lastView: z.array(id).max(30),
   draftRoundId: id.nullable(),
   pendingQuestion: z.object({ taskId: id, questionId: id }).nullable(),
@@ -235,6 +238,27 @@ export function needsStageB(r: Pick<TurnResponse, "status" | "changes" | "questi
 
 // ---------- projection: checked facts → proposed changes ----------
 
+const preferences = (c: StageAChange) => ({ ...(c.taste ? { taste: c.taste } : {}), ...(c.ingredient ? { ingredient: c.ingredient } : {}) });
+const subset = (a: string[], b: string[]) => a.every((id) => b.includes(id));
+const turnsDown = (evidence: string) => /\b(?:neither|none|not those|something else|anything else|other)\b/i.test(evidence);
+
+function matchingTask(ctx: CompactContext, facts: { audiences: Audience[]; constraints: Constraint[] }, target: string[], dish: Dish) {
+  const matches = ctx.tasks.filter((t) =>
+    t.purpose === "suggest" && (t.status === "open" || t.status === "clarify") &&
+    (subset(target, t.audienceIds) || subset(t.audienceIds, target)) &&
+    (t.course === dish.course || isCandidate(facts, t, dish)),
+  );
+  if (matches.length === 1) return matches[0].id;
+  const preferred = matches.filter(({ prefs }) => {
+    const ingredient = prefs?.ingredient?.trim().toLowerCase();
+    const taste = prefs?.taste?.trim().toLowerCase();
+    return (ingredient && ingredient === dish.ingredient.toLowerCase()) ||
+      (taste && [...dish.textures, dish.desc].some((s) => s.toLowerCase().includes(taste)));
+  });
+  // If two requests still fit equally well, the dish goes in without closing either.
+  return preferred.length === 1 ? preferred[0].id : undefined;
+}
+
 function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out: TurnResponse) {
   const ctx = env.context;
   const turnId = `turn_${env.eventId}`;
@@ -266,6 +290,9 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     push({ id: "party", op: { kind: "party", total: reply.partyTotal, source: source(ev) }, refs: [], dependsOn: [], evidence: ev });
   }
 
+  const otherGroup = (count: number) => audiences.find((a) => isOtherGroup(a, root, count));
+  const restIds = new Map<number, string>();
+
   // Audiences: edits keep every existing rule (dropping one is a relax, which the guest confirms); new groups get ids.
   for (const a of reply.audiences) {
     const isRoot = a.relation === "root" || ROOT_WORDS.has(a.ref.toLowerCase()) || a.ref === root;
@@ -293,6 +320,15 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     const parents = a.of.map((r) => audienceId(r)).filter((x): x is string => !!x && x !== newId);
     const relation: Audience["relation"] =
       a.relation === "partition" ? { kind: "partition", of: parents[0] ?? root } : { kind: a.relation as "subset" | "intersection", of: parents.length ? parents : [root] };
+    // A follow-up may describe the same remainder under a fresh model ref.
+    if (a.count && isOtherGroup({ ...a, relation }, root, a.count) && /\b(?:others?|rest)\b/i.test(a.evidence)) {
+      const prior = otherGroup(a.count);
+      if (prior) {
+        refMap.set(a.ref, prior.id);
+        out.idMap[a.ref] = prior.id;
+        continue;
+      }
+    }
     const aud: Audience = { id: newId, count: a.count, relation, rules: [...new Set(a.rules)] as Rule[], source: source(a.evidence) };
     const parentIds = relation.kind === "partition" ? [relation.of] : relation.of;
     refMap.set(a.ref, newId);
@@ -391,6 +427,22 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     return t || null;
   };
 
+  let pendingOrders = ctx.pendingOrders;
+  const browse = (c: StageAChange, t: CompactContext["tasks"][number]) => {
+    // lastView includes off-screen offers. Prefer the page actually shown for this task.
+    const visible = t.visible ?? ctx.lastView.filter((d) => t.shown.includes(d));
+    const reject = c.op === "neither" || turnsDown(c.evidence) ? visible.filter((d) => !t.rejected.includes(d)) : [];
+    const target = { id: t.id };
+    let dependsOn = depsOf(c, t.audienceIds);
+    const prefs = preferences(c);
+    if (Object.keys(prefs).length) {
+      const id = `c:${c.ref}:prefs`;
+      push({ id, op: { kind: "updatePrefs", taskId: t.id, prefs }, refs: [t.id], target, dependsOn, evidence: c.evidence });
+      dependsOn = [id];
+    }
+    push({ id: `c:${c.ref}`, op: { kind: "browse", taskId: t.id, reject }, refs: [t.id, ...reject], target, dependsOn, evidence: c.evidence });
+  };
+
   for (const c of valid) {
     const cid = `c:${c.ref}`;
     switch (c.op) {
@@ -447,17 +499,28 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
           const others = people !== null && parts.length && Number.isFinite(named) && people - named > 0 ? people - named : 0;
           const line = (ids: string[]): Change => ({ id: cid, op: { kind: "stage", roundId, lines: [{ lineId: mint("ln", c.ref), dishId: dish.id, qty, audienceIds: ids, prep: null, note: null }], source: source(c.evidence) }, refs: [dish.id, ...ids], dependsOn: depsOf(c, ids), evidence: c.evidence });
           if (forTable && verdict.problem === "diet") {
-            const restId = mint("aud", `${c.ref}:others`);
-            const rest: Change | undefined = others
-              ? { id: `${cid}:others`, op: { kind: "audience", audience: { id: restId, count: others, relation: { kind: "partition", of: root }, rules: [], source: source(c.evidence) } }, refs: [restId, root], dependsOn: [], evidence: c.evidence }
-              : undefined;
-            ask({ kind: "which_audience", phrase: c.phrase!, dishId: dish.id, qty, options: rest ? [...fits, restId] : fits, line: line([]), ...(rest ? { rest } : {}) });
+            // An existing group is already in fits if it can have this dish. A proposed
+            // group is created only on a tap, so every question must work in either order.
+            let rest: Change | undefined;
+            if (others && !otherGroup(others)) {
+              const restId = restIds.get(others) ?? mint("aud", `others:${others}`);
+              restIds.set(others, restId);
+              const audience: Audience = { id: restId, count: others, relation: { kind: "partition", of: root }, rules: [], source: source(c.evidence) };
+              rest = { id: `${cid}:others`, op: { kind: "audience", audience }, refs: [restId, root], dependsOn: [], evidence: c.evidence };
+              fits.push(restId);
+            }
+            ask({ kind: "which_audience", phrase: c.phrase!, dishId: dish.id, qty, options: fits, line: line([]), ...(rest ? { rest } : {}) });
           } else ask({ kind: "refused", phrase: c.phrase!, dishId: dish.id, problem: verdict.problem, audienceId: verdict.audienceId ?? null });
           break;
         }
+        const fulfils = matchingTask(ctx, { audiences, constraints }, target, dish);
+        const resolves = who.length ? pendingOrders.filter((q) => q.dishId === dish.id).map((q) => q.id) : [];
         const change: Change = {
           id: cid,
-          op: { kind: "stage", roundId, lines: [{ lineId: mint("ln", c.ref), dishId: dish.id, qty, audienceIds: target, prep: null, note: null }], source: source(c.evidence) },
+          op: {
+            kind: "stage", roundId, lines: [{ lineId: mint("ln", c.ref), dishId: dish.id, qty, audienceIds: target, prep: null, note: null }],
+            source: source(c.evidence), ...(fulfils ? { fulfils } : {}), ...(resolves.length ? { resolves } : {}),
+          },
           refs: [dish.id, ...target],
           dependsOn: depsOf(c, target),
           evidence: c.evidence,
@@ -469,6 +532,8 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
           break;
         }
         push(change);
+        // Another order for this dish in the same turn must not resolve the same question twice.
+        if (resolves.length) pendingOrders = pendingOrders.filter((q) => q.dishId !== dish.id);
         break;
       }
       case "set_qty":
@@ -510,12 +575,22 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
       case "suggest": {
         const who = forIds(c);
         const target = who.length ? who : [root];
+        const existing = ctx.tasks.find((t) =>
+          (t.status === "open" || t.status === "clarify") && t.purpose === "suggest" &&
+          subset(target, t.audienceIds) && subset(t.audienceIds, target) &&
+          (!c.course || !t.course || t.course === c.course),
+        );
+        if (existing) {
+          out.idMap[c.ref] = existing.id;
+          browse(c, existing);
+          break;
+        }
         const task: Task = {
           id: mint("task", c.ref),
           audienceIds: target,
           purpose: "suggest",
           course: c.course,
-          prefs: c.taste ? { taste: c.taste } : {},
+          prefs: preferences(c),
           status: "open",
           shown: [],
           rejected: [],
@@ -532,11 +607,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
         const t = taskFor(c, c.op);
         if (!t) break;
         if (c.op === "decline" || c.op === "defer") push({ id: cid, op: { kind: c.op, taskId: t.id }, refs: [t.id], target: { id: t.id }, dependsOn: [], evidence: c.evidence });
-        else {
-          const visible = ctx.lastView.filter((d) => t.shown.includes(d));
-          const reject = c.op === "neither" ? (visible.length ? visible : t.shown).filter((d) => !t.rejected.includes(d)) : [];
-          push({ id: cid, op: { kind: "browse", taskId: t.id, reject }, refs: [t.id, ...reject], target: { id: t.id }, dependsOn: [], evidence: c.evidence });
-        }
+        else browse(c, t);
         break;
       }
     }

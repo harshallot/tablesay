@@ -24,6 +24,7 @@ test("a v2 draft keeps its lines and prices; a table with no diet groups puts sh
     ["paneer-tikka", 1, 42000, "saved", ["aud_table"]],
   ]);
   assert.deepEqual(m.rounds.map((r) => r.title), ["Starters"]);
+  assert.deepEqual(m.pending, []);
   assert.deepEqual(m.placedCounts, { "l_v2_k1": 1 });
 });
 

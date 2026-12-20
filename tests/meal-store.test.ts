@@ -36,6 +36,16 @@ test("hydrateMeal and commit: a change is saved under the visit and meal keys an
   assert.deepEqual(getMeal().lines.map((l) => l.lineId), ["A"]);
 });
 
+test("loading an older v3 meal defaults pending questions to an empty list", () => {
+  const m = hydrateMeal("7");
+  assert.ok(commit(opFor(stage("r1", [{ lineId: "A", dishId: "chaas", qty: 2 }]))).ok);
+  const { pending, ...legacy } = stored(m);
+  assert.deepEqual(pending, []);
+  localStorage.setItem(mealKey(m.mealId), JSON.stringify(legacy));
+  __resetMealStore();
+  assert.deepEqual(hydrateMeal("7"), { ...legacy, pending: [] });
+});
+
 test("undo works after a reload, scoped to its round", () => {
   hydrateMeal("7");
   commit(opFor(stage("r1", [{ lineId: "A", dishId: "chicken-lollipop", qty: 1 }])));
