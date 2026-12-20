@@ -19,6 +19,7 @@ import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
 import { useRecorder } from "./useRecorder";
 import "./shell.css";
+import "./compare-explainer.css";
 
 const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 
