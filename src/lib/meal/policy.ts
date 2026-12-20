@@ -5,7 +5,7 @@ import { DISH_BY_ID, MENU, jainOk } from "../../data/menu";
 import type { Dish } from "../../data/types";
 import { buildIndex, readDishes, type DishIndex } from "../guide/state";
 import { closestDish } from "../orderText";
-import { resolvePrep } from "../table";
+import { resolvePrep } from "./prep";
 import { toPaise } from "./money";
 import type { Audience, Constraint, Hold, Line, Paise, Problem, Rule } from "./types";
 
@@ -127,16 +127,26 @@ export type Resolved =
  * What a phrase names on the menu: one dish, a few to choose from, or nothing (with the closest dish we do have).
  * A count only comes from the guest's own words; a missing count stays null.
  */
+const FILLER = new Set(["the", "a", "an", "some", "our", "that", "those", "this", "these", "one", "ones", "please", "plate", "plates", "portion", "portions", "order", "orders", "of", "and", "with", "for"]);
+const stem = (w: string) => w.replace(/(?:es|s)$/, "");
+/** The words of a phrase that name food, without articles, fillers or serving words. */
+const foodWords = (phrase: string) => phrase.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !FILLER.has(w));
+/** Every food word of the phrase is in the dish's name or aliases ("ice cream" is not Cream of Tomato Soup). */
+const covers = (d: Dish, words: string[]) => {
+  const hay = [d.name, ...d.aliases].join(" ").toLowerCase();
+  return words.every((w) => hay.includes(stem(w)));
+};
+
 export function resolvePhrase(phrase: string, unit: string | null = null, qty: number | null = null): Resolved {
-  const said = [qty ?? "", unit ?? "", phrase].filter((x) => x !== "").join(" ");
-  const { named, unknown } = readDishes(said, idx());
-  const n = qty ?? named[0]?.qty ?? null;
+  const clean = phrase.replace(/^\s*(?:the|a|an|some|our|that|those|this|these)\s+/i, "");
+  const said = [qty ?? "", unit ?? "", clean].filter((x) => x !== "").join(" ");
+  const words = foodWords(clean);
+  const { named: found, unknown } = readDishes(said, idx());
+  const named = found.filter((x) => DISH_BY_ID[x.dishId] && covers(DISH_BY_ID[x.dishId], words));
+  const n = qty ?? found[0]?.qty ?? null;
   if (named.length === 1 && !unknown.length) return { kind: "one", dishId: named[0].dishId, qty: n };
   if (named.length > 1) return { kind: "options", dishIds: named.map((x) => x.dishId), qty: n };
-  const words = phrase.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
-  const partial = words.length
-    ? MENU.filter((d) => d.available && !d.alcohol && words.every((w) => [d.name, ...d.aliases].join(" ").toLowerCase().includes(w))).map((d) => d.id)
-    : [];
+  const partial = words.length ? MENU.filter((d) => d.available && !d.alcohol && covers(d, words)).map((d) => d.id) : [];
   if (partial.length === 1) return { kind: "one", dishId: partial[0], qty: n };
   if (partial.length > 1) return { kind: "options", dishIds: partial.slice(0, 4), qty: n };
   return { kind: "missing", closestDish: closestDish(phrase), qty: n };

@@ -130,6 +130,8 @@ export type OpBody =
   | { kind: "openTask"; task: Task }
   | { kind: "decline"; taskId: string }
   | { kind: "defer"; taskId: string }
+  /** "Show me others" ("different") or "neither": the next page, with the named dishes turned down. Lines stay. */
+  | { kind: "browse"; taskId: string; reject: string[] }
   | { kind: "saveRound"; roundId: string }
   | { kind: "showServer"; roundId: string }
   | { kind: "serverConfirm"; roundId: string; by: "server-view"; at: number }

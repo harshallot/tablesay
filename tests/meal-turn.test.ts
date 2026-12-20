@@ -1,0 +1,295 @@
+// Phase 2: the stage A turn service, on replies written here by hand. These test the deterministic code around the
+// model (schema, coverage, projection, envelope checks). The model's own understanding is tested on recordings in
+// meal-turn-recorded.test.ts.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { wavProblem } from "../src/lib/meal/turn/audio";
+import { coverage, normalizeAllergen } from "../src/lib/meal/turn/coverage";
+import { CONTEXTS } from "../src/lib/meal/turn/eval/corpus";
+import { STAGE_A_INSTRUCTION, stageAMessage } from "../src/lib/meal/turn/prompt";
+import { STAGE_A_JSON_SCHEMA, StageAReply, changeProblem, readStageA, type StageAChange } from "../src/lib/meal/turn/schema";
+import { serveTurn, type ServeDeps, type TurnResponse } from "../src/lib/meal/turn/serve";
+import { compactContext, type CompactContext } from "../src/lib/meal/project";
+import { rebase } from "../src/lib/meal/rebase";
+import { MENU_VERSION, REGISTRY_VERSION } from "../src/lib/meal/store";
+import { aud, guest, meal, run, sixPartition, stage } from "./meal/helpers";
+
+type Partial2<T> = { [K in keyof T]?: T[K] };
+const change = (c: Partial2<StageAChange> & Pick<StageAChange, "op">): StageAChange => ({
+  ref: "c1", for: [], phrase: null, qty: null, unit: null, course: null, taste: null, targetRef: null, constraintType: null, value: null, strength: null, dependsOn: [], evidence: "", ...c,
+});
+const reply = (r: Partial2<StageAReply> = {}): StageAReply => ({
+  status: "ok", transcript: "", ack: null, partyTotal: null, audiences: [], changes: [], intents: [], unresolved: [], conflict: null, next: { focus: null, decision: null }, ...r,
+});
+const envelope = (text: string, context: CompactContext = CONTEXTS.empty(), extra: Record<string, unknown> = {}) => ({
+  contractVersion: 1, eventId: "evt_00000001", mealId: "meal_eval", baseRev: 0, seq: 1, menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en", input: { text }, context, ...extra,
+});
+function deps(r: StageAReply | string, calls: { n: number } = { n: 0 }): ServeDeps {
+  return { model: "test", callA: async () => (calls.n++, { ok: true, raw: typeof r === "string" ? r : JSON.stringify(r), ms: 5 }) };
+}
+async function serve(text: string, r: StageAReply, context?: CompactContext): Promise<TurnResponse> {
+  const s = await serveTurn(envelope(text, context), null, deps(r));
+  assert.ok(!("error" in s), JSON.stringify(s));
+  return (s as { body: TurnResponse }).body;
+}
+
+// ---------- schema ----------
+
+test("turn schema: the provider schema and Zod agree on every field, and every field is required", () => {
+  assert.deepEqual([...STAGE_A_JSON_SCHEMA.required].sort(), Object.keys(StageAReply.shape).sort());
+  const changeSchema = STAGE_A_JSON_SCHEMA.properties.changes.items;
+  assert.deepEqual([...changeSchema.required].sort(), Object.keys(change({ op: "order" })).sort());
+  assert.deepEqual([...STAGE_A_JSON_SCHEMA.properties.audiences.items.required].sort(), ["evidence", "count", "of", "ref", "relation", "rules"].sort());
+});
+
+test("turn schema: a partial or invalid reply is refused whole", () => {
+  assert.equal(readStageA("not json"), null);
+  assert.equal(readStageA(JSON.stringify({ ...reply(), status: "maybe" })), null);
+  const { changes: _drop, ...partial } = reply();
+  assert.equal(readStageA(JSON.stringify(partial)), null);
+  assert.ok(readStageA("```json\n" + JSON.stringify(reply()) + "\n```"));
+});
+
+test("turn schema: per-op rules", () => {
+  assert.match(changeProblem(change({ op: "order" }))!, /phrase/);
+  assert.equal(changeProblem(change({ op: "order", phrase: "naan", qty: 2 })), null);
+  assert.match(changeProblem(change({ op: "set_qty" }))!, /count/);
+  assert.match(changeProblem(change({ op: "step", qty: 0 }))!, /non-zero/);
+  assert.match(changeProblem(change({ op: "replace", phrase: "mushroom tikka" }))!, /line/);
+  assert.match(changeProblem(change({ op: "restrict", constraintType: "budget", value: "about fifteen hundred" }))!, /rupees/);
+  assert.equal(changeProblem(change({ op: "restrict", constraintType: "budget", value: "1,500" })), null);
+  assert.equal(changeProblem(change({ op: "suggest" })), null);
+});
+
+test("turn prompt: the instruction is the plan's, and the message carries context and dish names, never guest names", () => {
+  assert.match(STAGE_A_INSTRUCTION, /^You interpret one diner turn at a restaurant table, in English\./);
+  assert.match(STAGE_A_INSTRUCTION, /Respond only with the JSON schema provided\.$/);
+  const msg = stageAMessage(CONTEXTS.sixWithTasks(), "Neither of those");
+  assert.match(msg, /veg-crispy = Veg Crispy/);
+  assert.match(msg, /"task_vegan"/);
+  assert.match(msg, /"""Neither of those"""/);
+  assert.match(stageAMessage(CONTEXTS.empty(), null), /audio clip/);
+});
+
+// ---------- coverage ----------
+
+test("coverage: numbers, vegan, Jain and allergens the evidence misses are reported; dish words are not allergies", () => {
+  assert.deepEqual(coverage("Two plates of prawns koliwada", ["two plates of prawns koliwada"], []).uncovered, []);
+  assert.deepEqual(coverage("2 plates of paneer tikka", ["Two plates of paneer tikka"], []).uncovered, []);
+  assert.deepEqual(coverage("Two of us are vegan", ["two of us"], []).uncovered, ["vegan"]);
+  assert.deepEqual(coverage("We're six, one Jain", ["we're six"], []).uncovered, ["one", "jain"]);
+  const nuts = coverage("No nuts please, she has an allergy", ["no nuts please"], []);
+  assert.deepEqual(nuts.uncovered, ["nuts", "allergy"]);
+  assert.deepEqual(nuts.allergens.sort(), ["peanut", "tree_nut"]);
+  assert.deepEqual(coverage("One of us is allergic", [], []).allergens, ["unspecified"]);
+  assert.deepEqual(coverage("allergic to peanuts", ["allergic to peanuts"], ["allergic to peanuts peanut"]).uncovered, []);
+  assert.deepEqual(coverage("budget under 1,500", ["under 1,500"], []).uncovered, []);
+});
+
+test("coverage: allergen words map to catalogue allergens", () => {
+  assert.deepEqual(normalizeAllergen("cashews"), ["tree_nut"]);
+  assert.deepEqual(normalizeAllergen("Peanuts"), ["peanut"]);
+  assert.deepEqual(normalizeAllergen("gluten"), ["wheat"]);
+  assert.deepEqual(normalizeAllergen("kiwi"), ["kiwi"]);
+});
+
+// ---------- envelope ----------
+
+test("serve: the envelope and versions are checked before any model call", async () => {
+  const calls = { n: 0 };
+  const d = deps(reply(), calls);
+  assert.deepEqual(await serveTurn({ nope: 1 }, null, d), { http: 400, error: "envelope" });
+  assert.deepEqual(await serveTurn(envelope("hi", undefined, { menuVersion: "old" }), null, d), { http: 409, error: "menu_version" });
+  assert.deepEqual(await serveTurn(envelope("hi", undefined, { registryVersion: "tablesay@0" }), null, d), { http: 409, error: "registry_version" });
+  assert.deepEqual(await serveTurn({ ...envelope("x"), input: { action: { actionId: "a1" } } }, null, d), { http: 400, error: "unsupported_input" });
+  assert.deepEqual(await serveTurn({ ...envelope("x"), input: { audio: true } }, null, d), { http: 400, error: "audio_missing" });
+  assert.deepEqual(await serveTurn({ ...envelope("x"), locale: "hi" }, null, d), { http: 400, error: "envelope" });
+  assert.equal(calls.n, 0);
+});
+
+test("serve: plainly non-English typed text is unclear without a model call", async () => {
+  const calls = { n: 0 };
+  const s = await serveTurn(envelope("Quiero dos tacos y una cerveza por favor"), null, deps(reply(), calls));
+  assert.equal(calls.n, 0);
+  assert.equal(("body" in s && s.body.status) || null, "unclear");
+});
+
+test("serve: provider errors and unreadable replies give status error and no changes, with no fallback", async () => {
+  for (const reason of ["timeout", "provider", "quota"] as const) {
+    const s = await serveTurn(envelope("two naan"), null, { model: "m", callA: async () => ({ ok: false, reason, ms: 10_000 }) });
+    assert.ok("body" in s);
+    assert.equal(s.body.status, "error");
+    assert.equal(s.body.reason, reason);
+    assert.deepEqual(s.body.changes, []);
+  }
+  const bad = await serveTurn(envelope("two naan"), null, deps("{\"status\":\"ok\"}"));
+  assert.ok("body" in bad && bad.body.status === "error" && bad.body.reason === "unreadable" && bad.body.changes.length === 0);
+  const quiet = await serve("…", reply({ status: "no_speech", changes: [change({ op: "order", phrase: "naan" })] }));
+  assert.equal(quiet.status, "no_speech");
+  assert.deepEqual(quiet.changes, []);
+});
+
+// ---------- projection ----------
+
+test("serve: groups, a line for the right group and two tasks; everything rebases onto the meal", async () => {
+  const text = "We're six. Two plates of chicken lollipop to start. Two of us are Jain and two of us are vegan. Ideas for the Jain pair and something crispy for the vegans.";
+  const r = await serve(
+    text,
+    reply({
+      partyTotal: 6,
+      ack: "Six of you, lollipops first, and ideas for both pairs",
+      audiences: [
+        { ref: "new_jain", count: 2, rules: ["veg", "jain"], relation: "partition", of: ["aud_table"], evidence: "Two of us are Jain" },
+        { ref: "new_vegan", count: 2, rules: ["veg", "vegan"], relation: "partition", of: ["aud_table"], evidence: "two of us are vegan" },
+        { ref: "new_rest", count: 2, rules: ["nonveg_ok"], relation: "partition", of: ["aud_table"], evidence: "We're six" },
+      ],
+      changes: [
+        change({ ref: "c1", op: "order", phrase: "chicken lollipop", qty: 2, unit: "plates", for: ["new_rest"], evidence: "Two plates of chicken lollipop" }),
+        change({ ref: "c2", op: "suggest", for: ["new_jain"], evidence: "Ideas for the Jain pair" }),
+        change({ ref: "c3", op: "suggest", for: ["new_vegan"], taste: "crispy", evidence: "something crispy for the vegans" }),
+      ],
+    }),
+  );
+  assert.equal(r.status, "ok");
+  assert.equal(r.ack, "Six of you, lollipops first, and ideas for both pairs");
+  assert.equal(r.hold, undefined);
+  const kinds = r.changes.map((c) => c.op.kind);
+  assert.deepEqual(kinds, ["party", "audience", "audience", "audience", "stage", "openTask", "openTask"]);
+  const rest = r.idMap.new_rest;
+  const line = r.changes.find((c) => c.op.kind === "stage")!;
+  assert.ok(line.op.kind === "stage" && line.op.lines[0].dishId === "chicken-lollipop" && line.op.lines[0].qty === 2 && line.op.lines[0].audienceIds[0] === rest);
+  assert.deepEqual(line.dependsOn, ["aud:new_rest"]);
+  // The phone re-checks every change against its own meal; here all of them go in.
+  const m = meal();
+  const rb = rebase(r.changes, m);
+  assert.equal(rb.conflicts.length, 0, JSON.stringify(rb.conflicts.map((c) => [c.change.id, c.problem])));
+  assert.equal(rb.preview.party.total, 6);
+  assert.equal(rb.preview.tasks.length, 2);
+});
+
+test("serve: a dish with nobody named that doesn't suit everyone asks who it's for, offering the others", async () => {
+  const m = run(meal(), { kind: "party", total: 6, source: guest }, aud({ id: "J", count: 2, relation: { kind: "partition", of: "aud_table" }, rules: ["jain"] }), aud({ id: "V", count: 2, relation: { kind: "partition", of: "aud_table" }, rules: ["vegan"] }));
+  const r = await serve("Two plates of chicken lollipop", reply({ changes: [change({ op: "order", phrase: "chicken lollipop", qty: 2, evidence: "Two plates of chicken lollipop" })] }), compactContext(m));
+  assert.equal(r.changes.length, 0);
+  const qn = r.questions.find((x) => x.kind === "which_audience");
+  assert.ok(qn && qn.kind === "which_audience" && qn.qty === 2 && qn.dishId === "chicken-lollipop");
+  assert.ok(qn.rest && qn.rest.op.kind === "audience" && qn.rest.op.audience.count === 2);
+});
+
+test("serve: a named dish that breaks a group's rule is refused with the reason, never staged", async () => {
+  const r = await serve("Chicken tikka for the vegans", reply({ changes: [change({ op: "order", phrase: "chicken tikka", for: ["V"], evidence: "Chicken tikka for the vegans" })] }), compactContext(sixPartition()));
+  assert.equal(r.changes.length, 0);
+  assert.deepEqual(r.questions.map((x) => [x.kind, "problem" in x ? x.problem : null]), [["refused", "diet"]]);
+});
+
+test("serve: all veg is a rule on the whole table; 40 naan for four asks first; pieces aren't plates", async () => {
+  const s5 = await serve("We're 8, all veg. Half of us are Jain.", reply({ partyTotal: 8, audiences: [{ ref: "aud_table", count: 8, rules: ["veg"], relation: "root", of: [], evidence: "all veg" }, { ref: "new_jain", count: 4, rules: ["jain"], relation: "subset", of: ["aud_table"], evidence: "Half of us are Jain" }] }));
+  assert.deepEqual(s5.changes.map((c) => c.id), ["party", "aud:root", "aud:new_jain"]);
+  assert.ok(s5.changes[1].op.kind === "audience" && s5.changes[1].op.audience.rules.includes("veg"));
+  assert.equal(s5.hold, undefined, "Half is covered by the count of four");
+
+  const naan = await serve("40 butter naan", reply({ changes: [change({ op: "order", phrase: "butter naan", qty: 40, evidence: "40 butter naan" })] }), CONTEXTS.partyOf4());
+  assert.equal(naan.changes.length, 0);
+  const cq = naan.questions[0];
+  assert.ok(cq.kind === "confirm_qty" && cq.said === 40 && cq.suggest >= 1 && cq.suggest <= 4 && cq.change.op.kind === "stage");
+
+  const pcs = await serve("Chicken seekh kebab, just two pieces", reply({ changes: [change({ op: "order", phrase: "chicken seekh kebab", qty: 2, unit: "pieces", evidence: "Chicken seekh kebab, just two pieces" })] }));
+  assert.ok(pcs.changes[0].op.kind === "stage" && pcs.changes[0].op.lines[0].qty === 1);
+});
+
+test("serve: 'make it three' with two lines asks which; with one line it targets that line at its version", async () => {
+  const two = await serve("Make it three", reply({ changes: [change({ op: "set_qty", qty: 3, evidence: "Make it three" })] }), CONTEXTS.twoLines());
+  assert.equal(two.changes.length, 0);
+  assert.ok(two.questions[0].kind === "which_line" && two.questions[0].options.length === 2);
+  const one = await serve("Make it three", reply({ changes: [change({ op: "set_qty", qty: 3, evidence: "Make it three" })] }), CONTEXTS.oneLine());
+  assert.deepEqual(one.changes[0].target, { id: "ln_paneer", ver: 1 });
+  assert.ok(one.changes[0].op.kind === "setQty" && one.changes[0].op.qty === 3);
+});
+
+test("serve: relaxing a restriction is only ever proposed, for the guest to confirm with a tap", async () => {
+  const m = run(meal(), { kind: "constraint", constraint: { id: "con_v", subject: "meal", type: "diet", value: "veg", strength: "restriction", confirmed: true, source: guest } });
+  const r = await serve("Actually we can have chicken now", reply({ changes: [change({ op: "relax", constraintType: "diet", value: "veg", evidence: "we can have chicken now" })] }), compactContext(m));
+  assert.equal(r.changes.length, 0);
+  const qn = r.questions[0];
+  assert.ok(qn.kind === "confirm_relax" && qn.change.op.kind === "constraint" && qn.change.op.remove === true && qn.change.op.constraint.confirmed === false);
+  // Applied as it stands, the phone's reducer refuses it: only a guest tap marks it confirmed.
+  assert.equal(rebase([qn.change], m).conflicts[0].problem, "needs_confirmation");
+});
+
+test("serve: an allergy the reply missed holds the whole table and asks; an ack with numbers is dropped", async () => {
+  const r = await serve("Two veg biryani, and no nuts, my wife has an allergy", reply({ ack: "Got 2 biryani", changes: [change({ op: "order", phrase: "veg biryani", qty: 2, evidence: "Two veg biryani" })] }));
+  assert.equal(r.ack, undefined);
+  assert.deepEqual(r.hold?.terms, ["nuts", "allergy"]);
+  const cons = r.changes.filter((c) => c.op.kind === "constraint").map((c) => (c.op.kind === "constraint" ? [c.op.constraint.value, c.op.constraint.subject, c.op.constraint.source.kind] : null));
+  assert.deepEqual(cons.sort(), [["peanut", "meal", "host"], ["tree_nut", "meal", "host"]]);
+  assert.ok(r.intents.includes("clarify"));
+  // On the meal, the table is held until the server view releases it.
+  const rb = rebase(r.changes, meal());
+  assert.ok(rb.preview.holds.some((h) => h.scope === "table" && !h.releasedAt));
+});
+
+test("serve: 'neither' turns down only what's showing; 'different' turns down nothing; both keep the order", async () => {
+  const ctx = CONTEXTS.sixWithTasks();
+  const neither = await serve("Neither of those for the vegans", reply({ changes: [change({ op: "neither", targetRef: "task_vegan", evidence: "Neither of those" })] }), ctx);
+  assert.deepEqual(neither.changes.map((c) => c.op), [{ kind: "browse", taskId: "task_vegan", reject: ["veg-crispy", "french-fries"] }]);
+  const diff = await serve("Something different", reply({ changes: [change({ op: "more", for: ["aud_vegan"], evidence: "Something different" })] }), { ...ctx, pendingQuestion: { taskId: "task_vegan", questionId: "q1" } });
+  assert.deepEqual(diff.changes.map((c) => c.op), [{ kind: "browse", taskId: "task_vegan", reject: [] }]);
+  const vague = await serve("No thanks", reply({ changes: [change({ op: "decline", evidence: "No thanks" })] }), ctx);
+  assert.equal(vague.changes.length, 0);
+  assert.ok(vague.questions[0].kind === "which_task" && vague.questions[0].options.length === 2);
+});
+
+test("serve: a change that breaks its op's rules is dropped and the turn asks", async () => {
+  const r = await serve("hmm", reply({ changes: [change({ op: "order", phrase: null }), change({ ref: "c2", op: "step", qty: 0 })] }));
+  assert.equal(r.changes.length, 0);
+  assert.equal(r.dropped, 2);
+  assert.ok(r.intents.includes("clarify"));
+});
+
+test("serve: the parsed reply is only included for evaluation builds", async () => {
+  const off = await serveTurn(envelope("two naan"), null, deps(reply()));
+  assert.ok("body" in off && off.body.stageA === undefined);
+  const on = await serveTurn(envelope("two naan"), null, { ...deps(reply({ transcript: "two naan" })), debug: true });
+  assert.ok("body" in on && on.body.stageA?.transcript === "two naan");
+});
+
+// ---------- context, browse, audio ----------
+
+test("compact context: names the draft round and the dishes on the last view", () => {
+  const m = run(meal(), stage("round_a", [{ dishId: "paneer-tikka", qty: 1 }]));
+  const c = compactContext({ ...m, turns: [{ turnId: "t1", input: { kind: "text" }, program: "x", status: "active", generated: "composer", actionMap: { a1: { kind: "intent", intent: "compare", dishIds: ["veg-crispy", "french-fries"] } } }] });
+  assert.equal(c.draftRoundId, "round_a");
+  assert.deepEqual(c.lastView, ["veg-crispy", "french-fries"]);
+});
+
+test("browse: next page, the named dishes turned down, task kept open, undoable", () => {
+  const m = run(meal(), { kind: "openTask", task: { id: "t", audienceIds: ["aud_table"], purpose: "suggest", course: null, prefs: {}, status: "open", shown: ["a", "b"], rejected: [], page: 0 } });
+  const n = run(m, { kind: "browse", taskId: "t", reject: ["a", "b"] });
+  assert.deepEqual(n.tasks[0].rejected, ["a", "b"]);
+  assert.equal(n.tasks[0].page, 1);
+  assert.equal(n.tasks[0].status, "open");
+  const u = run(n, { kind: "undo" });
+  assert.deepEqual(u.tasks[0], m.tasks[0]);
+});
+
+test("audio: a PCM WAV of 30 seconds or less", () => {
+  const wav = (seconds: number) => {
+    const rate = 8000;
+    const b = new Uint8Array(44 + seconds * rate * 2);
+    const v = new DataView(b.buffer);
+    b.set([82, 73, 70, 70], 0);
+    b.set([87, 65, 86, 69], 8);
+    v.setUint32(28, rate * 2, true);
+    return b;
+  };
+  assert.equal(wavProblem(wav(3)), null);
+  assert.equal(wavProblem(wav(31)), "too_long");
+  assert.equal(wavProblem(new Uint8Array(100)), "format");
+});
+
+test("prep: the server-safe resolvePrep agrees with table.ts on every dish", async () => {
+  const { MENU } = await import("../src/data/menu");
+  const table = await import("../src/lib/table");
+  const meal = await import("../src/lib/meal/prep");
+  for (const d of MENU) for (const p of [null, "jain", "vegan"] as const) assert.equal(meal.resolvePrep(d, p), table.resolvePrep(d, p), `${d.id} ${p}`);
+});

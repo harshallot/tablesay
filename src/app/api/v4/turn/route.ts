@@ -1,0 +1,120 @@
+// POST /api/v4/turn: one typed or spoken English turn plus the compact meal context in, checked proposed changes
+// out. Off unless NEXT_PUBLIC_TABLESAY_V4=1. The server keeps no meal copy, and never logs audio, transcripts,
+// allergy details or provider payloads: only the outcome and how long it took.
+import OpenAI from "openai";
+import { serveTurn, type StageACall, type StageAResult } from "../../../../lib/meal/turn/serve";
+import { STAGE_A_JSON_SCHEMA } from "../../../../lib/meal/turn/schema";
+import { MAX_SECONDS, wavProblem } from "../../../../lib/meal/turn/audio";
+import { VOICE_MAX_BYTES, takeSlot } from "../../../../lib/voiceGate";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PROVIDER_MS = 10_000;
+const JSON_MAX = 64 * 1024;
+
+const v4On = () => process.env.NEXT_PUBLIC_TABLESAY_V4 === "1";
+const evalOn = () => process.env.NEXT_PUBLIC_TABLESAY_EVAL === "1";
+const on = (v: string | undefined) => /^(1|true|on|yes)$/i.test(v ?? "");
+const model = () => process.env.GEMINI_VOICE_MODEL || "gemini-3.5-flash-lite";
+
+const fail = (status: number, error: string) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
+
+function clientKey(req: Request) {
+  return (req.headers.get("x-nf-client-connection-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "local").trim().slice(0, 64);
+}
+
+export async function GET() {
+  if (!v4On()) return fail(404, "not_found");
+  return Response.json(
+    { enabled: !!process.env.GEMINI_API_KEY, voice: !!process.env.GEMINI_API_KEY && on(process.env.TABLESAY_VOICE_ENABLED), maxSeconds: MAX_SECONDS },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
+
+export async function POST(req: Request) {
+  const started = Date.now();
+  if (!v4On()) return fail(404, "not_found");
+  if (!process.env.GEMINI_API_KEY) return fail(503, "off");
+  const type = (req.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const declared = Number(req.headers.get("content-length") || 0);
+  if (declared > VOICE_MAX_BYTES + JSON_MAX) return fail(413, "too_big");
+
+  let envelope: unknown;
+  let audio: Uint8Array | null = null;
+  try {
+    if (type === "application/json") {
+      const text = await req.text();
+      if (text.length > JSON_MAX) return fail(413, "too_big");
+      envelope = JSON.parse(text);
+    } else if (type === "multipart/form-data") {
+      if (!on(process.env.TABLESAY_VOICE_ENABLED)) return fail(403, "voice_off");
+      const form = await req.formData();
+      const env = form.get("envelope");
+      const clip = form.get("audio");
+      if (typeof env !== "string" || env.length > JSON_MAX || !(clip instanceof Blob)) return fail(400, "envelope");
+      envelope = JSON.parse(env);
+      audio = new Uint8Array(await clip.arrayBuffer());
+      const p = wavProblem(audio);
+      if (p) return fail(p === "format" ? 415 : 413, p);
+    } else return fail(415, "format");
+  } catch {
+    if (req.signal?.aborted) return fail(499, "cancelled");
+    return fail(400, "envelope");
+  }
+
+  // Evaluation builds (deploy previews only) pace themselves; everywhere else the usual limits apply.
+  const slot = evalOn() ? { release: () => {} } : takeSlot(clientKey(req), started);
+  if (slot === "busy" || slot === "rate") return fail(429, slot);
+  try {
+    const callA = async (c: StageACall): Promise<StageAResult> => {
+      const t0 = Date.now();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), PROVIDER_MS);
+      const stop = () => ctrl.abort();
+      req.signal?.addEventListener("abort", stop);
+      try {
+        const client = new OpenAI({
+          apiKey: process.env.GEMINI_API_KEY,
+          baseURL: process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/",
+          maxRetries: 0,
+        });
+        const schemaOff = /^off$/i.test(process.env.GEMINI_VOICE_SCHEMA ?? "");
+        const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [{ type: "text", text: c.user }];
+        if (c.audio) content.push({ type: "input_audio", input_audio: { data: Buffer.from(c.audio).toString("base64"), format: "wav" } });
+        const res = await client.chat.completions.create(
+          {
+            model: model(),
+            max_tokens: 2000,
+            messages: [
+              { role: "system", content: c.system },
+              { role: "user", content },
+            ],
+            ...(schemaOff
+              ? { response_format: { type: "json_object" as const } }
+              : { response_format: { type: "json_schema" as const, json_schema: { name: "stage_a", strict: true, schema: STAGE_A_JSON_SCHEMA as unknown as Record<string, unknown> } } }),
+          },
+          { signal: ctrl.signal },
+        );
+        return { ok: true, raw: res.choices[0]?.message?.content ?? "", ms: Date.now() - t0 };
+      } catch (e) {
+        const status = (e as { status?: number }).status;
+        const ms = Date.now() - t0;
+        if (req.signal?.aborted) return { ok: false, reason: "cancelled", ms };
+        if (ctrl.signal.aborted) return { ok: false, reason: "timeout", ms };
+        return { ok: false, reason: status === 429 ? "quota" : "provider", ms };
+      } finally {
+        clearTimeout(timer);
+        req.signal?.removeEventListener("abort", stop);
+      }
+    };
+
+    const served = await serveTurn(envelope, audio, { callA, model: model(), debug: evalOn() });
+    const outcome = "error" in served ? served.error : `${served.body.status}${served.body.reason ? `:${served.body.reason}` : ""}`;
+    console.info(`[turn] ${audio ? "voice" : "typed"} ${outcome} in ${Date.now() - started} ms`);
+    if ("error" in served) return fail(served.http, served.error);
+    return Response.json(served.body, { status: served.http, headers: { "cache-control": "no-store" } });
+  } finally {
+    slot.release();
+  }
+}
