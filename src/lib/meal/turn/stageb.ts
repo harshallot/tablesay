@@ -85,8 +85,12 @@ export function cleanProgram(raw: string): string {
 
 export const SINGLE_RULES = `After the facts, compose the screen for this turn in OpenUI Lang, in the field program.
 ${STAGE_B_RULES.join("\n")}
-A new suggestion task's taskId is its change ref (for example c2). Its section is t_<ref>, its cards d_<ref>_<dishId>, each card's choose is @Do("c_<ref>_<dishId>"), and its optionIds are ["x_<ref>"], adding "m_<ref>" when more than three dishes suit.
-An existing task keeps its id from CONTEXT, with the same pattern.
+A new suggestion task's taskId is its change ref (for example c2), never an audience ref. An existing task keeps its id from CONTEXT.
+Names: a section is t_<taskId>; a card is d_<taskId>_<dishId with every - written as _>; its choose is @Do("c_<taskId>_<dishId with every - written as _>"); a task's optionIds are ["x_<taskId>"], adding "m_<taskId>" when more than three dishes suit.
+For example, for change c2 and dish veg-spring-roll:
+t_c2 = DietMix("c2", [d_c2_veg_spring_roll], ["x_c2"])
+d_c2_veg_spring_roll = DishCard("c2", "veg-spring-roll", "full", @Do("c_c2_veg_spring_roll"))
+Show a section for every open task, the ones in CONTEXT included, even when this turn changes nothing about them.
 Pick dishes only from MENU, and only ones that suit everyone the task is for: a Jain group only jain dishes, a vegan group only vegan dishes, a veg group only veg dishes.
 The host adds holds, notes, questions and the order tray itself. Write only the line, the task sections and any explainers.
 Write every action as @Do("<id>") on its own, never inside Action([...]) or as an object.`;
