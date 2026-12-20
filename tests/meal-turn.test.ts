@@ -137,7 +137,7 @@ test("serve: groups, a line for the right group and two tasks; everything rebase
     text,
     reply({
       partyTotal: 6,
-      ack: "Six of you, lollipops first, and ideas for both pairs",
+      ack: "Lollipops first, and ideas for the Jain and vegan guests",
       audiences: [
         { ref: "new_jain", count: 2, rules: ["veg", "jain"], relation: "partition", of: ["aud_table"], evidence: "Two of us are Jain" },
         { ref: "new_vegan", count: 2, rules: ["veg", "vegan"], relation: "partition", of: ["aud_table"], evidence: "two of us are vegan" },
@@ -151,7 +151,7 @@ test("serve: groups, a line for the right group and two tasks; everything rebase
     }),
   );
   assert.equal(r.status, "ok");
-  assert.equal(r.ack, "Six of you, lollipops first, and ideas for both pairs");
+  assert.equal(r.ack, "Lollipops first, and ideas for the Jain and vegan guests");
   assert.equal(r.hold, undefined);
   const kinds = r.changes.map((c) => c.op.kind);
   assert.deepEqual(kinds, ["party", "audience", "audience", "audience", "stage", "openTask", "openTask"]);
@@ -309,4 +309,18 @@ test("recordings: a minified reply expands back to the same reply", async () => 
   assert.deepEqual(expandReply(JSON.parse(JSON.stringify(minifyReply(r, "two naan"))), "two naan"), r);
   const v = reply({ status: "unclear", transcript: "…" });
   assert.deepEqual(expandReply(minifyReply(v, null), null), v);
+});
+
+test("serve: an ack with number words is dropped too", async () => {
+  const r = await serve("Two plates of paneer tikka", reply({ ack: "Got it, two plates of paneer tikka", changes: [change({ op: "order", phrase: "paneer tikka", qty: 2, unit: "plates", evidence: "Two plates of paneer tikka" })] }));
+  assert.equal(r.ack, undefined);
+  const ok = await serve("Paneer tikka please", reply({ ack: "Paneer tikka for the table, coming up", changes: [change({ op: "order", phrase: "paneer tikka", evidence: "Paneer tikka please" })] }));
+  assert.equal(ok.ack, "Paneer tikka for the table, coming up");
+});
+
+test("serve: 'two Jain masala papad' with the Jain word moved to a diet note still orders the Jain version", async () => {
+  const r = await serve("Two Jain Masala Papad", reply({ changes: [change({ op: "order", phrase: "Masala Papad", qty: 2, constraintType: "diet", value: "jain", evidence: "Two Jain Masala Papad" })] }));
+  assert.ok(r.changes[0].op.kind === "stage" && r.changes[0].op.lines[0].dishId === "jain-masala-papad");
+  const plain = await serve("Two Masala Papad", reply({ changes: [change({ op: "order", phrase: "Masala Papad", qty: 2, evidence: "Two Masala Papad" })] }));
+  assert.ok(plain.changes[0].op.kind === "stage" && plain.changes[0].op.lines[0].dishId === "masala-papad");
 });

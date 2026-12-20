@@ -45,13 +45,60 @@ async function runOne(c: EvalCase, mode: "typed" | "voice", seq: number): Promis
   }
 }
 
+const STORE = "tablesay-eval:lines";
+const saved = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(STORE) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Draws the saved lines, gzipped, as coloured 6 px cells (3 bits each) over the page, so a screenshot carries them
+ * out of the browser. Part n holds bytes n × 11250 onwards, after a 4-byte length.
+ */
+async function drawExport(canvas: HTMLCanvasElement, part: number) {
+  const text = saved().join("\n");
+  const gz = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  const per = 11250;
+  const chunk = gz.subarray(part * per, (part + 1) * per);
+  const bytes = new Uint8Array(8 + chunk.length);
+  new DataView(bytes.buffer).setUint32(0, gz.length);
+  new DataView(bytes.buffer).setUint32(4, part);
+  bytes.set(chunk, 8);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const B = 6, cols = 240;
+  let bit = 0;
+  const get = () => (bytes[bit >> 3] >> (7 - (bit++ & 7))) & 1;
+  for (let cell = 0; bit < bytes.length * 8; cell++) {
+    const r = get(), g = bit < bytes.length * 8 ? get() : 0, b = bit < bytes.length * 8 ? get() : 0;
+    ctx.fillStyle = `rgb(${r * 255},${g * 255},${b * 255})`;
+    ctx.fillRect((cell % cols) * B, Math.floor(cell / cols) * B, B, B);
+  }
+  return { total: gz.length, parts: Math.ceil(gz.length / per), lines: saved().length };
+}
+
 export default function EvalRunner() {
   const [lines, setLines] = useState<Line[]>([]);
   const [state, setState] = useState("idle");
+  const [exporting, setExporting] = useState(false);
   const started = useRef(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
+    if (p.get("clear") === "1") {
+      localStorage.removeItem(STORE);
+      setState("cleared");
+    }
+    if (p.get("export") !== null) {
+      setExporting(true);
+      requestAnimationFrame(() => canvas.current && drawExport(canvas.current, Number(p.get("export"))).then((x) => setState(`export ${JSON.stringify(x)}`)));
+      return;
+    }
     if (p.get("run") !== "1" || started.current) return;
     started.current = true;
     const mode = p.get("mode") === "voice" ? "voice" : "typed";
@@ -74,6 +121,7 @@ export default function EvalRunner() {
           line = { ...(await runOne(todo[i], mode, i)), tries: t + 1 };
         }
         setLines((x) => [...x, line]);
+        localStorage.setItem(STORE, JSON.stringify([...saved(), JSON.stringify(line)]));
         if (i < todo.length - 1) await new Promise((r) => setTimeout(r, gap));
       }
       setState(`done ${todo.length}/${todo.length}`);
@@ -82,8 +130,9 @@ export default function EvalRunner() {
 
   return (
     <main style={{ padding: 16, fontFamily: "monospace", fontSize: 12 }}>
+      {exporting && <canvas ref={canvas} width={1440} height={750} style={{ position: "fixed", top: 0, left: 0, width: 1440, height: 750, zIndex: 99999 }} />}
       <h1 style={{ fontSize: 16 }}>Stage A evaluation</h1>
-      <p id="state">{state}</p>
+      <p id="state" style={exporting ? { position: "fixed", top: 760, left: 16, zIndex: 100000, margin: 0 } : undefined}>{state}</p>
       <pre id="out" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
         {lines.map((l) => JSON.stringify(l)).join("\n")}
       </pre>

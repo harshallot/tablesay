@@ -6,7 +6,7 @@
 // resolve phrases with policy, mint entity ids into idMap, project the facts into changes, return the response.
 import { createHash } from "node:crypto";
 import { z } from "zod/v4";
-import { DISH_BY_ID } from "../../../data/menu";
+import { DISH_BY_ID, jainOk, jainVersion } from "../../../data/menu";
 import { notEnglish } from "../../language";
 import { checkQty, eligible, resolvePhrase } from "../policy";
 import type { CompactContext } from "../project";
@@ -133,7 +133,8 @@ export type Served = { http: number; body: TurnResponse } | { http: number; erro
 // ---------- helpers ----------
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 12);
-const SAFE_ACK = /^[^\d₹$]*$/;
+/** An ack says what was understood, never how many or how much: no digits, number words or prices. */
+const SAFE_ACK = /^(?![\s\S]*\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|dozen|half|couple|pair|rupees?)\b)[^\d₹$]*$/i;
 
 function baseResponse(env: TurnEnvelope, model: string, ms: number): TurnResponse {
   return { seq: env.seq, eventId: env.eventId, status: "ok", changes: [], idMap: {}, intents: [], questions: [], provenance: { a: { model, ms } }, ...(env.correctsTurnId ? { correctsTurnId: env.correctsTurnId } : {}) };
@@ -347,7 +348,10 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
           ask({ kind: "missing_dish", phrase: c.phrase!, closest: r.closestDish });
           break;
         }
-        const dish = DISH_BY_ID[r.dishId];
+        // "Two Jain masala papad": the Jain version of the dish when the catalogue has one; never a guess otherwise.
+        const saidJain = (c.constraintType === "diet" && /jain/i.test(c.value ?? "")) || (/\bjain\b/i.test(c.evidence) && !/\bjain\b/i.test(c.phrase!));
+        const named = DISH_BY_ID[r.dishId];
+        const dish = saidJain && !jainOk(named) ? jainVersion(named) ?? named : named;
         const qty = plates ?? 1;
         const target = who.length ? who : [root];
         const verdict = eligible(dish, target, { audiences, constraints }, { purpose: "stage" });
