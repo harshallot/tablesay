@@ -9,7 +9,7 @@ import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
 import type { Audience, BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
-import { ALLERGY_OPTIONS, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
+import { ALLERGY_OPTIONS, AVOID_OPTIONS, avoidOp, avoids, suggestionFor, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
 
 /** Statement and option ids must be plain identifiers. */
 export const sid = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -442,7 +442,7 @@ export function buildView(x: ViewInput): View {
   // cards whose Add stages for the whole table, exactly like a task-less compare pick.
   let notOnMenu: Brief["notOnMenu"] = null;
   if (x.notOnMenu) {
-    const dishIds = [...new Set(x.notOnMenu.alternatives)].filter((d) => DISH_BY_ID[d]).slice(0, 2);
+    const dishIds = [...new Set(x.notOnMenu.alternatives)].filter((d) => DISH_BY_ID[d] && !avoids(m.constraints, DISH_BY_ID[d].ingredient)).slice(0, 2);
     const options = dishIds.map((d) => stageForTable(d, `c_alt_${sid(d)}`, `alt_${sid(x.turnId)}_${sid(d)}`));
     // The why line is host-written from catalogue fields; a diet is named only when an audience lives by it.
     const rules = audienceRules(m, []);
@@ -487,6 +487,22 @@ export function buildView(x: ViewInput): View {
           ops: allergyToggleOps(opt.value, m.constraints, guest),
           label: opt.label,
         }));
+      for (const value of AVOID_OPTIONS) {
+        options.push(issue(`${prefix}_avoid_${value}`, {
+          kind: "op", op: avoidOp(value, m.constraints, guest), label: `No ${value}`,
+        }));
+      }
+      // Skip never completes a partial split or guesses headcounts. Preserve
+      // stated restrictions, and do not duplicate ideas after Change.
+      const skip: OpBody[] = [];
+      if (q.next.spice && q.next.spice !== "ask" && !q.advanced) skip.push(heatOp(q.next.spice, guest));
+      if (q.advanced && open.length) {
+        skip.push({ kind: "resolvePending", id: q.id });
+      } else {
+        const root = m.audiences.find((a) => a.relation.kind === "root")!.id;
+        skip.push({ ...suggestionFor(q.next, `task_skip_${sid(q.id)}`, root), resolves: [q.id] });
+      }
+      options.push(issue(`${prefix}_skip`, { kind: "ops", ops: skip, label: "Skip, just show me ideas" }));
       const status = dietStatus(counts, m.party.total, q.note);
       if (status.ok) {
         const doneOps: OpBody[] = [];

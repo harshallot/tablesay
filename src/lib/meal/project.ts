@@ -5,7 +5,7 @@ import { DISH_BY_ID, MENU, type Dish } from "../../data/menu";
 import { addPaise, lineAmount } from "./money";
 import { audienceRules, eligible } from "./policy";
 import type { Line, Meal, Paise, Task } from "./types";
-import type { DietNext } from "./dietmix";
+import { avoids, type DietNext } from "./dietmix";
 
 const live = (m: Meal) => m.lines;
 const COURSE_MATCH: Record<string, (c: string) => boolean> = {
@@ -78,7 +78,7 @@ export function candidates(m: Meal, taskId: string): string[] {
 /** Also used by the turn service to match a named order without rebuilding the whole meal. */
 export function isCandidate(m: Pick<Meal, "audiences" | "constraints">, t: Pick<Task, "course" | "audienceIds" | "rejected">, d: Dish): boolean {
   const course = !t.course || (COURSE_MATCH[t.course]?.(d.course) ?? d.course === t.course);
-  return course && !t.rejected.includes(d.id) && eligible(d, t.audienceIds, m, { purpose: "suggest" }).ok;
+  return course && !avoids(m.constraints, d.ingredient) && !t.rejected.includes(d.id) && eligible(d, t.audienceIds, m, { purpose: "suggest" }).ok;
 }
 
 export interface LegalActions { choose: string[]; more: boolean; decline: boolean; defer: boolean; compare: boolean }

@@ -9,6 +9,7 @@ import { compose } from "../src/lib/meal/openui/compose";
 import { modelBrief } from "../src/lib/meal/openui/modelbrief";
 import { validateProgram } from "../src/lib/meal/openui/validate";
 import { dietCounts } from "../src/lib/meal/dietmix";
+import { candidates } from "../src/lib/meal/project";
 import { freshMeal } from "../src/lib/meal/fresh";
 import { reduce } from "../src/lib/meal/reduce";
 import { __resetMealStore, adoptMeal, getMeal, hydrateMeal } from "../src/lib/meal/store";
@@ -336,4 +337,80 @@ test("staging after an allergy declaration materialises the hold; undoing the st
   assert.ok(undone.ok, "undoing the staging is not blocked by the hold it raised");
   assert.equal(undone.next.lines.length, 0);
   assert.equal(undone.next.holds.filter((h) => !h.releasedAt).length, 0);
+});
+
+test("Skip starts table ideas without inventing a diet or split, preserving the course and prefs", async () => {
+  start();
+  await say("We want smoky starters", suggest({ course: "starter", taste: "smoky", evidence: "we want smoky starters" }));
+  const view = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => "ln_" + k });
+  for (const key of ["skip", "avoid_mushroom", "avoid_paneer"]) {
+    const id = action(key);
+    assert.equal(validateProgram(compose(view.brief).replace(id, "forged"), view.brief).ok, false);
+  }
+  tapDm("skip");
+  assert.equal(dietPending(), undefined);
+  const [t] = getMeal().tasks;
+  assert.deepEqual(t.audienceIds, ["aud_table"]);
+  assert.equal(t.course, "starter");
+  assert.equal(t.prefs.taste, "smoky");
+  assert.equal(getMeal().party.total, null);
+  assert.ok(candidates(getMeal(), t.id).includes("chicken-lollipop"));
+  assert.match(program(), /DishCard/);
+  assert.ok(undo().ok);
+  assert.ok(dietPending());
+  assert.equal(getMeal().tasks.length, 0);
+});
+
+test("avoid chips independently filter suggestions without holding or removing a named order", async () => {
+  start(build({ kind: "stage", roundId: "r1", source: g, lines: [
+    { lineId: "L1", dishId: "mushroom-tikka", qty: 1, audienceIds: [], prep: null },
+  ] }));
+  const prior = getMeal().lines;
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  const { brief } = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => "ln_" + k });
+  const swapped = compose(brief).replace('"tray")', JSON.stringify(action("skip")) + ")");
+  assert.equal(validateProgram(swapped, brief).ok, false, "a valid Skip cannot stand in for View round");
+  tapDm("avoid_mushroom");
+  tapDm("avoid_paneer", 2);
+  assert.equal(getMeal().constraints.length, 1);
+  tapDm("skip");
+  const m = getMeal();
+  assert.deepEqual(m.lines, prior);
+  assert.deepEqual(m.holds, []);
+  assert.doesNotMatch(program(), /StatusNotice/);
+  const ids = candidates(m, m.tasks[0].id);
+  assert.ok(!ids.includes("mushroom-tikka"));
+  assert.ok(ids.includes("paneer-tikka"));
+  assert.ok(undo().ok);
+  tapDm("avoid_mushroom");
+  tapDm("skip");
+  assert.ok(candidates(getMeal(), getMeal().tasks[0].id).includes("mushroom-tikka"));
+});
+
+test("Skip still protects existing lines under a declared allergy", async () => {
+  start(build({ kind: "stage", roundId: "r1", source: g,
+    lines: [{ lineId: "L1", dishId: "sabudana-vada", qty: 1, audienceIds: [], prep: null }] }));
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  tapDm("allergy_peanut");
+  tapDm("skip");
+  assert.equal(getMeal().holds.filter((h) => !h.releasedAt && h.reason === "allergy").length, 1);
+  assert.match(program(), /StatusNotice/);
+  assert.equal(undo().ok, false);
+  assert.equal(getMeal().holds[0].releasedAt, undefined);
+});
+
+test("headcount-only Skip opens ideas, and Skip after Change keeps existing tasks", async () => {
+  start();
+  await say("We are 8", { partyTotal: 8 });
+  tapDm("skip");
+  assert.equal(getMeal().party.total, 8);
+  assert.match(program(), /DishCard/);
+  start();
+  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  tapDm("veg_inc", 2);
+  tapDm("done");
+  const tasks = getMeal().tasks.map(t => t.id);
+  tapDm("change");
+  tapDm("skip");
+  assert.deepEqual(getMeal().tasks.map(t => t.id), tasks);
 });

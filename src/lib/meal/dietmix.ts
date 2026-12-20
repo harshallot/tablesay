@@ -31,6 +31,24 @@ const ROW_RULES: Record<DietRowKey, Rule[]> = {
   nonveg: ["nonveg_ok"],
 };
 
+/** Food preferences filter ideas only. A named order still goes through ordinary eligibility. */
+export const AVOID_OPTIONS = ["mushroom", "paneer"] as const;
+export function avoids(constraints: Constraint[], ingredient: string) {
+  return constraints.some((c) => c.type === "exclude" && c.strength === "preference" && c.subject === "meal" &&
+    c.id === `con_avoid_${ingredient}`);
+}
+
+export function avoidOp(ingredient: typeof AVOID_OPTIONS[number], constraints: Constraint[], source: Source): OpBody {
+  return {
+    kind: "constraint",
+    constraint: {
+      id: `con_avoid_${ingredient}`, subject: "meal", type: "exclude",
+      value: { ingredient }, strength: "preference", confirmed: true, source,
+    },
+    remove: avoids(constraints, ingredient),
+  };
+}
+
 /** Allergy chips: catalogue allergen values only, so a chip always blocks what it names. */
 export const ALLERGY_OPTIONS: { value: string; label: string }[] = [
   { value: "peanut", label: "Peanut" },
@@ -163,29 +181,23 @@ export function heatOp(level: "mild" | "medium" | "hot", source: Source): OpBody
   };
 }
 
-/** One suggestion task per side of the table that has people on it, so each side sees its own food. */
-export function dietTaskOps(counts: DietCounts, next: DietNext, idPrefix: string): OpBody[] {
+export function suggestionFor(next: DietNext, id: string, audienceId: string): Extract<OpBody, { kind: "openTask" }> {
   const prefs = {
     ...(next.taste ? { taste: next.taste } : {}),
     ...(next.ingredient ? { ingredient: next.ingredient } : {}),
   };
-  const ops: OpBody[] = [];
-  for (const key of ["veg", "nonveg"] as const) {
-    if (!counts[key]) continue;
-    ops.push({
-      kind: "openTask",
-      task: {
-        id: `${idPrefix}_${key}`,
-        audienceIds: [DIET_IDS[key]],
-        purpose: "suggest",
-        course: next.course,
-        prefs,
-        status: "open",
-        shown: [],
-        rejected: [],
-        page: 0,
-      },
-    });
-  }
-  return ops;
+  return {
+    kind: "openTask",
+    task: {
+      id, audienceIds: [audienceId], purpose: "suggest", course: next.course, prefs,
+      status: "open", shown: [], rejected: [], page: 0,
+    },
+  };
+}
+
+/** One suggestion task per side of the table that has people on it. */
+export function dietTaskOps(counts: DietCounts, next: DietNext, idPrefix: string): OpBody[] {
+  return (["veg", "nonveg"] as const)
+    .filter((key) => counts[key])
+    .map((key) => suggestionFor(next, `${idPrefix}_${key}`, DIET_IDS[key]));
 }

@@ -468,7 +468,7 @@ test("StatusNotice and DietMix: canvas keyframes copied, reduced motion stops th
 
 test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, confirmed summary", () => {
   const ids = Object.fromEntries(
-    ["veg_dec", "veg_inc", "jain_dec", "jain_inc", "nonveg_dec", "nonveg_inc", "allergy_peanut", "done", "change"].map((k) => [k, `dm_q_${k}`]),
+    ["veg_dec", "veg_inc", "jain_dec", "jain_inc", "nonveg_dec", "nonveg_inc", "allergy_peanut", "avoid_mushroom", "avoid_paneer", "skip", "done", "change"].map((k) => [k, `dm_q_${k}`]),
   );
   const allergy = [{ id: "con_allergy_peanut", subject: "meal", type: "allergy", value: "peanut", strength: "restriction", confirmed: true, source: { kind: "guest" } }] as never;
   const editor = renderToStaticMarkup(
@@ -480,6 +480,10 @@ test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, 
   assert.match(editor, /of the veg/);
   assert.match(editor, /No onion, garlic or root veg/);
   assert.match(editor, /aria-label="One more Jain"/);
+  assert.match(editor, />Skip, just show me ideas<\/button>/);
+  assert.match(editor, /Anything to avoid\?/);
+  assert.match(editor, />No mushroom<\/button>/);
+  assert.match(editor, />No paneer<\/button>/);
   assert.match(editor, /Any allergies\?/);
   assert.match(editor, /aria-pressed="true"[^>]*>.*Peanut/s);
   assert.match(editor, /class="dm-done">Done<\/button>/);
@@ -504,5 +508,7 @@ test("DietMix editor: canvas rows, Jain subset, too-many status, allergy chips, 
   );
   assert.match(locked, /disabled="" aria-label="Peanut allergy, on hold until your server checks"/);
   assert.match(locked, /dm-allergy-locked-note[^>]*>Peanut is on hold until your server checks the allergy/);
+  assert.match(locked, /Tapped by mistake\? Ask your server to remove it/);
+  assert.doesNotMatch(editor, /Tapped by mistake/);
   assert.doesNotMatch(editor, /dm-allergy-locked/, "unlocked chips show no lock note");
 });

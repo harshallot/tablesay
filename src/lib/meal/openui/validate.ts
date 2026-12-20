@@ -192,7 +192,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         if (!brief.explain.includes(String(p.dishId)) && !brief.tasks.some((t) => t.offer.includes(String(p.dishId)))) return { ok: false, why: "dish" };
         break;
       case "OrderTray":
-        if (!brief.roundId || p.roundId !== brief.roundId || !options.has(String(p.optionId))) return { ok: false, why: "ref" };
+        if (!brief.roundId || p.roundId !== brief.roundId || p.optionId !== "tray" || !options.has(p.optionId)) return { ok: false, why: "ref" };
         break;
     }
   }

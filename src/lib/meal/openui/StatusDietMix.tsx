@@ -150,7 +150,7 @@ export function DietMixFace({ heading, ariaLabel, marks, dietLine, allergyLine, 
 // ---------- DietMix elicitation: "Who eats what" ----------
 // Matched to DietMix.dc.html / DietMixStates.dc.html. Counts, status and allergy state are host
 // data from the meal; every button fires a host-issued action id through the dispatcher.
-import { ALLERGY_OPTIONS, allergySummary, dietStatus, dietSummary, type DietCounts, type DietRowKey } from "../dietmix";
+import { ALLERGY_OPTIONS, AVOID_OPTIONS, avoids, allergySummary, dietStatus, dietSummary, type DietCounts, type DietRowKey } from "../dietmix";
 import type { Constraint } from "../types";
 
 const ROW_DEF: Record<DietRowKey, { label: string; sub: string; mark: DietMark; parent?: string }> = {
@@ -206,6 +206,9 @@ export function DietEditorFace({ counts, total, rows, constraints, lockedAllergi
           {status.text}
         </div>
       </div>
+      {actionIds.skip && <button type="button" className="dm-skip" onClick={() => onAction(actionIds.skip)}>
+        Skip, just show me ideas
+      </button>}
       <div className="dm-rows">
         {keys.map((key) => {
           const def = ROW_DEF[key];
@@ -233,6 +236,16 @@ export function DietEditorFace({ counts, total, rows, constraints, lockedAllergi
         })}
       </div>
       <div>
+        <div className="dm-allergy-q">Anything to avoid?</div>
+        <div className="dm-allergy-chips">
+          {AVOID_OPTIONS.map((value) => {
+            const id = actionIds[`avoid_${value}`];
+            return id && <button key={value} type="button" className="dm-allergy-chip dm-avoid"
+              aria-pressed={avoids(constraints, value)} onClick={() => onAction(id)}>No {value}</button>;
+          })}
+        </div>
+      </div>
+      <div>
         <div className="dm-allergy-q">Any allergies?</div>
         <div className="dm-allergy-chips">
           {ALLERGY_OPTIONS.map((opt) => {
@@ -255,7 +268,8 @@ export function DietEditorFace({ counts, total, rows, constraints, lockedAllergi
         {(lockedAllergies ?? []).some((v) => on.has(v)) && (
           <p className="dm-allergy-locked-note">
             {(lockedAllergies ?? []).filter((v) => on.has(v)).map((v) => ALLERGY_OPTIONS.find((o) => o.value === v)?.label ?? v).join(", ")}
-            {" "}is on hold until your server checks the allergy, so it can&apos;t be removed here.
+            {" "}is on hold until your server checks the allergy.
+            <br />Tapped by mistake? Ask your server to remove it.
           </p>
         )}
       </div>

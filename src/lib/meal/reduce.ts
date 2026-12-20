@@ -336,7 +336,10 @@ function apply(m: Meal, op: Op): Reduced {
     case "resolvePending": {
       const pending = m.pending.filter((q) => q.id !== op.id);
       if (pending.length === m.pending.length) return fail("missing", "question");
-      return { ok: true, next: { ...m, pending }, inverse: undefined as never, label: "Question answered" };
+      // Skip also closes the editor. Apply declared allergies to any existing
+      // lines as soon as the editor closes, just as Done does.
+      const next = { ...m, pending };
+      return { ok: true, next: dietEditorOpen(m) ? syncHolds(next) : next, inverse: undefined as never, label: "Question answered" };
     }
     case "updatePrefs": {
       const t = m.tasks.find((x) => x.id === op.taskId);

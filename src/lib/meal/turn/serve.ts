@@ -442,7 +442,9 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
         nonveg: knownNonveg ?? 0,
       };
       const rows = [...new Set([...mentionedRows, ...(jain ? ["jain" as const] : []), ...(vegan ? ["vegan" as const] : [])])];
-      pushCanonical(counts, rows, transcript);
+      // Empty editor rows are not dietary declarations. Creating a zero-count
+      // veg audience here would silently restrict the entire table on Skip.
+      if (dietMention || counts.veg || counts.nonveg) pushCanonical(counts, rows, transcript);
       ask({ kind: "diet_mix", next, rows });
       out.ack = "First, who eats what?";
       intents.add("clarify");
