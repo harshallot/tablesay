@@ -95,7 +95,13 @@
   font-size: 13px;
   gap: 6px;
 }
-.cp-row + .cp-row { border-top: 1px solid #f3e4d0; }
+.cp-taste { min-height: 25px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cp-taste .de-bar-track { flex: 1; min-width: 0; }
+.cp-words, .de-profile { font-size: 13px; line-height: 1.4; }
+.cp-words { align-items: start; padding-block: 9px; overflow-wrap: anywhere; }
+.de-profile { padding-top: 8px; border-top: 1px solid #f3e4d0; }
+.de-profile strong { display: block; }
+.cp-tastes + .cp-row, .cp-row + .cp-row { border-top: 1px solid #f3e4d0; }
 .cp-row-label { color: var(--ts-tamarind-soft, #5a3f30); }
 .cp-row > span:not(.cp-row-label) { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .cp-better { font-weight: 700; }

@@ -290,3 +290,9 @@ Known gaps:
 
 - DishExplainer now opens with the dish photo as a 140px header, reusing DishCard's `Photo` component, crop, radius and diet mark with no credit line; dishes with `hasPhoto` false show the illustrated plate placeholder. The photo fades in first (`de-photo`), then the `de-chip` / `de-grow` / `de-step` sequence; `prefers-reduced-motion` shows everything at once.
 - Updated canvas vs build screenshots at 375 × 812 for both explainer states: Mild and tangy (Dahi Batata Puri, with photo) and Spicy one (Mutton Rassa, hot with no photo, placeholder shown), SVG-wrapped under `docs/v4/img/task-6/compare-explainer/`. Lint, 400 tests (0 failed) and build passed, Node 24 locally.
+
+## 21 Dec 2026 · PR #16 · Stored taste estimates
+
+- Ran scripts/taste-profiles.ts once with Gemini in an isolated Tablesay preview build. All 133 dishes passed the strict Zod check, including every catalogue ID. The checked-in file contains only estimated scores from 0 to 3 and up to three approved taste words per dish.
+- DishExplainer and DishCompare now show those estimates. Spice still comes from the catalogue. No guest request triggers generation. Updated the old tests that inferred intensity from texture words and added schema and rendering tests.
+- Node 22 lint, 402 tests and both builds passed. Vercel keeps preview secrets on the deployment, so the generation ran there without exporting credentials. The combined preview check is recorded with #18.

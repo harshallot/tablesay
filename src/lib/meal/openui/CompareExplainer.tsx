@@ -1,8 +1,9 @@
 "use client";
 // DishCompare and DishExplainer faces, restyled to the canvas (docs/v4/codex/canvas/DishCompare.dc.html,
-// DishExplainer.dc.html). Props and @Do wiring stay in registry.tsx; these faces only read catalogue
-// fields from the dish they are given. Canvas sample ingredients, taste values and steps are never copied:
-// a section with no real catalogue data is omitted, and taste bars derive only from spice and textures.
+// DishExplainer.dc.html). Props and @Do wiring stay in registry.tsx; these faces read the catalogue
+// and stored flavour estimates. Canvas sample ingredients, tastes and steps are never copied.
+// spice comes from the catalogue and estimated flavour bars come from the stored estimates.
+import profiles from "../../../../data/taste-profiles.json";
 import { Photo } from "@/components/Photo";
 import { jainOk, SPICE_LABEL, type Dish } from "@/data/menu";
 import { formatPaise, toPaise } from "../money";
@@ -119,6 +120,7 @@ export function DishCompareFace({ dishes, task, chosen, onChoose }: {
         })}
       </div>
       <div className="cp-rows">
+        <CompareTastes dishes={dishes} />
         {rows.map((r) => (
           <div key={r.label} className="cp-row">
             <span className="cp-row-label">{r.label}</span>
@@ -159,31 +161,52 @@ export function DishCompareFace({ dishes, task, chosen, onChoose }: {
   );
 }
 
-// Taste bars derive only from the catalogue spice level and texture words. A trait with no
-// catalogue evidence gets no bar; the words are the canvas scale, the level is the dish's own.
-const TASTE_META = {
-  tangy: { label: "Tangy", color: "#7fa83a", tint: "#eef5e0", words: ["None", "A touch", "Light", "Tangy", "Very tangy", "Sour"] },
-  sweet: { label: "Sweet", color: "#d9762a", tint: "#fcebd9", words: ["None", "A touch", "Light", "Sweet", "Very sweet", "Dessert"] },
-  spicy: { label: "Spicy", color: "#c0391f", tint: "#f9e1db", words: ["None", "A touch", "Mild", "Medium", "Hot", "Very hot"] },
-  crunchy: { label: "Crunchy", color: "#b8862a", tint: "#f6ecd5", words: ["Soft", "A little", "Some", "Crunchy", "Very crunchy", "Very crunchy"] },
-} as const;
+const flavours = [
+  ["tangy", "#7fa83a", "#eef5e0"], ["sweet", "#d9762a", "#fcebd9"],
+  ["smoky", "#855035", "#f3e4d0"], ["rich", "#b8862a", "#f6ecd5"], ["fresh", "#348257", "#e6f6ec"],
+] as const;
+const intensities = ["None", "Subtle", "Noticeable", "Pronounced"];
+const profileOf = (d: Dish) => profiles[d.id as keyof typeof profiles];
 
-export function tasteBars(d: Dish): { label: string; color: string; tint: string; pct: number; word: string }[] {
-  const evidence = [...d.textures.map((t) => t.toLowerCase()), d.desc.toLowerCase()];
-  const has = (...words: string[]) => evidence.some((t) => words.some((w) => t.includes(w)));
-  const levels: Record<keyof typeof TASTE_META, number | null> = {
-    tangy: has("tangy") ? 4 : has("sweet-sour", "sour") ? 3 : null,
-    sweet: has("sweet") ? 3 : null,
-    spicy: d.spice === "n/a" ? null : { none: 0, mild: 2, medium: 3, hot: 4 }[d.spice],
-    crunchy: has("crunchy") ? 4 : has("crispy", "crisp") ? 3 : null,
-  };
-  return (Object.keys(TASTE_META) as (keyof typeof TASTE_META)[])
-    .filter((k) => levels[k] !== null)
-    .map((k) => {
-      const level = levels[k] as number;
-      const meta = TASTE_META[k];
-      return { label: meta.label, color: meta.color, tint: meta.tint, pct: level * 20, word: meta.words[level] };
-    });
+export function tasteBars(d: Dish) {
+  const profile = profileOf(d);
+  if (!profile) return [];
+  return flavours.map(([key, color, tint]) => {
+    const level = profile[key];
+    return { label: capital(key), color, tint, level, pct: level / 3 * 100, word: intensities[level] };
+  });
+}
+
+function TasteBar({ pct, color }: { pct: number; color: string }) {
+  return (
+    <span aria-hidden="true" className="de-bar-track">
+      <span className="de-grow" style={{ width: `${pct}%`, background: color }} />
+    </span>
+  );
+}
+
+function CompareTastes({ dishes }: { dishes: [Dish, Dish] }) {
+  const [a, b] = dishes.map(tasteBars);
+  if (!a.length || !b.length) return null;
+  return (
+    <div className="cp-tastes" role="group" aria-label="Estimated taste">
+      <div className="cp-row cp-words">
+        <span className="cp-row-label">Estimated taste</span>
+        {dishes.map((d) => <span key={d.id}>{profileOf(d).words.join(", ")}</span>)}
+      </div>
+      {a.map((bar, i) => (
+        <div key={bar.label} className="cp-row cp-taste">
+          <span className="cp-row-label">{bar.label}</span>
+          {[bar, b[i]].map((v, j) => (
+            <span key={dishes[j].id}>
+              <span className="sr-only">{dishes[j].name}, {v.word}</span>
+              <TasteBar {...v} />{v.level}/3
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 const CHIP_COLORS = ["#e8b65a", "#f3d58c", "#fbf3ea", "#7a3a22", "#4e9a3b", "#f2b233"];
@@ -224,14 +247,22 @@ export function DishExplainerFace({ dish: d, inRound }: { dish: Dish; inRound?: 
         {d.desc && <p className="de-desc">{d.desc}</p>}
       </section>
 
-      {bars.length > 0 && (
+      {(bars.length > 0 || d.spice !== "n/a") && (
         <section aria-label="How it tastes" className="de-tastes">
-          {bars.map((t, i) => (
+          {d.spice !== "n/a" && (
+            <div className="de-taste-row">
+              <span className="de-taste-label">Spice</span>
+              <TasteBar pct={{ none: 0, mild: 40, medium: 60, hot: 80 }[d.spice]} color="#c0391f" />
+              <span className="de-taste-word" style={{ background: "#f9e1db" }}>{d.spice === "hot" ? "Hot" : SPICE_LABEL[d.spice]}</span>
+            </div>
+          )}
+          {bars.length > 0 && (
+            <div className="de-profile"><strong>Estimated taste</strong> {profileOf(d).words.join(", ")}</div>
+          )}
+          {bars.map((t) => (
             <div key={t.label} className="de-taste-row">
               <span className="de-taste-label">{t.label}</span>
-              <span aria-hidden="true" className="de-bar-track">
-                <span className="de-grow" style={{ width: `${t.pct}%`, background: t.color, animationDelay: `${0.35 + i * 0.1}s` }} />
-              </span>
+              <TasteBar {...t} />
               <span className="de-taste-word" style={{ background: t.tint }}>{t.word}</span>
             </div>
           ))}

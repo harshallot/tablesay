@@ -1,0 +1,1713 @@
+{
+  "paneer-tikka": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 3,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "tangy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "jain-paneer-tikka": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 3,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "tangy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-lollipop": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "savoury",
+      "rich",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "kothimbir-vadi": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "herby",
+      "earthy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "jain-kothimbir-vadi": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "herby",
+      "earthy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "hara-bhara-kabab": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "herby",
+      "earthy",
+      "bright"
+    ],
+    "status": "estimated"
+  },
+  "veg-crispy": {
+    "tangy": 1,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "savoury",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "paneer-chilli": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "savoury",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "corn-cheese-balls": {
+    "tangy": 0,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "creamy",
+      "sweet",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "mushroom-tikka": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 3,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "earthy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "veg-manchurian-dry": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "veg-spring-roll": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "delicate",
+      "savoury",
+      "earthy"
+    ],
+    "status": "estimated"
+  },
+  "masala-papad": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 0,
+    "fresh": 3,
+    "words": [
+      "tangy",
+      "bright",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "jain-masala-papad": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 0,
+    "fresh": 3,
+    "words": [
+      "tangy",
+      "bright",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "french-fries": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 0,
+    "words": [
+      "salty",
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "sabudana-vada": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "earthy",
+      "savoury",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "malai-paneer-tikka": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "rich",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "jain-malai-paneer-tikka": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "rich",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "tandoori-chicken": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 3,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "smoky",
+      "roasted",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-tikka": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 3,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "smoky",
+      "roasted",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-malai-tikka": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "creamy",
+      "savoury",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "chicken-seekh": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "herby",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-chilli": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "umami",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "chicken-65": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "savoury",
+      "aromatic",
+      "zesty"
+    ],
+    "status": "estimated"
+  },
+  "prawns-koliwada": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "zesty",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "surmai-fry": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "tart",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "bombil-fry": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "delicate",
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "pav-bhaji": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "rich",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "jain-pav-bhaji": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "rich",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "masala-pav": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "toasty",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "vada-pav": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "earthy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "sev-puri": {
+    "tangy": 2,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "sweet",
+      "bright"
+    ],
+    "status": "estimated"
+  },
+  "jain-sev-puri": {
+    "tangy": 2,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "sweet",
+      "bright"
+    ],
+    "status": "estimated"
+  },
+  "dahi-puri": {
+    "tangy": 2,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "sweet",
+      "creamy"
+    ],
+    "status": "estimated"
+  },
+  "bombay-grill": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "toasty",
+      "fresh",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chilli-cheese-toast": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "jain-chilli-cheese-toast": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "chicken-club": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "savoury",
+      "roasted"
+    ],
+    "status": "estimated"
+  },
+  "idli": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "aromatic",
+      "savoury",
+      "earthy"
+    ],
+    "status": "estimated"
+  },
+  "medu-vada": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "earthy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "sada-dosa": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "savoury",
+      "fresh",
+      "delicate"
+    ],
+    "status": "estimated"
+  },
+  "masala-dosa": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "earthy",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "mysore-dosa": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "zesty",
+      "earthy"
+    ],
+    "status": "estimated"
+  },
+  "uttapam": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "savoury",
+      "fresh",
+      "bright"
+    ],
+    "status": "estimated"
+  },
+  "jain-uttapam": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "savoury",
+      "fresh",
+      "delicate"
+    ],
+    "status": "estimated"
+  },
+  "veg-manchow": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "chicken-manchow": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "sweet-corn-soup": {
+    "tangy": 0,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "delicate",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "jain-sweet-corn-soup": {
+    "tangy": 0,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "delicate",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "tomato-soup": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "tangy",
+      "tart"
+    ],
+    "status": "estimated"
+  },
+  "paneer-butter-masala": {
+    "tangy": 1,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "savoury",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "jain-paneer-butter-masala": {
+    "tangy": 1,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "savoury",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "paneer-lababdar": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "rich",
+      "creamy"
+    ],
+    "status": "estimated"
+  },
+  "palak-paneer": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "earthy",
+      "creamy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "jain-palak-paneer": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "earthy",
+      "creamy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "kadai-paneer": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "aromatic",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "jain-kadai-paneer": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "aromatic",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "veg-kolhapuri": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "roasted",
+      "savoury",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "veg-makhanwala": {
+    "tangy": 1,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "savoury",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "malai-kofta": {
+    "tangy": 0,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "creamy",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "bhindi-masala": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "savoury",
+      "zesty"
+    ],
+    "status": "estimated"
+  },
+  "chana-masala": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "savoury",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "jain-chana-masala": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "savoury",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "dal-tadka": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "earthy"
+    ],
+    "status": "estimated"
+  },
+  "jain-dal-tadka": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "delicate"
+    ],
+    "status": "estimated"
+  },
+  "dal-makhani": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 2,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "creamy",
+      "smoky",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "butter-chicken": {
+    "tangy": 1,
+    "sweet": 2,
+    "smoky": 2,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "creamy",
+      "smoky",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "chicken-tikka-masala": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 2,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "tangy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-kolhapuri": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "roasted",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-sukka": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 2,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "roasted",
+      "smoky",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "egg-curry": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "mutton-rassa": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "savoury",
+      "earthy",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "prawn-curry": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "creamy",
+      "zesty"
+    ],
+    "status": "estimated"
+  },
+  "fish-curry": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "creamy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "veg-manchurian": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "savoury",
+      "umami",
+      "bright"
+    ],
+    "status": "estimated"
+  },
+  "chicken-schezwan": {
+    "tangy": 1,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "veg-fried-rice": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "toasty",
+      "earthy"
+    ],
+    "status": "estimated"
+  },
+  "jain-veg-fried-rice": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "toasty",
+      "earthy"
+    ],
+    "status": "estimated"
+  },
+  "chicken-fried-rice": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "toasty",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "veg-hakka": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "savoury",
+      "toasty",
+      "fresh"
+    ],
+    "status": "estimated"
+  },
+  "chicken-hakka": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "smoky",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "veg-triple": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "zesty",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "chicken-triple": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "zesty",
+      "umami"
+    ],
+    "status": "estimated"
+  },
+  "paneer-sizzler": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "rich",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "chicken-sizzler": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 2,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "smoky",
+      "rich",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "veg-biryani": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "aromatic",
+      "savoury",
+      "herby"
+    ],
+    "status": "estimated"
+  },
+  "jain-veg-biryani": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "aromatic",
+      "savoury",
+      "herby"
+    ],
+    "status": "estimated"
+  },
+  "chicken-biryani": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "aromatic",
+      "savoury",
+      "herby"
+    ],
+    "status": "estimated"
+  },
+  "mutton-biryani": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "aromatic",
+      "rich",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "tawa-pulao": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "savoury",
+      "zesty"
+    ],
+    "status": "estimated"
+  },
+  "jeera-rice": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "aromatic",
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "steamed-rice": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 0,
+    "words": [
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "dal-khichdi": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "savoury",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "curd-rice": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "creamy",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "tandoori-roti": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 0,
+    "fresh": 0,
+    "words": [
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "butter-roti": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 0,
+    "words": [
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "plain-naan": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 0,
+    "fresh": 0,
+    "words": [
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "butter-naan": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 0,
+    "words": [
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "garlic-naan": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "aromatic",
+      "herby",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "cheese-naan": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "aromatic",
+      "herby"
+    ],
+    "status": "estimated"
+  },
+  "laccha-paratha": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "rich",
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "chapati": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 1,
+    "words": [
+      "earthy",
+      "savoury"
+    ],
+    "status": "estimated"
+  },
+  "neer-dosa": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 2,
+    "words": [
+      "delicate",
+      "fresh"
+    ],
+    "status": "estimated"
+  },
+  "extra-pav": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 0,
+    "words": [
+      "savoury",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "boondi-raita": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "creamy",
+      "tangy",
+      "roasted"
+    ],
+    "status": "estimated"
+  },
+  "chaas": {
+    "tangy": 2,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 1,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "salty",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "sweet-lassi": {
+    "tangy": 1,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "creamy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "sol-kadhi": {
+    "tangy": 3,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "tart",
+      "creamy"
+    ],
+    "status": "estimated"
+  },
+  "nimbu-soda": {
+    "tangy": 3,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 3,
+    "words": [
+      "tangy",
+      "bright",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "jaljeera": {
+    "tangy": 3,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 0,
+    "fresh": 3,
+    "words": [
+      "tangy",
+      "roasted",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "aam-panna": {
+    "tangy": 3,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 2,
+    "words": [
+      "tangy",
+      "fruity",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "virgin-mojito": {
+    "tangy": 2,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 3,
+    "words": [
+      "tangy",
+      "bright",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "kokum-sherbet": {
+    "tangy": 3,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 1,
+    "words": [
+      "tangy",
+      "sour",
+      "fruity"
+    ],
+    "status": "estimated"
+  },
+  "cold-coffee": {
+    "tangy": 0,
+    "sweet": 2,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "creamy",
+      "sweet",
+      "malty"
+    ],
+    "status": "estimated"
+  },
+  "filter-coffee": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 1,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "roasted",
+      "creamy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "masala-chai": {
+    "tangy": 0,
+    "sweet": 1,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 0,
+    "words": [
+      "aromatic",
+      "earthy",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "bottled-water": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 1,
+    "words": [
+      "refreshing",
+      "delicate"
+    ],
+    "status": "estimated"
+  },
+  "lager": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 1,
+    "words": [
+      "malty",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "strong-beer": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 1,
+    "fresh": 1,
+    "words": [
+      "malty",
+      "refreshing"
+    ],
+    "status": "estimated"
+  },
+  "whisky": {
+    "tangy": 0,
+    "sweet": 0,
+    "smoky": 1,
+    "rich": 0,
+    "fresh": 0,
+    "words": [
+      "earthy",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "dark-rum": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 2,
+    "rich": 1,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "toasty",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "gin": {
+    "tangy": 1,
+    "sweet": 0,
+    "smoky": 0,
+    "rich": 0,
+    "fresh": 2,
+    "words": [
+      "bright",
+      "aromatic",
+      "herby"
+    ],
+    "status": "estimated"
+  },
+  "gulab-jamun": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "rich",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "rasmalai": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "creamy",
+      "delicate"
+    ],
+    "status": "estimated"
+  },
+  "caramel-custard": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "creamy",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "sizzling-brownie": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "rich",
+      "creamy"
+    ],
+    "status": "estimated"
+  },
+  "malai-kulfi": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "creamy",
+      "aromatic"
+    ],
+    "status": "estimated"
+  },
+  "royal-falooda": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "floral",
+      "creamy"
+    ],
+    "status": "estimated"
+  },
+  "vanilla-ice-cream": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "creamy",
+      "delicate"
+    ],
+    "status": "estimated"
+  },
+  "chocolate-ice-cream": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 3,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "creamy",
+      "rich"
+    ],
+    "status": "estimated"
+  },
+  "mango-ice-cream": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "creamy",
+      "fruity"
+    ],
+    "status": "estimated"
+  },
+  "butterscotch": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 0,
+    "words": [
+      "sweet",
+      "creamy",
+      "toasty"
+    ],
+    "status": "estimated"
+  },
+  "sitaphal": {
+    "tangy": 0,
+    "sweet": 3,
+    "smoky": 0,
+    "rich": 2,
+    "fresh": 1,
+    "words": [
+      "sweet",
+      "creamy",
+      "fruity"
+    ],
+    "status": "estimated"
+  }
+}
