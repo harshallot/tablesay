@@ -118,7 +118,9 @@ export async function sendTurn(input: { text: string } | { audio: Blob }, opts: 
     if (res.ok) applied++;
     else conflicts.push(c);
   }
-  writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did: applied ? "added" : null });
+  const kinds = rb.apply.map((c) => c.op.kind);
+  const did = kinds.some((k) => k === "stage" || k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "added" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
+  writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did });
   return { turnId, response: r, applied, held: 0 };
 }
 

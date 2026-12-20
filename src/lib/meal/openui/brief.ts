@@ -64,7 +64,7 @@ export interface ViewInput {
   heard?: { changes: Change[]; transcript: string; source: "voice" | "text" } | null;
   conflicts?: Change[];
   /** What the last tap did, for the waiter line. */
-  did?: "added" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
+  did?: "added" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
   compare?: { taskId: string; dishIds: string[] } | null;
   explain?: string[];
 }
@@ -263,6 +263,7 @@ function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes:
   if (x.did === "added") return tasks.some((t) => !t.pending) ? "Added. Here's what's still open." : "Added to your round.";
   if (x.did === "declined" || x.did === "deferred") return tasks.length ? "Sure. Here's what's still open." : "Sure, no problem.";
   if (x.did === "browsed") return "Here are some different ones.";
+  if (x.did === "noted") return tasks.some((t) => !t.pending) ? "Got it. Here's what's still open." : "Got it.";
   if (tasks.some((t) => !t.pending)) return tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.";
   if ((x.response?.changes.length ?? 0) > 0) return "Got it. It's in your round.";
   return "What would you like?";

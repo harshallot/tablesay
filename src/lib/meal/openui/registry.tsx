@@ -3,7 +3,7 @@
 // only, and it reads names, prices, counts, diet marks and photos from the meal (useMeal) and the menu. Every
 // button goes through @Do and the dispatcher; an adapter never writes anything itself.
 import { createLibrary, defineAction, defineComponent, useRenderNode, useTriggerAction } from "@openuidev/react-lang";
-import { createContext, useContext } from "react";
+import { createContext, Fragment, useContext } from "react";
 import { z } from "zod/v4";
 import { DietMark, Heat } from "@/components/marks";
 import { Photo } from "@/components/Photo";
@@ -17,6 +17,27 @@ import {
   ChoiceChipsProps, DietMixProps, DishCardProps, DishCompareProps, DishExplainerProps, DO_ACTION, DoParams, OrderTrayProps, StatusNoticeProps,
   TABLESAY_DESCRIPTIONS as D, TurnProps, WaiterVoiceProps,
 } from "./spec";
+
+/**
+ * Stable React identity for a list of program nodes: the host-prescribed statement name (t_<taskId>,
+ * d_<taskId>_<dishId>) within the meal and turn, never the position. A card that goes away can't hand its
+ * focused button to the card that moves into its place.
+ */
+function Keyed({ nodes, render, scope }: { nodes: unknown[]; render: (v: unknown) => React.ReactNode; scope: string }) {
+  return (
+    <>
+      {nodes.map((n, i) => {
+        const id = (n as { statementId?: string } | null)?.statementId ?? `pos${i}`;
+        return <Fragment key={`${scope}:${id}`}>{render(n)}</Fragment>;
+      })}
+    </>
+  );
+}
+const useScope = () => {
+  const t = useTurn();
+  const mealId = useMeal((m) => m.mealId);
+  return `${mealId}:${t?.turn.turnId ?? "turn"}`;
+};
 
 /** The turn being shown: its host facts and bound actions. Set by the shell around <Renderer>. */
 export const TurnContext = createContext<{ turn: Turn; glow: string | null } | null>(null);
@@ -138,13 +159,14 @@ const DietMix = defineComponent({
   props: DietMixProps(DishCard.ref),
   component: function DietMixView({ props }) {
     const render = useRenderNode();
+    const scope = useScope();
     const task = useMeal((m) => m.tasks.find((x) => x.id === props.taskId) ?? null);
     const who = useMeal((m) => (task ? audiencesLabel(m, task.audienceIds) : ""));
     if (!task) return null;
     return (
       <section className="v4-task" aria-label={`${courseWord(task.course)} for ${who}`}>
         <h3 className="v4-task-head">{`${courseWord(task.course)} for ${who}`.replace(/^./, (c) => c.toUpperCase())}</h3>
-        {props.cards.length > 0 && <div className="v4-cards">{render(props.cards)}</div>}
+        {props.cards.length > 0 && <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:${props.taskId}`} /></div>}
         <div className="v4-chips">{props.optionIds.map((id) => <OptionButton key={id} id={id} />)}</div>
       </section>
     );
@@ -217,10 +239,11 @@ const TurnView = defineComponent({
   props: TurnProps(Section),
   component: function TurnRoot({ props }) {
     const render = useRenderNode();
+    const scope = useScope();
     return (
       <div className="v4-turn">
         <p className="v4-line">{props.line}</p>
-        {render(props.sections)}
+        <Keyed nodes={props.sections} render={render} scope={scope} />
       </div>
     );
   },

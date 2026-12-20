@@ -91,7 +91,7 @@ test("composer: when choices run out it says so and offers the menu, never a rep
 test("composer: every template waiter line passes the text lint", () => {
   const lines = new Set<string>();
   const m = six();
-  for (const did of [null, "added", "removed", "browsed", "declined", "deferred", "undid", "saved"] as const) lines.add(view(m, { did }).brief.line);
+  for (const did of [null, "added", "noted", "removed", "browsed", "declined", "deferred", "undid", "saved"] as const) lines.add(view(m, { did }).brief.line);
   for (const status of ["ok", "unclear", "no_speech", "error"] as const) lines.add(view(m, { response: { status, changes: [], intents: [], questions: [] } }).brief.line);
   lines.add(view(freshMeal("7", "x")).brief.line);
   for (const l of lines) assert.equal(lintText(l), true, l);
