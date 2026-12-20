@@ -4,6 +4,7 @@
 // button goes through @Do and the dispatcher; an adapter never writes anything itself.
 import { createLibrary, defineAction, defineComponent, useRenderNode, useTriggerAction } from "@openuidev/react-lang";
 import { createContext, Fragment, useContext } from "react";
+import { createPortal } from "react-dom";
 import { z } from "zod/v4";
 import { DietMark, Heat } from "@/components/marks";
 import { Photo } from "@/components/Photo";
@@ -12,7 +13,7 @@ import { audienceLabel, audiencesLabel, courseWord } from "../labels";
 import { DishCardFace } from "./DishCard";
 import { sid } from "./brief";
 import { formatPaise, toPaise } from "../money";
-import { totals } from "../project";
+import { MiniTray } from "./OrderTray";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -42,7 +43,7 @@ const useScope = () => {
 };
 
 /** The turn being shown: its host facts and bound actions. Set by the shell around <Renderer>. */
-export const TurnContext = createContext<{ turn: Turn; glow: string | null; setQuantity?: (id: string, qty: number, ver: number) => void } | null>(null);
+export const TurnContext = createContext<{ turn: Turn; glow: string | null; trayDock?: HTMLElement | null; setQuantity?: (id: string, qty: number, ver: number) => void } | null>(null);
 const useTurn = () => useContext(TurnContext);
 
 const plan = (actionId: string) => ({ steps: [{ type: "custom_action" as const, name: "Do", params: { actionId } }] });
@@ -251,20 +252,24 @@ const DishExplainer = defineComponent({
   },
 });
 
+export function trayAction(id: string, turn: Turn | undefined, trigger: ReturnType<typeof useTriggerAction>) {
+  const action = turn?.actionMap[id];
+  if (action?.kind !== "shell" || action.control !== "order") return;
+  return () => trigger(action.label ?? "View round", undefined, plan(id) as never);
+}
+
 const OrderTray = defineComponent({
   name: "OrderTray",
   description: D.OrderTray,
   props: OrderTrayProps,
   component: function OrderTrayView({ props }) {
-    const n = useMeal((m) => m.lines.filter((l) => l.roundId === props.roundId && l.status !== "held").reduce((a, l) => a + l.qty, 0));
-    const sum = useMeal((m) => totals(m).byRound[props.roundId] ?? 0);
-    if (!n) return null;
-    return (
-      <section className="v4-tray-inline">
-        <span>{n} {n === 1 ? "plate" : "plates"} in this round · {formatPaise(sum)}</span>
-        <OptionButton id={props.optionId} />
-      </section>
-    );
+    const ctx = useTurn();
+    const meal = useMeal((m) => m);
+    const open = trayAction(props.optionId, ctx?.turn, useTriggerAction());
+    if (!open) return null;
+    const bar = <MiniTray meal={meal} onOpen={open} />;
+    // Keep the host-issued @Do inside the renderer while placing its button below the input.
+    return ctx?.trayDock ? createPortal(bar, ctx.trayDock) : bar;
   },
 });
 
