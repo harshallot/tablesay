@@ -22,11 +22,11 @@ const evalOn = () => process.env.NEXT_PUBLIC_TABLESAY_EVAL === "1";
 const on = (v: string | undefined) => /^(1|true|on|yes)$/i.test(v ?? "");
 const model = () => process.env.GEMINI_VOICE_MODEL || "gemini-3.5-flash-lite";
 const composeModel = () => process.env.GEMINI_MODEL || model();
-/** The arm in use. Evaluation builds may ask for another per turn, to run the experiment. */
+/** The arm in use: a+b (stage B with the composer as fallback) unless TABLESAY_COMPOSE_MODE says otherwise. Evaluation builds may ask for another per turn. */
 const composeMode = (asked?: unknown): ComposeMode => {
   if (evalOn() && typeof asked === "string" && (COMPOSE_MODES as readonly string[]).includes(asked)) return asked as ComposeMode;
   const env = process.env.TABLESAY_COMPOSE_MODE;
-  return env && (COMPOSE_MODES as readonly string[]).includes(env) ? (env as ComposeMode) : "a+composer";
+  return env && (COMPOSE_MODES as readonly string[]).includes(env) ? (env as ComposeMode) : "a+b";
 };
 const client = () => new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/", maxRetries: 0 });
 const tokensOf = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (u ? { in: u.prompt_tokens ?? 0, out: u.completion_tokens ?? 0 } : undefined);
