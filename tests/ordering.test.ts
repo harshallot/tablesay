@@ -63,8 +63,8 @@ test("a correction changes only the paneer and keeps the naans and rice", () => 
   assert.deepEqual(settledItems(more).map((i) => [i.dishId, i.qty]), [["paneer-butter-masala", 1], ["garlic-naan", 3], ["jeera-rice", 1]]);
 });
 
-test("Hinglish: ek paneer tikka masala, do garlic naan aur ek jeera rice", () => {
-  const items = readOrderItems("ek paneer tikka masala, do garlic naan aur ek jeera rice");
+test("words for numbers: one paneer tikka masala, two garlic naan and one jeera rice", () => {
+  const items = readOrderItems("one paneer tikka masala, two garlic naan and one jeera rice");
   assert.equal(items.find((i) => i.missing)?.alt, "paneer-butter-masala");
   assert.deepEqual(settledItems(items).map((i) => [i.dishId, i.qty]), [["garlic-naan", 2], ["jeera-rice", 1]]);
 });

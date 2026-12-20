@@ -155,7 +155,7 @@ test("a changed price is refused at Add, a missing dish drops out, no cap means 
 
 test("the open-ended dessert question names both desserts, so the guide can scope the same decision", async () => {
   const { buildIndex, EMPTY_GUIDE, normalize } = await import("../src/lib/guide/state");
-  const s = normalize("Gulab Jamun ya Rasmalai? Bas ek-ek piece.", EMPTY_GUIDE, buildIndex(MENU));
+  const s = normalize("Gulab Jamun or Rasmalai? Just one piece each.", EMPTY_GUIDE, buildIndex(MENU));
   assert.equal(s.unsupported, false);
   assert.deepEqual([...s.focus].sort(), ["gulab-jamun", "rasmalai"]);
   sixAtTheTable();

@@ -26,48 +26,48 @@ const ask = (t: string, party: Party = EMPTY_PARTY, subtotal = 0) => {
 
 // ---------- I. Natural requests ----------
 
-test("I1: 'Kuch crispy hai?' gives a crispy shortlist with no group setup", () => {
-  const { route, d } = ask("Kuch crispy hai?");
+test("I1: 'Anything crispy?' gives a crispy shortlist with no group setup", () => {
+  const { route, d } = ask("Anything crispy?");
   assert.equal(route, "ask");
   assert.equal(d!.kind, "shortlist");
   assert.ok(d!.shortlist!.items.length >= 2 && d!.shortlist!.items.length <= 3);
   assert.ok(d!.shortlist!.items.every((i) => DISH_BY_ID[i.dishId].textures.some((x) => /crisp|crunch|fried/.test(x))));
 });
 
-test("I1: 'Hum chaar hain, crispy, zyada spicy nahi' keeps it mild and shows the share for four", () => {
-  const { d } = ask("Hum chaar hain, crispy, zyada spicy nahi.");
+test("I1: 'Four of us, crispy, not too spicy' keeps it mild and shows the share for four", () => {
+  const { d } = ask("Four of us, crispy, not too spicy.");
   assert.equal(d!.kind, "shortlist");
   assert.equal(d!.people, 4);
   const items = d!.shortlist!.items;
   assert.ok(items.every((i) => ["mild", "none", "n/a"].includes(DISH_BY_ID[i.dishId].spice)));
   const roll = items.find((i) => i.dishId === "veg-spring-roll");
   assert.deepEqual([roll?.each, roll?.left], [2, 0], "eight spring rolls give two each");
-  const corn = decide({ ...readAsk("Hum chaar hain, crispy, zyada spicy nahi."), craving: ["crispy"] }, { party: EMPTY_PARTY, subtotal: 0 });
-  const all = [...corn.shortlist!.items, ...decide({ ...readAsk("Hum chaar hain, crispy, zyada spicy nahi.") }, { party: EMPTY_PARTY, subtotal: 0, seen: items.map((i) => i.dishId) }).shortlist!.items];
+  const corn = decide({ ...readAsk("Four of us, crispy, not too spicy."), craving: ["crispy"] }, { party: EMPTY_PARTY, subtotal: 0 });
+  const all = [...corn.shortlist!.items, ...decide({ ...readAsk("Four of us, crispy, not too spicy.") }, { party: EMPTY_PARTY, subtotal: 0, seen: items.map((i) => i.dishId) }).shortlist!.items];
   const cb = all.find((i) => i.dishId === "corn-cheese-balls");
   assert.deepEqual([cb?.each, cb?.left], [1, 2], "six corn balls leave two after one each");
 });
 
-test("I2: 'Tikka mein kitne pieces?' answers by dish without an order or a follow-up; the same count reads as one answer", () => {
-  const { d } = ask("Tikka mein kitne pieces?");
+test("I2: 'How many pieces in the tikka?' answers by dish without an order or a follow-up; the same count reads as one answer", () => {
+  const { d } = ask("How many pieces in the tikka?");
   assert.equal(d!.kind, "answer");
   assert.ok(d!.answer!.rows.length >= 4);
   assert.ok(d!.answer!.rows.every((r) => /tikka/i.test(DISH_BY_ID[r.dishId].name)));
   const counts = new Set(d!.answer!.rows.map((r) => r.value));
   assert.equal(d!.answer!.same, counts.size === 1 ? [...counts][0] : null);
   // A controlled menu where every match has six pieces: one answer, given at once.
-  const r = readAsk("Paneer tikka mein kitne pieces?");
+  const r = readAsk("How many pieces in a paneer tikka?");
   const one = decide(r, { party: EMPTY_PARTY, subtotal: 0 });
   assert.equal(one.answer!.same, "6 pieces a plate");
   assert.equal(foodTotal(), 0, "a question never adds anything");
 });
 
-test("I3: 'Do masala chaas dena' is a proposal of two drinks for ₹190; 'one more' adds ₹95 only when confirmed; 'two of us' is never items", () => {
-  assert.ok(asksForItems("Do masala chaas dena"));
-  const items = readDiet(readOrderItems("Do masala chaas dena"), "Do masala chaas dena", null);
+test("I3: 'Two masala chaas, please' is a proposal of two drinks for ₹190; 'one more' adds ₹95 only when confirmed; 'two of us' is never items", () => {
+  assert.ok(asksForItems("Two masala chaas, please"));
+  const items = readDiet(readOrderItems("Two masala chaas, please"), "Two masala chaas, please", null);
   assert.deepEqual(items.map((i) => [i.dishId, i.qty]), [["chaas", 2]]);
   assert.equal(itemsTotal(items), 190);
-  assert.equal(parseNote("Do masala chaas dena").total, null, "two drinks are not two people");
+  assert.equal(parseNote("Two masala chaas, please").total, null, "two drinks are not two people");
   const more = correctItems(items, "one more");
   assert.equal(itemsTotal(more), 285);
   assert.equal(foodTotal(), 0, "nothing saved until Add");
@@ -77,8 +77,8 @@ test("I3: 'Do masala chaas dena' is a proposal of two drinks for ₹190; 'one mo
   assert.equal(readOrderItems("two of us").length, 0);
 });
 
-test("I4: 'Kuch bhi' offers one choice of a crispy bite, a meal or a drink", () => {
-  const { d } = ask("Kuch bhi.");
+test("I4: 'Surprise me' offers one choice of a crispy bite, a meal or a drink", () => {
+  const { d } = ask("Surprise me.");
   assert.equal(d!.kind, "surprise");
   assert.deepEqual(d!.surprise!.choices, ["crispy", "meal", "drink"]);
 });
@@ -92,8 +92,8 @@ test("I5: an unfamiliar dish with two naan keeps the naan and the words; a wholl
   assert.match(unknown.d!.recover!.words, /asparagus ravioli/);
 });
 
-test("I6: 'Pehle paani milega?' is a question for the server, never a bottle on the bill", () => {
-  const { d } = ask("Pehle paani milega?");
+test("I6: 'Can we get water first?' is a question for the server, never a bottle on the bill", () => {
+  const { d } = ask("Can we get water first?");
   assert.equal(d!.kind, "service");
   assert.equal(d!.service!.kind, "water");
   assert.equal(d!.service!.priced, "bottled-water", "the priced bottle is a separate, explicit choice");
@@ -107,12 +107,12 @@ test("I6: 'Pehle paani milega?' is a question for the server, never a bottle on 
 
 test("I7: six diners, ₹3,000 total, ₹2,535 in the draft: one Gulab Jamun or Rasmalai each: ₹465 fits, ₹555 over by ₹90; for four both fit", () => {
   const party = { ...parseNote("Six of us", EMPTY_PARTY), budget: 3000, budgetScope: "meal" as const };
-  const { d } = ask("Gulab Jamun ya Rasmalai? Bas ek-ek piece.", party, 2535);
+  const { d } = ask("Gulab Jamun or Rasmalai? Just one piece each.", party, 2535);
   assert.equal(d!.kind, "compare");
   const by = Object.fromEntries(d!.compare!.options!.map((o) => [o.dishId, o]));
   assert.deepEqual([by["gulab-jamun"].add, by["gulab-jamun"].fits], [465, true]);
   assert.deepEqual([by["rasmalai"].add, by["rasmalai"].fits, by["rasmalai"].over], [555, false, 90]);
-  const four = decide({ ...readAsk("Gulab Jamun ya Rasmalai? Bas ek-ek piece.", party), people: 4 }, { party, subtotal: 2535 });
+  const four = decide({ ...readAsk("Gulab Jamun or Rasmalai? Just one piece each.", party), people: 4 }, { party, subtotal: 2535 });
   const f = Object.fromEntries(four.compare!.options!.map((o) => [o.dishId, o]));
   assert.deepEqual([f["gulab-jamun"].add, f["rasmalai"].add, f["gulab-jamun"].fits, f["rasmalai"].fits], [310, 370, true, true]);
   assert.equal(party.total, 6, "the table's size doesn't change");
@@ -127,20 +127,20 @@ test("I8: a peanut allergy question goes to staff, never labels anything safe", 
 });
 
 test("I9: the three home examples reach decisions through the same reader as typing, and equivalent wordings agree", () => {
-  assert.equal(ask("Kuch crispy hai?").d!.kind, "shortlist");
   assert.equal(ask("Anything crispy?").d!.kind, "shortlist");
-  assert.equal(ask("Tikka mein kitne pieces?").d!.kind, "answer");
+  assert.equal(ask("Anything crispy?").d!.kind, "shortlist");
+  assert.equal(ask("How many pieces in the tikka?").d!.kind, "answer");
   assert.equal(ask("How many pieces in a tikka?").d!.kind, "answer");
   assert.equal(ask("Six of us, two Jain. Starters?").route, "planner");
   assert.equal(ask("We're six, two are Jain. What starters?").route, "planner");
-  for (const t of ["Kuch crispy hai?", "Tikka mein kitne pieces?"]) assert.equal(foodTotal(), 0, t);
+  for (const t of ["Anything crispy?", "How many pieces in the tikka?"]) assert.equal(foodTotal(), 0, t);
 });
 
 // ---------- The generated view contract ----------
 
 test("every local arrangement passes the same check a generated one must pass", () => {
   const party = { ...parseNote("Six of us", EMPTY_PARTY), budget: 3000, budgetScope: "meal" as const };
-  const cases = ["Kuch crispy hai?", "Tikka mein kitne pieces?", "Gulab Jamun ya Rasmalai? Bas ek-ek piece.", "Kuch bhi", "Pehle paani milega?", "I'm allergic to peanuts. Is this safe?", "Aaj ka protein complete karna hai", "asparagus ravioli please", "₹500 mein ho jayega?", "Paneer kuch halka"];
+  const cases = ["Anything crispy?", "How many pieces in the tikka?", "Gulab Jamun or Rasmalai? Just one piece each.", "Surprise me", "Can we get water first?", "I'm allergic to peanuts. Is this safe?", "I want to complete my protein today", "asparagus ravioli please", "Can we do it within ₹500?", "Something light with paneer"];
   const kinds = new Set<string>();
   for (const t of cases) {
     const d = decide(readAsk(t, party), { party, subtotal: 2535 });
@@ -153,7 +153,7 @@ test("every local arrangement passes the same check a generated one must pass", 
 });
 
 test("a generated tree with an unknown dish, a wrong lead, a number in the headline or an incomplete program is refused", () => {
-  const d = decide(readAsk("Kuch crispy hai?"), { party: EMPTY_PARTY, subtotal: 0 });
+  const d = decide(readAsk("Anything crispy?"), { party: EMPTY_PARTY, subtotal: 0 });
   const ids = d.shortlist!.items.map((i) => i.dishId);
   const good = `root = Decision("Crisp bites to share", lead, [])\nlead = Shortlist(${JSON.stringify(ids.slice(0, 2))}, "share")`;
   assert.ok(validateAsk(good, d, askSchema).ok);
@@ -164,9 +164,9 @@ test("a generated tree with an unknown dish, a wrong lead, a number in the headl
 });
 
 test("the server sends no words, refuses fixed kinds, and falls back when the model fails or invents a dish", async () => {
-  const d = decide(readAsk("Kuch crispy hai?"), { party: EMPTY_PARTY, subtotal: 0 });
+  const d = decide(readAsk("Anything crispy?"), { party: EMPTY_PARTY, subtotal: 0 });
   const brief = briefOf(d, 7);
-  assert.ok(!JSON.stringify(brief).includes("crispy hai"));
+  assert.ok(!JSON.stringify(brief).includes("anything crispy"));
   assert.equal(sanitizeBrief({ ...brief, kind: "service" }), null);
   const clean = sanitizeBrief({ ...brief, allowed: [...brief.allowed, "not-a-dish"] })!;
   assert.ok(!clean.allowed.includes("not-a-dish"));
@@ -268,7 +268,7 @@ test("G2: a late, stale, incomplete or unknown-dish reply is ignored and the loc
   const meal = getTable().session;
   addLines([{ dishId: "paneer-tikka", qty: 1, price: DISH_BY_ID["paneer-tikka"].price }], { id: "g2-draft", title: "Draft", course: "starters", meal });
   const before = foodTotal(getTable());
-  const d = decide(readAsk("Kuch crispy hai?"), { party: EMPTY_PARTY, subtotal: before });
+  const d = decide(readAsk("Anything crispy?"), { party: EMPTY_PARTY, subtotal: before });
   const local = localAsk(d);
   assert.ok(validateAsk(local, d, askSchema).ok, "the phone's own options are valid without any network");
   const ids = d.shortlist!.items.map((i) => i.dishId);
@@ -292,7 +292,7 @@ test("G2: a late, stale, incomplete or unknown-dish reply is ignored and the loc
 });
 
 test("a head count said as 'for four' or '4 of us' is read, and a dessert limit said in the question is used for that dessert", () => {
-  for (const [t, n] of [["Something sweet under 500 for four, gulab jamun or rasmalai?", 4], ["Gulab jamun or rasmalai for 4 under ₹500?", 4], ["hum teen log hain, kuch crispy?", 3], ["6 of us, starters?", 6]] as const) {
+  for (const [t, n] of [["Something sweet under 500 for four, gulab jamun or rasmalai?", 4], ["Gulab jamun or rasmalai for 4 under ₹500?", 4], ["three of us, anything crispy?", 3], ["6 of us, starters?", 6]] as const) {
     assert.equal(readAsk(t, EMPTY_PARTY).people, n, t);
   }
   for (const t of ["Paneer tikka for 420?", "for 2 minutes only", "tikka for 2 plates"]) assert.equal(readAsk(t, EMPTY_PARTY).people, null, t);
@@ -306,7 +306,7 @@ test("a head count said as 'for four' or '4 of us' is read, and a dessert limit 
 
 test("a question choosing between two dishes is never read as an order, typed at home or spoken", () => {
   assert.equal(asksForItems("Something sweet under 500 for four, gulab jamun or rasmalai?"), false);
-  assert.equal(asksForItems("Gulab Jamun ya Rasmalai? Bas ek-ek piece."), false);
+  assert.equal(asksForItems("Gulab Jamun or Rasmalai? Just one piece each."), false);
   assert.equal(asksForItems("2 paneer tikka and 1 hara bhara kebab"), true);
   assert.equal(asksForItems("paneer tikka or hara bhara kebab, please add one"), true, "order words still mean an order");
 });

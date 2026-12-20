@@ -203,6 +203,23 @@ function moneyIn(t: string): number | null {
   return null;
 }
 
+/**
+ * The table's head count. A later count wins when it corrects the total ("six, sorry, seven people"), but a
+ * smaller "N of us" after a total is a part of the table ("Six of us. Two of us are Jain"), never a new total.
+ */
+function tableTotal(t: string): number {
+  const re = new RegExp(`\\b${NUM}\\s*(?:,\\s*)?(of us|people|persons|pax|guests|friends|adults)\\b|\\bwe(?:'re| are)\\s+${NUM}\\b|\\btable (?:for|of)\\s+${NUM}\\b`, "g");
+  let total = NaN;
+  for (const m of t.matchAll(re)) {
+    const n = num(m[1] ?? m[3] ?? m[4]);
+    if (isNaN(n)) continue;
+    const subset = m[2] === "of us" || /\bfor\s*$/.test(t.slice(0, m.index));
+    if (!isNaN(total) && subset && n < total) continue;
+    total = n;
+  }
+  return total;
+}
+
 const NEW_TABLE: (keyof Party)[] = ["total", "veg", "jain", "vegan", "rest", "others", "eatsChicken", "mixedBoth", "allVeg", "kids", "allergies", "overlapAsk"];
 
 /**
@@ -214,17 +231,17 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
   const t = " " + text.toLowerCase().replace(/[’']/g, "'").replace(/[.!?]+(?=\s|$)/g, " , ") + " ";
   const p: Party = { ...base, allergies: [...base.allergies], note: text.trim(), surprise: false, craving: null };
 
-  const totalN = grab(t, new RegExp(`\\b${NUM}\\s*(?:,\\s*)?(?:of us|people|persons|pax|guests|friends|adults)\\b|\\bwe(?:'re| are)\\s+${NUM}\\b|\\btable (?:for|of)\\s+${NUM}\\b`));
+  const totalN = tableTotal(t);
   if (!isNaN(totalN)) {
     for (const k of NEW_TABLE) (p as unknown as Record<string, unknown>)[k] = (EMPTY_PARTY as unknown as Record<string, unknown>)[k];
     p.total = totalN;
   }
-  const ofThem = "(?:of (?:them|those|these|us))";
+  const ofThem = `(?:of (?:them|those|these|us)(?:\\s+${NUM})?)`;
   const veg = grab(t, new RegExp(`\\b${NUM}\\s+(?:pure\\s+)?(?:veg(?:etarians?|gies|s)?|vegetarian)\\b(?!an)`));
   const jain = grab(t, new RegExp(`\\b${NUM}\\s+(?:${ofThem}\\s+)?(?:is |are )?jains?\\b|\\b${ofThem}\\s+${NUM}\\s+jains?\\b`));
   const vegan = grab(t, new RegExp(`\\b${NUM}\\s+(?:${ofThem}\\s+)?(?:is |are )?vegans?\\b|\\b${ofThem}\\s+${NUM}\\s+vegans?\\b`));
   const kids = grab(t, new RegExp(`\\b${NUM}\\s+(?:kids?|child(?:ren)?|toddlers?)\\b`));
-  const nonveg = grab(t, new RegExp(`\\b${NUM}\\s+(?:non[- ]?veg(?:etarians?)?|meat[- ]eaters?|chicken[- ]?(?:eaters?|eat))\\b|\\b(?:the )?(?:other|rest of us|remaining)\\s+${NUM}\\b`));
+  const nonveg = grab(t, new RegExp(`\\b${NUM}\\s+(?:non[- ]?veg(?:etarians?)?|meat[- ]eaters?|chicken[- ]?(?:eaters?|eat))\\b|\\b${NUM}\\s+(?:of (?:us|them)\\s+)?eats?\\s+(?:chicken|meat|non[- ]?veg)\\b|\\b(?:the )?(?:other|rest of us|remaining)\\s+${NUM}\\b`));
   const included = new RegExp(ofThem).test(t) || /\b(in total|total|in all|including|altogether)\b/.test(t);
 
   if (!isNaN(veg)) p.veg = veg;

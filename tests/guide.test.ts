@@ -292,9 +292,11 @@ test("P0.1: a request in Spanish reads nothing, keeps what the table said, and a
   assert.equal(getTable().lines.length, 0);
 });
 
-test("P0.1: Hinglish and other scripts", () => {
-  assert.equal(say(["Gulab Jamun ya Rasmalai? Bas ek-ek piece."]).unsupported, false);
-  assert.equal(say(["Hum chhe log hain, do Jain hain. Kya share karein?"]).unsupported, false);
+test("P0.1: English only: other languages and scripts are not read, dish names still are", () => {
+  assert.equal(say(["Gulab Jamun or Rasmalai? Just one piece each."]).unsupported, false);
+  assert.equal(say(["Six of us, two are Jain. What should we share?"]).unsupported, false);
+  assert.equal(say(["Kothimbir vadi and sabudana vada"]).unsupported, false);
+  assert.equal(say(["Hum chhe log hain, do Jain hain. Kya share karein?"]).unsupported, true);
   assert.equal(say(["हम छह लोग हैं"]).unsupported, true);
   // The next English request clears the offer.
   const s = say(["Somos tres. ¿Qué se come en Bombay?", "Three of us, what's good?"]);

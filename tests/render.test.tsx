@@ -22,33 +22,33 @@ const render = (t: string, party = EMPTY_PARTY, subtotal = 0) => {
 };
 
 test("render: each decision shows its own pieces with app-bound prices and counts", () => {
-  const crispy = render("Hum chaar hain, crispy, zyada spicy nahi.");
+  const crispy = render("Four of us, crispy, not too spicy.");
   console.log("CRISPY:", crispy.text);
   assert.match(crispy.text, /For 4: 2 each/);
-  const tikka = render("Tikka mein kitne pieces?");
+  const tikka = render("How many pieces in the tikka?");
   console.log("TIKKA:", tikka.text);
   assert.match(tikka.text, /6 pieces a plate/);
   const party = { ...parseNote("Six of us", EMPTY_PARTY), budget: 3000, budgetScope: "meal" as const };
-  const sweet = render("Gulab Jamun ya Rasmalai? Bas ek-ek piece.", party, 2535);
+  const sweet = render("Gulab Jamun or Rasmalai? Just one piece each.", party, 2535);
   console.log("SWEET:", sweet.text);
   assert.match(sweet.text, /₹465/);
   assert.match(sweet.text, /Over your budget by ₹90/);
-  const water = render("Pehle paani milega?");
+  const water = render("Can we get water first?");
   console.log("WATER:", water.text);
   assert.match(water.text, /not a dish/);
   const allergy = render("I'm allergic to peanuts. Is this safe?");
   console.log("ALLERGY:", allergy.text);
   assert.doesNotMatch(allergy.text, /is safe|are safe/i);
-  const protein = render("Aaj ka protein complete karna hai");
+  const protein = render("I want to complete my protein today");
   console.log("PROTEIN:", protein.text);
   assert.match(protein.text, /don't have protein amounts/);
   const lost = render("asparagus ravioli please");
   console.log("LOST:", lost.text);
   assert.match(lost.text, /asparagus ravioli/);
-  const any = render("Kuch bhi");
-  console.log("KUCH:", any.text);
+  const any = render("Surprise me");
+  console.log("SURPRISE:", any.text);
   assert.match(any.text, /A crispy bite/);
-  const budget = render("₹500 mein ho jayega?", EMPTY_PARTY, 0);
+  const budget = render("Can we do it within ₹500?", EMPTY_PARTY, 0);
   console.log("BUDGET:", budget.text);
 });
 

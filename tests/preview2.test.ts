@@ -84,17 +84,17 @@ test("a planned round never turns a regular dish into a Jain line", () => {
   assert.ok(getTable().lines.every((l) => !l.prep));
 });
 
-test("breads by name: ₹215, then 'ek garlic naan aur' makes ₹320", () => {
-  for (const a of parseBreads("Harshal ko ek garlic naan, Rahul ko do butter roti")) addDish(a.dishId, a.qty, a.who);
+test("breads by name: ₹215, then 'one more garlic naan' makes ₹320", () => {
+  for (const a of parseBreads("One garlic naan for Harshal, two butter roti for Rahul")) addDish(a.dishId, a.qty, a.who);
   assert.equal(foodTotal(), 215);
-  for (const a of parseBreads("Ek garlic naan aur", ["garlic-naan"])) addDish(a.dishId, a.qty, a.who);
+  for (const a of parseBreads("One more garlic naan", ["garlic-naan"])) addDish(a.dishId, a.qty, a.who);
   assert.equal(foodTotal(), 320);
 });
 
 test("all-veg tables see no chicken; rice later holds rice back", () => {
-  const veg = parseNote("Chicken nahi, sab veg hain. Kuch crispy?", EMPTY_PARTY);
+  const veg = parseNote("No chicken, we're all veg. Something crispy?", EMPTY_PARTY);
   assert.ok(eligible(veg, "starters").every((d) => d.veg === "yes"));
-  const mains = parseNote("Mains light rakhna. Rice baad mein.", { ...EMPTY_PARTY, total: 4, others: "both" });
+  const mains = parseNote("Keep mains light. Rice later.", { ...EMPTY_PARTY, total: 4, others: "both" });
   assert.ok(!eligible(mains, "mains").some(isRice));
 });
 
@@ -102,27 +102,27 @@ test("all-veg tables see no chicken; rice later holds rice back", () => {
 test("fixture 1: six of us, two veg plans shared choices without asking about the other four first", () => {
   assert.deepEqual(readyToPlan(parseNote("Six of us, two veg. Starters first.")), { ok: true, ask: null });
 });
-test("fixture 2: 'baaki chaar sirf chicken' means no shared paneer", () => {
-  const p = parseNote("Hum chhe hain, do veg, baaki chaar sirf chicken.");
+test("fixture 2: 'the other four just chicken' means no shared paneer", () => {
+  const p = parseNote("Six of us, two veg, the other four just chicken.");
   assert.deepEqual([p.total, p.rest, p.others, readyToPlan(p).ok], [6, 4, "chicken", true]);
 });
-test("fixture 3: 'chaar chicken khaate hain, paneer bhi chalega' shares both and invents no total", () => {
-  const p = parseNote("Chaar chicken khaate hain, paneer bhi chalega.");
+test("fixture 3: 'four eat chicken, paneer is fine too' shares both and invents no total", () => {
+  const p = parseNote("Four eat chicken, paneer is fine too.");
   assert.deepEqual([p.total, p.rest, p.others], [null, 4, "both"]);
-  const q = parseNote("Chaar chicken khaate hain, paneer bhi chalega.", parseNote("Six of us, two veg."));
+  const q = parseNote("Four eat chicken, paneer is fine too.", parseNote("Six of us, two veg."));
   assert.deepEqual([q.total, q.others, readyToPlan(q).ok], [6, "both", true]);
 });
 test("fixture 4: seven, two veg with one Jain among them, chicken eaters, mild, ₹1,500", () => {
-  const p = parseNote("Hum saat hain, do veg, un dono mein se ek Jain. Baaki chicken khaate hain. Starters pehle. Zyada spicy nahi. Pandrah sau tak.");
+  const p = parseNote("Seven of us, two veg, one of those two is Jain. The others eat chicken. Starters first. Not too spicy. Budget 1500.");
   assert.deepEqual([p.total, p.veg, p.jain, p.eatsChicken, p.course, p.spice, p.budget], [7, 2, 1, true, "starters", "mild", 1500]);
   assert.equal(readyToPlan(p).ask, "sharing");
 });
-test("fixture 5: a new table of eight drops the old chicken choice, asks about overlap, keeps kuch bhi", () => {
-  const p = parseNote("Hum 8 log hain, 3 veg, ek Jain, starters mein kuch bhi. Budget ₹2,000.", parseNote("Hum chhe hain, do veg, baaki chaar sirf chicken."));
+test("fixture 5: a new table of eight drops the old chicken choice, asks about overlap, keeps surprise me", () => {
+  const p = parseNote("We are 8 people, 3 veg, one Jain, starters, surprise us. Budget ₹2,000.", parseNote("Six of us, two veg, the other four just chicken."));
   assert.deepEqual([p.total, p.others, p.overlapAsk, p.surprise, p.budget], [8, null, true, true, 2000]);
 });
 test("fixture 6: ₹1,200 for starters only", () => {
-  const p = parseNote("Starters ke liye baarah sau. Pura dinner nahi.");
+  const p = parseNote("Twelve hundred for starters only. Not the whole dinner.");
   assert.deepEqual([p.budget, p.budgetScope, p.course], [1200, "round", "starters"]);
 });
 test("fixture 7: 'six, sorry, seven' is seven, vegan inside the two veg", () => {
@@ -130,11 +130,11 @@ test("fixture 7: 'six, sorry, seven' is seven, vegan inside the two veg", () => 
   assert.deepEqual([p.total, p.veg, p.vegan], [7, 2, 1]);
   assert.match(summary(p), /1 vegan included/);
 });
-test("fixture 8: all veg and kuch crispy", () => {
-  const p = parseNote("Chicken nahi, sab veg hain. Kuch crispy?");
+test("fixture 8: all veg and something crispy", () => {
+  const p = parseNote("No chicken, we're all veg. Something crispy?");
   assert.deepEqual([p.allVeg, p.craving, p.surprise], [true, "crispy", true]);
 });
 test("fixture 9: light mains, rice later", () => {
-  const p = parseNote("Mains light rakhna. Rice baad mein.");
+  const p = parseNote("Keep mains light. Rice later.");
   assert.deepEqual([p.course, p.hunger, p.riceLater], ["mains", "light", true]);
 });
