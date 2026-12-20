@@ -19,7 +19,7 @@ export function minifyReply(r: StageAReply, typed: string | null): Record<string
   return m;
 }
 
-const CHANGE_DEFAULTS = { for: [], phrase: null, qty: null, unit: null, course: null, taste: null, targetRef: null, constraintType: null, value: null, strength: null, dependsOn: [], evidence: "" };
+const CHANGE_DEFAULTS = { for: [], phrase: null, qty: null, unit: null, course: null, taste: null, ingredient: null, targetRef: null, constraintType: null, value: null, strength: null, dependsOn: [], evidence: "" };
 const AUDIENCE_DEFAULTS = { count: null, rules: [], of: [], evidence: "" };
 
 export function expandReply(m: Record<string, unknown>, typed: string | null): StageAReply {

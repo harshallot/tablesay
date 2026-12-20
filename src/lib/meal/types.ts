@@ -1,7 +1,7 @@
 // The V4 meal record (schema v3). One meal per visit, kept on this phone. Models never write it: they propose
 // changes, and the dispatcher commits them through `reduce` after re-checking them against the current meal.
-//
 // Field names follow the plan's Contracts section. Refinements are recorded in docs/v4/LOG.md.
+import type { Question } from "./turn/serve";
 
 /** Integer paise. Catalogue rupees are converted once, at the catalogue boundary (money.ts toPaise). */
 export type Paise = number;
@@ -133,7 +133,10 @@ export interface StageLine {
 }
 
 /** The writes. View intents (compare, explain, answer, clarify, review, help) never come here. */
-export type OpBody =
+export type OpBody = {
+  /** Resolve these questions only if the write succeeds, in the same undo step. */
+  resolves?: string[];
+} & (
   | { kind: "party"; total: number | null; source: Source }
   | { kind: "audience"; audience: Audience }
   | { kind: "constraint"; constraint: Constraint; remove?: boolean }
@@ -142,7 +145,10 @@ export type OpBody =
   | { kind: "step"; lineId: string; delta: number }
   | { kind: "remove"; lineId: string }
   | { kind: "replace"; lineId: string; with: StageLine; source: Source }
+  | { kind: "askPending"; question: PendingQuestion }
+  | { kind: "resolvePending"; id: string }
   | { kind: "openTask"; task: Task }
+  | { kind: "updatePrefs"; taskId: string; prefs: { taste?: string; ingredient?: string } }
   | { kind: "decline"; taskId: string }
   | { kind: "defer"; taskId: string }
   /** "Show me others" ("different") or "neither": the next page, with the named dishes turned down. Lines stay. */
@@ -154,7 +160,8 @@ export type OpBody =
   | { kind: "undo"; roundId?: string }
   | { kind: "restore"; entries: RestoreEntry[] }
   /** Appends a turn (or replaces one with the same id) and folds the others. Keeps the last 20. Not undoable. */
-  | { kind: "turn"; turn: Turn };
+  | { kind: "turn"; turn: Turn }
+);
 
 /** Every op carries its id, the meal it was made for and the revision it was made against. */
 export type Op = OpBody & {
@@ -174,6 +181,7 @@ export type Op = OpBody & {
 export type RestoreEntry =
   | { kind: "line"; id: string; before: Line | null; after: Line | null }
   | { kind: "round"; id: string; before: Round | null; after: Round | null }
+  | { kind: "pending"; id: string; before: PendingQuestion | null; after: PendingQuestion | null }
   | { kind: "task"; id: string; before: Task | null; after: Task | null }
   | { kind: "audience"; id: string; before: Audience | null; after: Audience | null }
   | { kind: "constraint"; id: string; before: Constraint | null; after: Constraint | null }
@@ -186,6 +194,14 @@ export type Problem =
   | "nothing_to_undo" | "invalid" | "duplicate_payload" | "wrong_meal" | "storage";
 
 export type OpResult = { ok: true; label: string } | { ok: false; problem: Problem; detail?: string };
+
+export interface PendingQuestion {
+  id: string;
+  kind: Question["kind"];
+  payload: Question;
+  askedTurnId: string;
+  createdAt: number;
+}
 
 export interface Meal {
   v: 3;
@@ -200,6 +216,7 @@ export interface Meal {
   audiences: Audience[];
   constraints: Constraint[];
   tasks: Task[];
+  pending: PendingQuestion[];
   lines: Line[];
   rounds: Round[];
   turns: Turn[];

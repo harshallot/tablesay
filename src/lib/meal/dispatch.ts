@@ -2,7 +2,7 @@
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
 // meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
-import { buildView, doneText, type Brief, type View, type ViewInput } from "./openui/brief";
+import { buildView, doneText, sid, type Brief, type View, type ViewInput } from "./openui/brief";
 import { modelBrief, programVisible, spliceHost } from "./openui/modelbrief";
 import { validateProgram } from "./openui/validate";
 import { uuid, MENU_VERSION, REGISTRY_VERSION } from "./fresh";
@@ -95,7 +95,7 @@ export interface Outcome {
   changed: string[];
 }
 
-/** What the active turn was built from, so a tap that answers one question keeps the others. Memory only. */
+/** Transient presentation inputs. Pending questions live in the meal and survive reloads. */
 const inputs = new Map<string, Omit<ViewInput, "meal" | "turnId" | "newLineId">>();
 const lineIdFor = (turnId: string) => (key: string) => `ln_${turnId.slice(-8)}_${key.slice(-24)}_${uuid().slice(0, 6)}`;
 
@@ -267,10 +267,21 @@ export async function sendTurn(
     usable();
     return { turnId, response: r, applied: 0, held: 0, timing };
   }
+  const asks: Extract<OpBody, { kind: "askPending" }>[] = [];
+  const notices: TurnResponse["questions"] = [];
+  for (const payload of r.questions) {
+    if (payload.kind === "refused" || (payload.kind === "missing_dish" && !payload.closest)) {
+      notices.push(payload);
+      continue;
+    }
+    if ((payload.kind === "which_line" || payload.kind === "which_task" || payload.kind === "which_dish") && !payload.options.length) continue;
+    asks.push({ kind: "askPending", question: { id: payload.id, kind: payload.kind, payload, askedTurnId: turnId, createdAt: sent } });
+  }
+  const response = { ...r, questions: notices };
   // Spoken changes, and any turn the coverage check held, wait for the table's "Looks right". The single arm's
   // program is kept with the turn's inputs and checked only once the changes are in.
   if ((voice || r.hold) && r.changes.length) {
-    writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: r, heard: { changes: r.changes, transcript: r.transcript ?? text ?? "", source: voice ? "voice" : "text" } });
+    writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response, heard: { changes: r.changes, asks, transcript: r.transcript ?? text ?? "", source: voice ? "voice" : "text" } });
     heldResponses.set(turnId, r);
     usable();
     return { turnId, response: r, applied: 0, held: r.changes.length, timing };
@@ -287,9 +298,10 @@ export async function sendTurn(
       done.push(...doneText(before, c.op));
     } else conflicts.push(c);
   }
+  for (const ask of asks) commit(opFor(ask, { opId: `${eventId}:ask:${ask.question.id}` }));
   const kinds = rb.apply.map((c) => c.op.kind);
   const did = kinds.includes("stage") ? "added" : kinds.some((k) => k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "changed" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
-  await compose(turnId, { kind, ...(text ? { text } : {}) }, { response: r, conflicts, did, ...focusOf(r) }, done, r, timing);
+  await compose(turnId, { kind, ...(text ? { text } : {}) }, { response, conflicts, did, ...focusOf(r) }, done, r, timing);
   usable();
   return { turnId, response: r, applied, held: 0, timing };
 }
@@ -343,7 +355,7 @@ export async function confirmHeard(actionId = "q_heard_yes"): Promise<Outcome> {
   const x = inputs.get(t.turnId) ?? {};
   const timing = timings.find((y) => y.turnId === t.turnId) ?? { turnId: t.turnId, mode, input: "voice" as const, ackMs: null, usableMs: null, aMs: null, bMs: null, source: "composer" as const, tokens: {} };
   const started = Date.now();
-  await compose(t.turnId, t.input, { ...x, response: x.response ? { ...x.response, questions: [] } : x.response, heard: null, did, ...focusOf(r) }, done, r, timing);
+  await compose(t.turnId, t.input, { ...x, heard: null, did, ...focusOf(r) }, done, r, timing);
   timing.afterConfirmMs = Date.now() - started;
   return { ok: true, label: last.label, changed: changedLines(before, getMeal()) };
 }
@@ -357,9 +369,12 @@ export function tap(actionId: string): Outcome {
   const a: BoundAction | undefined = t?.actionMap[actionId];
   if (!t || !a) return { ok: false, problem: "stale", changed: [] };
   const x = inputs.get(t.turnId) ?? {};
-  // Answering a question closes that question; the turn's other questions stay.
-  const remaining = (qs: TurnResponse["questions"] = []) => qs.filter((q) => !actionId.startsWith(`q_${q.id.replace(/[^A-Za-z0-9_]/g, "_")}`));
-  const rest = { ...x, response: x.response ? { ...x.response, questions: remaining(x.response.questions) } : x.response, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
+  const pending = before.pending.find((q) => actionId.startsWith(`q_${sid(q.id)}_`));
+  const rest = { ...x, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
+  if (pending && (a.kind === "shell" || a.kind === "intent")) {
+    const result = commit(opFor({ kind: "resolvePending", id: pending.id }));
+    if (!result.ok) return { ok: false, problem: result.problem, changed: [] };
+  }
   switch (a.kind) {
     case "op":
     case "ops": {
@@ -369,7 +384,11 @@ export function tap(actionId: string): Outcome {
       for (let i = 0; i < ops.length; i++) {
         const now = getMeal();
         // One id per tap on this version of the turn: a double tap on the same screen is one write.
-        last = commitOp(ops[i], `${t.turnId}:${actionId}:${hash(t.program ?? "")}${ops.length > 1 ? `:${i}` : ""}`);
+        const op = ops[i];
+        const answer = pending && i === ops.length - 1;
+        // An Undo can put the same chip on an identical screen again.
+        const version = pending ? before.rev : hash(t.program ?? "");
+        last = commitOp(answer ? { ...op, resolves: [...(op.resolves ?? []), pending.id] } : op, `${t.turnId}:${actionId}:${version}${ops.length > 1 ? `:${i}` : ""}`);
         if (!last.ok) break;
         // A replayed tap changes nothing, so it adds nothing to what the turn did.
         if (getMeal().rev !== now.rev) done.push(...doneText(now, ops[i]));
@@ -395,7 +414,7 @@ export function tap(actionId: string): Outcome {
     case "decision":
       return { ok: true, changed: [] };
     case "shell":
-      if (a.control === "dismiss") writeTurn(t.turnId, t.input, rest);
+      if (pending || a.control === "dismiss") writeTurn(t.turnId, t.input, rest);
       return { ok: true, control: a.control, taskId: a.taskId, changed: [] };
   }
 }

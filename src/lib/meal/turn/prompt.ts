@@ -22,6 +22,8 @@ export const STAGE_A_FIELDS = `Field notes:
 - changes.op: order, set_qty, step, remove, replace, restrict, relax, suggest, decline, defer, more ("something different"), neither ("neither of those").
 - changes.for: audience ids or refs the change is for. Empty when nobody said.
 - A kind of dish asked for without naming one ("spicy starters", "something light", "ideas for the Jain pair") is op suggest, with course and taste. A taste is not a restriction.
+- "something with paneer" is op suggest with ingredient "paneer". Keep every taste and ingredient word the diner said.
+- "Neither of those", "not those", "anything else?" about suggestions already shown is op neither (or more), with targetRef set to that task's id from CONTEXT. Do not use suggest for it.
 - targetRef only when the diner's words say which line or task; otherwise leave it null.
 - A question about a dish ("what is the paneer tikka?") or a comparison: intents explain or compare, with each dish's words in unresolved.
 - If the diner is not speaking English, return status unclear and no changes.

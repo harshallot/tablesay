@@ -44,7 +44,8 @@ function readMeal(mealId: string): Meal | null {
     const raw = localStorage.getItem(mealKey(mealId));
     if (!raw) return null;
     const m = JSON.parse(raw) as Meal;
-    return m && m.v === 3 && m.mealId === mealId && Array.isArray(m.lines) ? m : null;
+    if (!m || m.v !== 3 || m.mealId !== mealId || !Array.isArray(m.lines)) return null;
+    return { ...m, pending: Array.isArray(m.pending) ? m.pending : [] };
   } catch {
     return null; // a broken save starts a fresh meal; the old key is left alone
   }

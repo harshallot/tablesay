@@ -138,10 +138,13 @@ test("spoken: the model composes only after Looks right", async () => {
   await sendTurn({ audio: new Blob([new Uint8Array(64)]) });
   assert.equal(getMeal().tasks.length, 0, "nothing applied before the table says so");
   assert.equal(activeTurn(getMeal())!.generated, "composer");
+  assert.deepEqual(getMeal().pending, []);
   const o = await confirmHeard();
   assert.equal(o.ok, true);
   assert.ok(getMeal().tasks.length >= 1);
   assert.equal(activeTurn(getMeal())!.generated, "model");
+  assert.deepEqual(getMeal().pending.map((q) => q.kind), ["which_audience"]);
+  assert.match(activeTurn(getMeal())!.program!, /ChoiceChips/);
   assert.ok(typeof __timings().at(-1)!.afterConfirmMs === "number");
   setComposeMode("a+composer");
 });

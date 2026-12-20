@@ -63,7 +63,7 @@ export interface ViewInput {
   newLineId: (key: string) => string;
   response?: Pick<TurnResponse, "status" | "questions" | "hold" | "intents" | "transcript" | "changes"> | null;
   /** Spoken changes waiting for the table's "Looks right". */
-  heard?: { changes: Change[]; transcript: string; source: "voice" | "text" } | null;
+  heard?: { changes: Change[]; asks?: OpBody[]; transcript: string; source: "voice" | "text" } | null;
   conflicts?: Change[];
   /** What the last tap did, for the waiter line. */
   did?: "added" | "changed" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
@@ -117,14 +117,15 @@ export function buildView(x: ViewInput): View {
     questions.push({
       id,
       options: [
-        issue("q_heard_yes", { kind: "ops", ops: x.heard.changes.map((c) => c.op), label: "Looks right" }),
+        issue("q_heard_yes", { kind: "ops", ops: [...x.heard.changes.map((c) => c.op), ...(x.heard.asks ?? [])], label: "Looks right" }),
         issue("q_heard_edit", { kind: "shell", control: "edit", label: "Edit" }),
         issue("q_heard_no", { kind: "shell", control: "dismiss", label: "Not that" }),
       ],
     });
   }
 
-  for (const q of r?.questions ?? []) {
+  // The dispatcher leaves only turn-local notices on the response after committing questions.
+  for (const q of [...m.pending.map((p) => p.payload), ...(r?.questions ?? [])]) {
     const qid = `q_${sid(q.id)}`;
     switch (q.kind) {
       case "which_dish":
@@ -138,11 +139,17 @@ export function buildView(x: ViewInput): View {
         note(qid, "refused", `${dishName(q.dishId)} ${PROBLEM[q.problem] ?? "can't go in for"} ${q.audienceId ? audienceLabel(m, q.audienceId) : "the table"}, so I left it out.`);
         break;
       case "which_audience": {
-        const opts: [string, BoundAction][] = q.options.map((aid, i) => {
+        const rest = q.rest?.op.kind === "audience" ? q.rest.op.audience : null;
+        const existing = rest && m.audiences.find((a) => a.id === rest.id || (
+          a.relation.kind === "partition" && rest.relation.kind === "partition" &&
+          a.relation.of === rest.relation.of && !a.rules.length && a.count === rest.count
+        ));
+        const options = q.options.map((id) => existing && id === rest?.id ? existing.id : id);
+        const opts: [string, BoundAction][] = [...new Set(options)].map((aid, i) => {
           const op = q.line.op as Extract<OpBody, { kind: "stage" }>;
-          const withIds = { ...op, lines: op.lines.map((l) => ({ ...l, audienceIds: [aid] })) };
-          if (q.rest && aid === (q.rest.op as Extract<OpBody, { kind: "audience" }>).audience.id) {
-            const n = (q.rest.op as Extract<OpBody, { kind: "audience" }>).audience.count;
+          const withIds = { ...op, roundId: roundFor, lines: op.lines.map((l) => ({ ...l, audienceIds: [aid] })) };
+          if (q.rest && rest && aid === rest.id && !existing) {
+            const n = rest.count;
             return [`${qid}_${i}`, { kind: "ops", ops: [q.rest.op, withIds], label: n ? `For the other ${n === 2 ? "two" : n === 3 ? "three" : n === 4 ? "four" : n}` : "For the others" }];
           }
           return [`${qid}_${i}`, { kind: "op", op: withIds, label: `For ${audienceLabel(m, aid)}` }];
@@ -151,8 +158,10 @@ export function buildView(x: ViewInput): View {
         break;
       }
       case "confirm_qty": {
-        const op = q.change.op as Extract<OpBody, { kind: "stage" }>;
-        const suggest: OpBody = { ...op, lines: op.lines.map((l) => ({ ...l, qty: q.suggest })) };
+        const change = q.change.op;
+        if (change.kind !== "stage" && change.kind !== "setQty") break;
+        const op = change.kind === "stage" ? { ...change, roundId: roundFor } : change;
+        const suggest: OpBody = op.kind === "stage" ? { ...op, lines: op.lines.map((l) => ({ ...l, qty: q.suggest })) } : { ...op, qty: q.suggest };
         ask(qid, `${q.said} × ${dishName(q.dishId)} is a lot for your table. Did you mean ${q.suggest}?`, [
           [`${qid}_s`, { kind: "op", op: suggest, label: `${q.suggest}, please` }],
           [`${qid}_y`, { kind: "op", op: { ...op, confirmedQty: true }, label: `Yes, ${q.said}` }],
