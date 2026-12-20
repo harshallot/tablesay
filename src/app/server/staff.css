@@ -1,0 +1,12 @@
+.staff-view { max-width: 520px; margin: auto; padding: 24px var(--gutter); }
+.staff-view header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.staff-view h1 { font-size: 1.4rem; }
+.staff-view a { color: var(--brand); padding-block: 12px; }
+.staff-view [role=status] { font-weight: 650; }
+.staff-view section { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; margin: 16px 0; padding: 16px; }
+.staff-view h3 { margin: 0; font-size: 1.05rem; }
+.staff-view ul { list-style: none; padding: 0; }
+.staff-view li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.staff-view label { display: block; font-weight: 600; }
+.staff-view input { display: block; width: 100%; margin: 6px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 1rem; }
+.staff-view button { margin: 4px 6px 0 0; }

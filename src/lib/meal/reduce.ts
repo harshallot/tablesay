@@ -4,6 +4,7 @@
 import { DISH_BY_ID } from "../../data/menu";
 import { addPaise, lineAmount } from "./money";
 import { allergyHold, cataloguePaise, checkPrice, checkQty, eligible, holdCovers, rulesFor } from "./policy";
+import { STAFF_APPROVED } from "./types";
 import type { Audience, Constraint, Hold, Line, Meal, Op, OpBody, Problem, RestoreEntry, Round, Task } from "./types";
 
 export type Reduced =
@@ -68,6 +69,10 @@ const KEY = { pending: "id", line: "lineId", round: "roundId", task: "id", audie
 function restore(m: Meal, entries: RestoreEntry[]): Reduced {
   let next: Meal = { ...m };
   for (const e of entries) {
+    // Undo (including an old saved inverse) must never take an active hold off the table.
+    if (e.kind === "hold" && m.holds.some((h) => h.id === e.id && h.reason === "allergy" && !h.releasedAt)) return fail("held");
+    if (e.kind === "constraint" && m.holds.some((h) => h.constraintId === e.id && !h.releasedAt) && loosens(e.after ?? undefined, e.before)) return fail("held");
+    if (e.kind === "round" && e.before?.channel === "confirmed" && e.after?.channel !== "confirmed") return fail("not_server_view");
     if (e.kind === "party") {
       if (!same(next.party, e.after)) return fail("conflict", "party changed since");
       next = { ...next, party: e.before };
@@ -360,7 +365,8 @@ function apply(m: Meal, op: Op): Reduced {
       return { ok: true, next: { ...m, rounds }, inverse: undefined as never, label: "Shown to your server" };
     }
     case "serverConfirm": {
-      if (op.by !== "server-view") return fail("not_server_view");
+      if (op.by !== STAFF_APPROVED) return fail("not_server_view");
+      if (op.reviewedStamp !== m.stamp) return fail("stale");
       const r = m.rounds.find((x) => x.roundId === op.roundId);
       if (!r) return fail("missing", "round");
       if (r.channel !== "shown") return fail("invalid", "not shown to the server");
@@ -368,9 +374,11 @@ function apply(m: Meal, op: Op): Reduced {
       return { ok: true, next: { ...m, rounds }, inverse: undefined as never, label: "Confirmed by your server" };
     }
     case "releaseHold": {
-      if (op.by !== "server-view") return fail("not_server_view");
+      if (op.by !== STAFF_APPROVED) return fail("not_server_view");
+      if (op.reviewedStamp !== m.stamp) return fail("stale");
       const h = m.holds.find((x) => x.id === op.holdId);
       if (!h) return fail("missing", "hold");
+      if (h.reason !== "allergy") return fail("invalid", "not an allergy hold");
       if (h.releasedAt) return fail("invalid", "already released");
       const holds = m.holds.map((x) => (x.id === h.id ? { ...x, releasedAt: op.at, releasedBy: "server-view" as const } : x));
       return { ok: true, next: { ...m, holds }, inverse: undefined as never, label: "Released by your server" };

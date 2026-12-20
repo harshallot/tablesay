@@ -3,7 +3,7 @@ import "./setup";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
-import { __setPost, __setPostB, addFromMenu, removeLine, send, serverConfirm, setQty, step, tap, undo, welcome } from "../src/lib/meal/dispatch";
+import { __setPost, __setPostB, addFromMenu, removeLine, send, staffAction, setQty, step, tap, undo, welcome } from "../src/lib/meal/dispatch";
 import { __resetMealStore, adoptMeal, getMeal, hydrateMeal } from "../src/lib/meal/store";
 import { activeTurn } from "../src/lib/meal/turnlog";
 import { modelBrief, spliceHost } from "../src/lib/meal/openui/modelbrief";
@@ -396,7 +396,7 @@ test("DishCard: Undo restores the chosen task, and zero removes the editable lin
   }
 });
 
-test("OrderTray: review is read-only, edits and Undo use the draft, only the server can finish Send", () => {
+test("OrderTray: review is read-only, edits and Undo use the draft, only the server can finish Send", async (t) => {
   start(build({ kind: "party", total: 4, source: g }));
   assert.ok(addFromMenu("paneer-tikka").ok);
   const { lineId, roundId } = getMeal().lines[0];
@@ -415,6 +415,11 @@ test("OrderTray: review is read-only, edits and Undo use the draft, only the ser
   assert.ok(send(roundId).ok);
   assert.equal(getMeal().rounds[0].channel, "shown");
   assert.equal(step(lineId, 1).problem, "conflict");
-  assert.ok(serverConfirm(roundId).ok);
+  const post = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 403 }));
+  const action = { kind: "serverConfirm", roundId } as const;
+  assert.equal((await staffAction(action, getMeal(), "")).ok, false);
+  assert.equal(getMeal().rounds[0].channel, "shown");
+  post.mock.mockImplementation(async () => new Response(null, { status: 204 }));
+  assert.ok((await staffAction(action, getMeal(), "test")).ok);
   assert.equal(getMeal().rounds[0].channel, "confirmed");
 });

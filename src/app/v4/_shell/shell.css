@@ -57,9 +57,7 @@
 .v4-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .v4-sheet-head h2 { margin: 0; font-size: 1.2rem; }
 .v4-menu { list-style: none; padding: 0; margin: 8px 0; }
-.v4-menu li, .v4-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.v4-lane h3 { font-size: 0.95rem; margin: 12px 0 4px; }
-.v4-lane ul { list-style: none; padding: 0; margin: 0; }
+.v4-menu li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .ot-lane .glow { animation: v4glow 1.6s ease-out; }
 @keyframes v4glow { from { background: var(--mango-soft); } to { background: transparent; } }
 .link { background: none; border: 0; color: var(--brand); text-decoration: underline; min-height: 44px; padding: 0 6px; font-weight: 600; }

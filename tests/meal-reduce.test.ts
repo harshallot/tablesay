@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mealPaise, opHash, reduce, rulesFor } from "../src/lib/meal/reduce";
 import { totals } from "../src/lib/meal/project";
+import { STAFF_APPROVED } from "../src/lib/meal/types";
 import type { Constraint, Meal } from "../src/lib/meal/types";
 import { aud, guest, id, meal, model, op, run, sixPartition, stage } from "./meal/helpers";
 
@@ -127,10 +128,15 @@ test("an allergy hold blocks saveRound for its scope; only releaseHold from the 
   m = run(m, { kind: "constraint", constraint: allergy });
   assert.equal(m.holds.length, 1);
   assert.deepEqual(reduce(m, op(m, { kind: "saveRound", roundId: "r1" })), { ok: false, problem: "held", detail: "NL" });
-  assert.deepEqual(reduce(m, op(m, { kind: "releaseHold", holdId: "hold_al", by: "guest" as never, at: 1 })), { ok: false, problem: "not_server_view", detail: undefined });
+  assert.deepEqual(reduce(m, op(m, { kind: "releaseHold", holdId: "hold_al", by: "guest" as never, reviewedStamp: m.stamp, at: 1 })), { ok: false, problem: "not_server_view", detail: undefined });
+  const forged = { kind: "releaseHold", holdId: "hold_al", by: "server-view", reviewedStamp: m.stamp, at: 1 };
+  assert.equal(reduce(m, op(m, forged as never)).ok, false, "the old string marker is insufficient");
+  assert.equal(reduce(m, op(m, { kind: "releaseHold", holdId: "hold_al", by: STAFF_APPROVED, reviewedStamp: "older", at: 1 })).ok, false);
+  const saved = JSON.parse(JSON.stringify(m));
+  assert.deepEqual(reduce(saved, op(saved, { kind: "undo" })), { ok: false, problem: "held", detail: undefined });
   // Removing the allergy can't lift the hold either.
   assert.equal(reduce(m, op(m, { kind: "constraint", constraint: { ...allergy, confirmed: true, source: guest }, remove: true })).ok, false);
-  m = run(m, { kind: "releaseHold", holdId: "hold_al", by: "server-view", at: 1700000000000 });
+  m = run(m, { kind: "releaseHold", holdId: "hold_al", by: STAFF_APPROVED, reviewedStamp: m.stamp, at: 1700000000000 });
   assert.equal(m.holds[0].releasedAt, 1700000000000);
   assert.equal(m.holds[0].releasedBy, "server-view");
   m = run(m, { kind: "saveRound", roundId: "r1" });
@@ -165,7 +171,7 @@ test("a failed write leaves the meal exactly as it was", () => {
     stage("r1", [{ dishId: "nope", qty: 1 }]),
     stage("r1", [{ dishId: "chicken-lollipop", qty: 0 }]),
     { kind: "step" as const, lineId: "missing", delta: 1 },
-    { kind: "serverConfirm" as const, roundId: "r1", by: "server-view" as const, at: 1 },
+    { kind: "serverConfirm" as const, roundId: "r1", by: STAFF_APPROVED as typeof STAFF_APPROVED, reviewedStamp: m.stamp, at: 1 },
     { kind: "party" as const, total: 0, source: guest },
   ]) {
     const r = reduce(m, op(m, body));
@@ -204,8 +210,9 @@ test("Confirmed by your server: only after the round is saved, shown, and confir
   let m = run(meal(), stage("r1", [{ dishId: "chicken-lollipop", qty: 1 }]));
   assert.equal(reduce(m, op(m, { kind: "showServer", roundId: "r1" })).ok, false, "save first");
   m = run(m, { kind: "saveRound", roundId: "r1" }, { kind: "showServer", roundId: "r1" });
-  assert.equal(reduce(m, op(m, { kind: "serverConfirm", roundId: "r1", by: "guest" as never, at: 1 })).ok, false);
-  m = run(m, { kind: "serverConfirm", roundId: "r1", by: "server-view", at: 42 });
+  assert.equal(reduce(m, op(m, { kind: "serverConfirm", roundId: "r1", by: "guest" as never, reviewedStamp: m.stamp, at: 1 })).ok, false);
+  assert.equal(reduce(m, op(m, { kind: "serverConfirm", roundId: "r1", by: "server-view" as never, reviewedStamp: m.stamp, at: 1 })).ok, false);
+  m = run(m, { kind: "serverConfirm", roundId: "r1", by: STAFF_APPROVED, reviewedStamp: m.stamp, at: 42 });
   assert.deepEqual([m.rounds[0].channel, m.rounds[0].confirmedAt], ["confirmed", 42]);
   assert.equal(reduce(m, op(m, { kind: "step", lineId: m.lines[0].lineId, delta: 1 })).ok, false, "a confirmed round can't change");
 });

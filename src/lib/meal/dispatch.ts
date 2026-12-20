@@ -8,6 +8,7 @@ import { validateProgram } from "./openui/validate";
 import { uuid, MENU_VERSION, REGISTRY_VERSION } from "./fresh";
 import { compactContext } from "./project";
 import { rebase, type Change } from "./rebase";
+import { STAFF_APPROVED } from "./types";
 import { commit, getMeal, opFor } from "./store";
 import { activeTurn, turnFor } from "./turnlog";
 import { STAGE_B_BUDGET_MS } from "./turn/stageb";
@@ -481,9 +482,28 @@ export function send(roundId: string): Outcome {
   return { ok: shown.ok, label: shown.ok ? "Shown to your server" : s.label, changed: changedLines(before, getMeal()) };
 }
 
-/** Only the server-facing view calls these. */
-export const serverConfirm = (roundId: string) => control({ kind: "serverConfirm", roundId, by: "server-view", at: Date.now() }, `confirm_${roundId}`, "saved");
-export const releaseHold = (holdId: string) => control({ kind: "releaseHold", holdId, by: "server-view", at: Date.now() }, `release_${holdId}`, null);
+export type StaffAction = { kind: "serverConfirm"; roundId: string } | { kind: "releaseHold"; holdId: string };
+
+/** One PIN check per action. Keep the target here on the phone and refuse a changed meal,
+ * even if another tab changed it while the staff member was entering the PIN. */
+export async function staffAction(action: StaffAction, reviewed: Meal, pin: string, signal?: AbortSignal): Promise<Outcome> {
+  const failed = (problem: Outcome["problem"]): Outcome => ({ ok: false, problem, changed: [] });
+  if (reviewed !== getMeal()) return failed("stale");
+  try {
+    const result = await fetch("/api/v4/staff", {
+      method: "POST", headers: { "content-type": "application/json" }, cache: "no-store", redirect: "error",
+      body: JSON.stringify({ kind: action.kind, pin }), signal,
+    });
+    if (result.status !== 204) return failed(result.status === 403 ? "not_server_view" : "network");
+  } catch {
+    return failed("network");
+  }
+  if (signal?.aborted || reviewed !== getMeal()) return failed("stale");
+  const approval = { by: STAFF_APPROVED, reviewedStamp: reviewed.stamp, at: Date.now() } as const;
+  return action.kind === "serverConfirm"
+    ? control({ kind: "serverConfirm", roundId: action.roundId, ...approval }, `confirm_${action.roundId}`, "saved")
+    : control({ kind: "releaseHold", holdId: action.holdId, ...approval }, `release_${action.holdId}`, null);
+}
 
 /** Opens the first turn of a visit. */
 export function welcome() {
