@@ -30,7 +30,7 @@ const schemaFor = (variant: string) =>
 export async function GET() {
   if (!v4On()) return fail(404, "not_found");
   return Response.json(
-    { enabled: !!process.env.GEMINI_API_KEY, voice: !!process.env.GEMINI_API_KEY && on(process.env.TABLESAY_VOICE_ENABLED), maxSeconds: MAX_SECONDS },
+    { enabled: !!process.env.GEMINI_API_KEY, voice: !!process.env.GEMINI_API_KEY && (on(process.env.TABLESAY_VOICE_ENABLED) || evalOn()), maxSeconds: MAX_SECONDS },
     { headers: { "cache-control": "no-store" } },
   );
 }
@@ -51,7 +51,8 @@ export async function POST(req: Request) {
       if (text.length > JSON_MAX) return fail(413, "too_big");
       envelope = JSON.parse(text);
     } else if (type === "multipart/form-data") {
-      if (!on(process.env.TABLESAY_VOICE_ENABLED)) return fail(403, "voice_off");
+      // Voice follows the site's switch; evaluation builds (deploy previews) have it on for the spoken run.
+      if (!on(process.env.TABLESAY_VOICE_ENABLED) && !evalOn()) return fail(403, "voice_off");
       const form = await req.formData();
       const env = form.get("envelope");
       const clip = form.get("audio");
