@@ -1,0 +1,209 @@
+// Shared policy: what a dish may be offered or staged for, what a phrase names, whether a price or a quantity
+// makes sense, and what an allergy holds. Pure functions over the catalogue and the meal's facts. It reuses the
+// existing catalogue rules (jainOk, resolvePrep, the dish name index) rather than restating them.
+import { DISH_BY_ID, MENU, jainOk } from "../../data/menu";
+import type { Dish } from "../../data/types";
+import { buildIndex, readDishes, type DishIndex } from "../guide/state";
+import { closestDish } from "../orderText";
+import { resolvePrep } from "../table";
+import { toPaise } from "./money";
+import type { Audience, Constraint, Hold, Line, Paise, Problem, Rule } from "./types";
+
+export { jainOk, resolvePrep };
+
+/** Vegan as served, or the vegan preparation when the guest chose it. Never assumed. */
+export function veganFor(d: Dish, prep: "vegan" | null | undefined): boolean {
+  if (d.veg !== "yes") return false;
+  if (d.vegan === "yes") return true;
+  return d.vegan === "on_request" && prep === "vegan";
+}
+
+// ---------- audiences ----------
+
+const parentsOf = (a: Audience): string[] => (a.relation.kind === "root" ? [] : a.relation.kind === "partition" ? [a.relation.of] : a.relation.of);
+
+/** The audience and every audience it sits inside. */
+export function ancestorsOf(audiences: Audience[], id: string): string[] {
+  const out: string[] = [];
+  const walk = (x: string) => {
+    if (out.includes(x)) return;
+    out.push(x);
+    const a = audiences.find((y) => y.id === x);
+    if (a) for (const p of parentsOf(a)) walk(p);
+  };
+  walk(id);
+  return out;
+}
+
+/**
+ * Everyone a line for these audiences feeds: the audiences themselves and every group inside them. A dish for
+ * "the Jain pair" also feeds "the one of them who is vegan", so it has to suit both.
+ */
+export function fedBy(audiences: Audience[], ids: string[]): string[] {
+  const out = new Set<string>(ids);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const a of audiences) {
+      if (out.has(a.id)) continue;
+      if (parentsOf(a).some((p) => out.has(p))) {
+        out.add(a.id);
+        grew = true;
+      }
+    }
+  }
+  return [...out];
+}
+
+const appliesTo = (c: Constraint, chain: string[]) =>
+  c.subject === "meal" || (typeof c.subject === "object" && "audienceId" in c.subject && chain.includes(c.subject.audienceId));
+
+/** The diet rules an audience lives by: its own, those of every group it sits inside, and diet restrictions on them. */
+export function rulesFor(audiences: Audience[], constraints: Constraint[], id: string): Set<Rule> {
+  const chain = ancestorsOf(audiences, id);
+  const rules = new Set<Rule>();
+  for (const x of chain) for (const r of audiences.find((a) => a.id === x)?.rules ?? []) rules.add(r);
+  for (const c of constraints) if (c.type === "diet" && c.strength === "restriction" && appliesTo(c, chain)) rules.add(c.value as Rule);
+  return rules;
+}
+
+const HEAT = ["none", "mild", "medium", "hot"] as const;
+
+export interface EligibleOpts {
+  prep?: "vegan" | null;
+  /** Suggestions never include alcohol. A guest may still name a drink for a table with no kids. */
+  purpose?: "suggest" | "stage";
+}
+export type Verdict = { ok: true } | { ok: false; problem: Problem; audienceId?: string };
+
+/**
+ * Whether a dish may go to these audiences. A shared dish must suit every audience it is for and every group
+ * inside them. Unknown suitability fails a hard restriction. Preferences never block.
+ */
+export function eligible(dish: Dish | undefined, audienceIds: string[], facts: { audiences: Audience[]; constraints: Constraint[] }, opts: EligibleOpts = {}): Verdict {
+  if (!dish) return { ok: false, problem: "unknown_dish" };
+  if (!dish.available) return { ok: false, problem: "unavailable" };
+  if (dish.alcohol && (opts.purpose ?? "suggest") === "suggest") return { ok: false, problem: "alcohol" };
+  const fed = fedBy(facts.audiences, audienceIds.length ? audienceIds : facts.audiences.filter((a) => a.relation.kind === "root").map((a) => a.id));
+  for (const id of fed) {
+    const rules = rulesFor(facts.audiences, facts.constraints, id);
+    if (rules.has("veg") && dish.veg !== "yes") return { ok: false, problem: "diet", audienceId: id };
+    if (rules.has("jain") && !jainOk(dish)) return { ok: false, problem: "diet", audienceId: id };
+    if (rules.has("vegan") && !veganFor(dish, opts.prep)) return { ok: false, problem: "diet", audienceId: id };
+    if (rules.has("kids") && dish.alcohol) return { ok: false, problem: "alcohol", audienceId: id };
+    const chain = ancestorsOf(facts.audiences, id);
+    for (const c of facts.constraints) {
+      if (c.strength !== "restriction" || !appliesTo(c, chain)) continue;
+      if (c.type === "allergy" && allergenHit(dish, String(c.value))) return { ok: false, problem: "allergy", audienceId: id };
+      if (c.type === "heat" && dish.spice !== "n/a" && HEAT.indexOf(dish.spice) > HEAT.indexOf(c.value as (typeof HEAT)[number])) return { ok: false, problem: "heat", audienceId: id };
+      if (c.type === "exclude") {
+        const v = c.value as { dishId?: string; ingredient?: string };
+        if ((v.dishId && v.dishId === dish.id) || (v.ingredient && dish.ingredient.toLowerCase() === v.ingredient.toLowerCase())) return { ok: false, problem: "excluded", audienceId: id };
+      }
+    }
+  }
+  if (opts.prep === "vegan" && resolvePrep(dish, "vegan") === "invalid") return { ok: false, problem: "diet" };
+  return { ok: true };
+}
+
+/** Allergen data is unverified, so it only ever blocks. Wheat also covers gluten and barley. */
+export function allergenHit(d: Dish, allergen: string): boolean {
+  const a = allergen.toLowerCase().replace(/\s+/g, "_");
+  if (d.allergens.includes(a)) return true;
+  return a === "wheat" && (d.allergens.includes("gluten") || d.allergens.includes("barley"));
+}
+
+// ---------- phrases ----------
+
+let index: DishIndex | null = null;
+const idx = () => (index ??= buildIndex(MENU));
+
+export type Resolved =
+  | { kind: "one"; dishId: string; qty: number | null }
+  | { kind: "options"; dishIds: string[]; qty: number | null }
+  | { kind: "missing"; closestDish: string | null; qty: number | null };
+
+/**
+ * What a phrase names on the menu: one dish, a few to choose from, or nothing (with the closest dish we do have).
+ * A count only comes from the guest's own words; a missing count stays null.
+ */
+export function resolvePhrase(phrase: string, unit: string | null = null, qty: number | null = null): Resolved {
+  const said = [qty ?? "", unit ?? "", phrase].filter((x) => x !== "").join(" ");
+  const { named, unknown } = readDishes(said, idx());
+  const n = qty ?? named[0]?.qty ?? null;
+  if (named.length === 1 && !unknown.length) return { kind: "one", dishId: named[0].dishId, qty: n };
+  if (named.length > 1) return { kind: "options", dishIds: named.map((x) => x.dishId), qty: n };
+  const words = phrase.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  const partial = words.length
+    ? MENU.filter((d) => d.available && !d.alcohol && words.every((w) => [d.name, ...d.aliases].join(" ").toLowerCase().includes(w))).map((d) => d.id)
+    : [];
+  if (partial.length === 1) return { kind: "one", dishId: partial[0], qty: n };
+  if (partial.length > 1) return { kind: "options", dishIds: partial.slice(0, 4), qty: n };
+  return { kind: "missing", closestDish: closestDish(phrase), qty: n };
+}
+
+// ---------- price and quantity ----------
+
+/** The catalogue price, in paise, or null for a dish we don't have. */
+export const cataloguePaise = (dishId: string): Paise | null => (DISH_BY_ID[dishId] ? toPaise(DISH_BY_ID[dishId].price) : null);
+
+/**
+ * A line's price must be the catalogue's, and a budget restriction must still hold with the new amount.
+ * `extra` is the amount the change would add to the meal.
+ */
+export function checkPrice(line: Pick<Line, "dishId" | "pricePaise">, facts: { constraints: Constraint[]; currentPaise: Paise }, extra: Paise): Verdict {
+  const p = cataloguePaise(line.dishId);
+  if (p === null) return { ok: false, problem: "unknown_dish" };
+  if (line.pricePaise !== p) return { ok: false, problem: "price" };
+  for (const c of facts.constraints) {
+    if (c.type !== "budget" || c.strength !== "restriction" || c.subject !== "meal") continue;
+    if (facts.currentPaise + extra > Number(c.value)) return { ok: false, problem: "budget" };
+  }
+  return { ok: true };
+}
+
+export type QtyCheck = { ok: true } | { ok: false; problem: "qty" } | { ok: false; problem: "confirm_qty"; ask: string; suggest: number };
+
+/**
+ * A count must be a whole number from 1 to 40, and make sense for the table: "40 naan" for four people asks
+ * "Did you mean 4?" first. A plate shared by several counts against how many it serves; a single serving
+ * against the people it is for.
+ */
+export function checkQty(dish: Dish, qty: number, people: number | null): QtyCheck {
+  if (!Number.isSafeInteger(qty) || qty < 1 || qty > 40) return { ok: false, problem: "qty" };
+  if (!people || people < 1) return qty > 12 ? { ok: false, problem: "confirm_qty", ask: `Did you mean ${people ?? 1}?`, suggest: Math.min(qty, 4) } : { ok: true };
+  const shared = dish.sharing === "shared" && dish.servesMin > 1;
+  const sensible = shared ? Math.ceil(people / dish.servesMin) * 3 : people * 3;
+  if (qty > Math.max(sensible, 6)) {
+    const suggest = shared ? Math.max(1, Math.ceil(people / dish.servesMax)) : people;
+    return { ok: false, problem: "confirm_qty", ask: `Did you mean ${suggest}?`, suggest };
+  }
+  return { ok: true };
+}
+
+// ---------- allergies ----------
+
+/**
+ * One hold per allergy the guests mentioned. The scope is the audience the allergy belongs to, or the whole
+ * table when nobody said whose it is. Only the server-facing view releases a hold.
+ */
+export function allergyHold(constraints: Constraint[]): Hold[] {
+  return constraints
+    .filter((c) => c.type === "allergy")
+    .map((c) => ({
+      id: `hold_${c.id}`,
+      scope: typeof c.subject === "object" && "audienceId" in c.subject ? { audienceIds: [c.subject.audienceId] } : "table",
+      reason: "allergy" as const,
+      constraintId: c.id,
+    }));
+}
+
+/** Whether an active hold covers a line: the hold is for the table, or for an audience the line feeds. */
+export function holdCovers(h: Hold, audiences: Audience[], line: Pick<Line, "audienceIds">): boolean {
+  if (h.releasedAt) return false;
+  if (h.scope === "table") return true;
+  const roots = audiences.filter((a) => a.relation.kind === "root").map((a) => a.id);
+  const fed = fedBy(audiences, line.audienceIds.length ? line.audienceIds : roots);
+  // Blocked when the line feeds the held audience, or is for a group inside it (the allergic guest may be there).
+  return h.scope.audienceIds.some((id) => fed.includes(id) || line.audienceIds.some((la) => ancestorsOf(audiences, la).includes(id)));
+}
