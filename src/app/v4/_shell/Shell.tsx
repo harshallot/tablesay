@@ -2,11 +2,12 @@
 // The V4 shell: header, the turn feed (one column that only grows downward), the docked tray, the composer,
 // the menu sheet, Undo, the two-step Send and the server-facing view. It reads the meal through useMeal and
 // writes only through the dispatcher.
+import { Varela_Round } from "next/font/google";
 import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DietMark, Heat } from "@/components/marks";
 import { DISH_BY_ID, MENU, RESTAURANT } from "@/data/menu";
-import { addFromMenu, composeMode, confirmHeard, releaseHold, removeLine, send, sendTurn, serverConfirm, setComposeMode, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
+import { addFromMenu, composeMode, confirmHeard, releaseHold, removeLine, send, sendTurn, serverConfirm, setComposeMode, setQty, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
 import { audienceLabel, audiencesLabel } from "@/lib/meal/labels";
 import { formatPaise, lineAmount, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
@@ -17,6 +18,8 @@ import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
 import { useRecorder } from "./useRecorder";
 import "./shell.css";
+
+const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 
 type Sheet = { kind: "none" } | { kind: "menu"; taskId?: string; all?: boolean } | { kind: "tray" } | { kind: "server" };
 type Wait = { started: number; text: string | null; ctrl: AbortController; ack?: string | null } | null;
@@ -125,7 +128,7 @@ export function Shell() {
   const folded = turns.filter((t) => t.status === "folded" && (t.input.text || t.input.kind === "voice" || foldedSummary(meal, t.turnId) !== "No changes"));
 
   return (
-    <main className="app v4-app">
+    <main className={`app v4-app v4-shell ${varela.variable}`}>
       <header className="masthead">
         <div className="wordmark">Tablesay</div>
         <div className="masthead-side v4-head-side">
@@ -147,7 +150,7 @@ export function Shell() {
         ))}
         {wait && <Bridge meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />}
         {!wait && active?.program && (
-          <TurnContext.Provider value={{ turn: active, glow: glow[0] ?? null }}>
+          <TurnContext.Provider value={{ turn: active, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
             <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
               {active.input.text && <p className="v4-said">“{active.input.text}”</p>}
               <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />

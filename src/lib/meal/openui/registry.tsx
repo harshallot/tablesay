@@ -9,6 +9,8 @@ import { DietMark, Heat } from "@/components/marks";
 import { Photo } from "@/components/Photo";
 import { DISH_BY_ID, type Dish } from "../../../data/menu";
 import { audienceLabel, audiencesLabel, courseWord } from "../labels";
+import { DishCardFace } from "./DishCard";
+import { sid } from "./brief";
 import { formatPaise, toPaise } from "../money";
 import { totals } from "../project";
 import { useMeal } from "../store";
@@ -40,7 +42,7 @@ const useScope = () => {
 };
 
 /** The turn being shown: its host facts and bound actions. Set by the shell around <Renderer>. */
-export const TurnContext = createContext<{ turn: Turn; glow: string | null } | null>(null);
+export const TurnContext = createContext<{ turn: Turn; glow: string | null; setQuantity?: (id: string, qty: number, ver: number) => void } | null>(null);
 const useTurn = () => useContext(TurnContext);
 
 const plan = (actionId: string) => ({ steps: [{ type: "custom_action" as const, name: "Do", params: { actionId } }] });
@@ -149,6 +151,20 @@ function CardBody({ d, variant }: { d: Dish; variant: "full" | "compact" }) {
   );
 }
 
+/** Choose keeps the program's validated @Do. Other buttons can only use actions issued for this task. */
+export function cardActions(d: Dish, taskId: string, choose: unknown, turn: Turn | undefined, trigger: ReturnType<typeof useTriggerAction>) {
+  function option(id: string) {
+    const action = turn?.actionMap[id];
+    if (!action) return;
+    return () => trigger(("label" in action && action.label) || "Choose", undefined, plan(id) as never);
+  }
+  return {
+    onAdd: () => trigger(`Add ${d.name}`, undefined, choose as never),
+    onMore: option(`e_${sid(taskId)}_${sid(d.id)}`),
+    onSimilar: option(`m_${sid(taskId)}`),
+  };
+}
+
 const DishCard = defineComponent({
   name: "DishCard",
   description: D.DishCard,
@@ -156,20 +172,24 @@ const DishCard = defineComponent({
   component: function DishCardView({ props }) {
     const t = useTurn();
     const trigger = useTriggerAction();
+    const task = useMeal((m) => m.tasks.find((task) => task.id === props.taskId));
     const d = DISH_BY_ID[props.dishId];
     if (!d) return null;
-    const explain = `e_${props.taskId.replace(/[^A-Za-z0-9_]/g, "_")}_${props.dishId.replace(/[^A-Za-z0-9_]/g, "_")}`;
-    return (
-      <article className={`v4-card ${props.variant}`}>
-        <CardBody d={d} variant={props.variant} />
-        <div className="v4-card-actions">
-          <button type="button" className="v4-add" onClick={() => trigger(`Add ${d.name}`, undefined, props.choose as never)} aria-label={`Add ${d.name}, ${price(d)}`}>Add</button>
-          {t?.turn.actionMap[explain] && <OptionButton id={explain} />}
-        </div>
-      </article>
-    );
+    return <DishCardFace dish={d} variant={props.variant} task={task} {...cardActions(d, props.taskId, props.choose, t?.turn, trigger)} />;
   },
 });
+
+/** Only the host can attach an editable line to a turn. A model never supplies its quantity or version. */
+function AddedCard({ lineId, taskId }: { lineId: string; taskId: string }) {
+  const ctx = useTurn();
+  const line = useMeal((m) => m.lines.find((l) => l.lineId === lineId));
+  const task = useMeal((m) => m.tasks.find((t) => t.id === taskId));
+  const dish = line && DISH_BY_ID[line.dishId];
+  const change = ctx?.setQuantity;
+  if (!dish || !line || !change || line.status !== "proposed" || task?.status !== "fulfilled") return null;
+  return <DishCardFace dish={dish} task={task} variant={(task.visible?.ids.length ?? 0) > 2 ? "compact" : "full"}
+    qty={line.qty} onQty={(n) => change(line.lineId, n, line.ver)} />;
+}
 
 const DietMix = defineComponent({
   name: "DietMix",
@@ -258,11 +278,18 @@ const TurnView = defineComponent({
   component: function TurnRoot({ props }) {
     const render = useRenderNode();
     const scope = useScope();
-    const waiter = useTurn()?.turn.facts?.n_waiter;
+    const facts = useTurn()?.turn.facts;
+    const waiter = facts?.n_waiter;
+    const added = facts?.added;
+    // Keep host questions and holds first, followed by the chosen card, navigation and tray.
+    const split = added?.kind === "added" ? props.sections.findIndex((s) => ["OpenTasks", "OrderTray"].includes((s as { typeName: string }).typeName)) : 0;
+    const at = split === -1 ? props.sections.length : split;
     return (
       <div className="v4-turn">
         {!waiter && <p className="v4-line">{props.line}</p>}
-        <Keyed nodes={props.sections} render={render} scope={scope} />
+        {at > 0 && <Keyed nodes={props.sections.slice(0, at)} render={render} scope={scope} />}
+        {added?.kind === "added" && <AddedCard key={added.lineId} taskId={added.taskId} lineId={added.lineId} />}
+        <Keyed nodes={props.sections.slice(at)} render={render} scope={scope} />
       </div>
     );
   },

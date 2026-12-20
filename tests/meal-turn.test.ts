@@ -695,3 +695,17 @@ test("the interim acknowledgement drops the forbidden word even outside a browse
   const r = await serve("Paneer tikka please", reply({ ack: "REJECTING those.", changes: [change({ op: "order", phrase: "paneer tikka", qty: 1, evidence: "Paneer tikka" })] }));
   assert.equal(r.ack, undefined);
 });
+
+test("DishCard: sending another turn opens the next request and clears the stepper", async () => {
+  const ids = await firstTurn();
+  const choice = Object.keys(activeTurn(getMeal())!.actionMap).find((key) => key.startsWith(`c_${ids.veganIdeas}_`))!;
+  assert.ok(tap(choice).ok);
+  assert.equal(activeTurn(getMeal())!.facts?.added?.kind, "added");
+  assert.equal(getMeal().tasks.find((t) => t.id === ids.otherIdeas)?.shown.length, 0);
+  await say("What else?", reply({ transcript: "What else?", intents: ["review"] }));
+  const turn = activeTurn(getMeal())!;
+  assert.equal(turn.facts?.added, undefined);
+  assert.equal(turn.focus, ids.otherIdeas);
+  assert.match(turn.program!, /DietMix/);
+  assert.ok(getMeal().tasks.find((t) => t.id === ids.otherIdeas)!.shown.length);
+});

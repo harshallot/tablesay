@@ -7,6 +7,10 @@ import { Renderer } from "@openuidev/react-lang";
 import { decide, readAsk } from "../src/lib/ask/decide";
 import { localAsk } from "../src/lib/ask/compose";
 import { AskContext, askLibrary, type AskActions } from "../src/lib/ask/library";
+import { DISH_BY_ID } from "../src/data/menu";
+import { bestMatch, cardReason, DishCardFace } from "../src/lib/meal/openui/DishCard";
+import { cardActions } from "../src/lib/meal/openui/registry";
+import type { Task, Turn } from "../src/lib/meal/types";
 import { EMPTY_PARTY, parseNote } from "../src/lib/party";
 
 const noop = () => {};
@@ -69,4 +73,64 @@ test("planner swaps keep the diets the original dish served", async () => {
   assert.equal(keepsDiet(DISH_BY_ID["jain-paneer-tikka"], DISH_BY_ID["corn-cheese-balls"], jainTable), true);
   assert.equal(keepsDiet(DISH_BY_ID["paneer-tikka"], DISH_BY_ID["chicken-tikka"], { jain: 0, veg: 3, vegan: 0 }), false);
   assert.equal(keepsDiet(DISH_BY_ID["jain-paneer-tikka"], DISH_BY_ID["paneer-tikka"], { jain: 0, veg: 0, vegan: 0 }), true);
+});
+
+const paneer = DISH_BY_ID["paneer-tikka"];
+const cardTask = (ids: string[], prefs: Task["prefs"] = {}): Task => ({
+  id: "t", audienceIds: ["aud_table"], purpose: "suggest", status: "open", page: 0, shown: ids, rejected: [],
+  course: "starter", visible: { page: 0, ids }, prefs,
+});
+
+test("DishCard: full and compact keep the catalogue photo, price, named buttons and original @Do ids", () => {
+  const choose = { steps: [{ type: "custom_action", name: "Do", params: { actionId: "c_t_paneer_tikka" } }] };
+  const turn: Turn = { turnId: "t1", input: { kind: "tap" }, generated: "composer", status: "active", program: null,
+    actionMap: { e_t_paneer_tikka: { kind: "intent", intent: "explain", dishIds: [paneer.id], label: "What is this?" } } };
+  const actions: unknown[] = [];
+  const handlers = cardActions(paneer, "t", choose, turn, (_, __, action) => { actions.push(action); });
+  handlers.onAdd();
+  handlers.onMore!();
+  assert.equal(actions[0], choose);
+  assert.deepEqual(actions[1], { steps: [{ type: "custom_action", name: "Do", params: { actionId: "e_t_paneer_tikka" } }] });
+  for (const variant of ["full", "compact"] as const) {
+    const html = renderToStaticMarkup(<DishCardFace dish={paneer} variant={variant} {...handlers} />);
+    assert.match(html, /<article.*aria-label="Paneer Tikka"/);
+    assert.match(html, /wikimedia.org/);
+    assert.match(html, /About 34 g protein/);
+    assert.match(html, /6 pieces/);
+    assert.match(html, /Medium/);
+    assert.match(html, /aria-label="Add Paneer Tikka, ₹420"/);
+    assert.match(html, /aria-label="Tell me more about Paneer Tikka"/);
+    assert.equal(html.match(/<button/g)?.length, 2);
+    assert.doesNotMatch(html, /Served (hot|cold)|Room temperature/);
+    if (variant === "full") assert.match(html, /Why I would pick it/);
+  }
+});
+
+test("DishCard: only a unique, positive match earns a badge, and reasons use catalogue terms", () => {
+  const task = cardTask([paneer.id, "veg-crispy"], { ingredient: "paneer" });
+  assert.ok(bestMatch(paneer, task));
+  assert.ok(!bestMatch(DISH_BY_ID["veg-crispy"], task));
+  assert.ok(!bestMatch(paneer, cardTask([paneer.id, "malai-paneer-tikka"], { ingredient: "paneer" })));
+  assert.ok(!bestMatch(paneer, cardTask([paneer.id], { taste: "unknown" })));
+  assert.match(cardReason(paneer, { taste: "grilled" }), /Grilled/);
+  assert.doesNotMatch(cardReason(paneer, { taste: "invented guest text" }), /invented/);
+  const html = renderToStaticMarkup(<DishCardFace dish={paneer} task={task} variant="full" onAdd={noop} />);
+  assert.match(html, /Best match/);
+});
+
+test("DishCard: illustrated fallback, sold out, full and compact steppers have named controls", () => {
+  const empty = renderToStaticMarkup(<DishCardFace dish={DISH_BY_ID["mushroom-tikka"]} variant="full" onAdd={noop} />);
+  assert.match(empty, /dc-plate/);
+  assert.doesNotMatch(empty, /<img/);
+  for (const variant of ["full", "compact"] as const) {
+    const sold = renderToStaticMarkup(<DishCardFace dish={{ ...paneer, available: false }} variant={variant} onAdd={noop} onSimilar={noop} />);
+    assert.doesNotMatch(sold, /Add to order|Best match|aria-label="Add/);
+    assert.match(sold, variant === "full" ? /All gone for today.*Find me something like it/ : /Sold out/);
+    const added = renderToStaticMarkup(<DishCardFace dish={paneer} variant={variant} qty={2} onQty={noop} />);
+    assert.match(added, /aria-label="Remove one Paneer Tikka"/);
+    assert.match(added, /aria-label="Add one Paneer Tikka"/);
+    assert.match(added, /aria-live="polite".*2/);
+    assert.equal(added.match(/<button/g)?.length, 2);
+    if (variant === "full") assert.match(added, /Good choice/);
+  }
 });
