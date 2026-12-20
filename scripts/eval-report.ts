@@ -5,6 +5,7 @@ import { evaluate, percentile, type Recordings } from "../src/lib/meal/turn/eval
 
 const load = (m: string) => (existsSync(`tests/fixtures/v4/replies/${m}.json`) ? JSON.parse(readFileSync(`tests/fixtures/v4/replies/${m}.json`, "utf8")) : {});
 const rec: Recordings = { typed: load("typed"), voice: load("voice") };
+async function main() {
 const out = await evaluate(rec);
 for (const mode of ["typed", "voice"] as const) {
   const rows = out.filter((o) => o.mode === mode);
@@ -19,3 +20,5 @@ for (const mode of ["typed", "voice"] as const) {
   console.log(`  all          p50 ${percentile(ms, 50)} ms  p95 ${percentile(ms, 95)} ms`);
   for (const f of rows.filter((o) => !o.pass)) console.log(`  FAIL ${f.key}: ${f.why}`);
 }
+}
+main();

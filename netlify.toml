@@ -6,7 +6,9 @@
   NODE_VERSION = "22"
 
 # Deploy previews of PRs into v4 build with the V4 flag on, so each phase can be tried before it merges, plus the
-# stage A evaluation page (/v4/eval). Production (the v4 branch) builds without either until phase 5.
+# stage A evaluation page (/v4/eval) and voice turns. Production (the v4 branch) builds without them until phase 5;
+# its own settings in Netlify are left as they are.
 [context.deploy-preview.environment]
   NEXT_PUBLIC_TABLESAY_V4 = "1"
   NEXT_PUBLIC_TABLESAY_EVAL = "1"
+  TABLESAY_VOICE_ENABLED = "1"
