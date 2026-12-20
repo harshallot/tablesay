@@ -69,7 +69,6 @@ export interface ViewInput {
   explain?: string[];
 }
 
-const guest: Source = { kind: "guest" };
 const PROBLEM: Record<string, string> = {
   diet: "doesn't suit", allergy: "is on hold for an allergy for", heat: "is hotter than asked for", budget: "would go over the budget for",
   excluded: "was taken off for", unavailable: "isn't available today for", alcohol: "isn't offered to", qty: "can't be ordered in that number for",
@@ -78,6 +77,7 @@ const PROBLEM: Record<string, string> = {
 
 export function buildView(x: ViewInput): View {
   const m = x.meal;
+  const guest: Source = { kind: "guest", turnId: x.turnId };
   const actionMap: Record<string, BoundAction> = {};
   const facts: Record<string, TurnFact> = {};
   const notes: Brief["notes"] = [];
@@ -198,7 +198,10 @@ export function buildView(x: ViewInput): View {
   const tasks: BriefTask[] = [];
   for (const t of m.tasks) {
     if (t.status !== "open" && t.status !== "clarify") continue;
-    const pool = candidates(m, t.id);
+    // What the guests asked for ("something crispy") comes first; every dish still has to suit the group.
+    const taste = typeof t.prefs.taste === "string" ? t.prefs.taste.toLowerCase() : null;
+    const base = candidates(m, t.id);
+    const pool = taste ? [...base.filter((d) => DISH_BY_ID[d]?.textures.some((x) => x.toLowerCase().includes(taste))), ...base.filter((d) => !DISH_BY_ID[d]?.textures.some((x) => x.toLowerCase().includes(taste)))] : base;
     let visible: string[];
     if (t.visible && t.visible.page === t.page) visible = t.visible.ids.filter((id) => pool.includes(id));
     else visible = pool.filter((id) => !t.shown.includes(id)).slice(0, 3);

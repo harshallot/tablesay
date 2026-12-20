@@ -82,11 +82,16 @@ const name = (id: string) => DISH_BY_ID[id]?.name ?? "a dish";
 
 /** One line for a folded turn, read from the meal as it is now, never from what was said or written then. */
 export function foldedSummary(m: Meal, turnId: string): string {
+  const out: string[] = [];
+  if (m.party.source.turnId === turnId && m.party.total) out.push(`Table of ${m.party.total}`);
+  const groups = m.audiences.filter((a) => a.source.turnId === turnId && a.relation.kind !== "root");
+  if (groups.length) out.push(groups.length === 1 ? "1 group noted" : `${groups.length} groups noted`);
   const mine = m.lines.filter((l) => l.source.turnId === turnId);
   if (mine.length) {
     const bits = mine.map((l) => `${l.qty} × ${name(l.dishId)}${l.status === "held" ? " (held)" : ""}`);
-    return bits.length > 3 ? `${bits.slice(0, 3).join(", ")} and ${bits.length - 3} more` : bits.join(", ");
+    out.push(bits.length > 3 ? `${bits.slice(0, 3).join(", ")} and ${bits.length - 3} more` : bits.join(", "));
   }
+  if (out.length) return out.join(" · ");
   const tasks = m.tasks.filter((t) => t.id.startsWith(`${turnId}:`) || t.pendingQuestionId === turnId);
   if (tasks.some((t) => t.status === "declined")) return "Not this time";
   if (tasks.some((t) => t.status === "deferred")) return "Later";

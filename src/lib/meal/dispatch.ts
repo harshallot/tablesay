@@ -80,8 +80,9 @@ function commitOp(op: OpBody, opId: string): OpResult {
 /** A typed or spoken turn. Resolves once the reply is in and committed (or shown as a question). */
 export async function sendTurn(input: { text: string } | { audio: Blob }, opts: { signal?: AbortSignal; correctsTurnId?: string } = {}): Promise<{ turnId: string; response: TurnResponse | null; applied: number; held: number }> {
   const m = getMeal();
-  const turnId = `turn_${uuid()}`;
   const eventId = `evt_${uuid()}`;
+  // The same id the route gives the turn's changes, so a folded turn can find what it did.
+  const turnId = `turn_${eventId}`;
   const voice = "audio" in input;
   const envelope = {
     contractVersion: 1, eventId, mealId: m.mealId, baseRev: m.rev, seq: ++seq, menuVersion: MENU_VERSION, registryVersion: REGISTRY_VERSION, locale: "en",
