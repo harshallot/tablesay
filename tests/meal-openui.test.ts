@@ -1,8 +1,13 @@
-// Phase 3: the tablesay@1 registry, the validator and the composer.
+// Phase 3: the tablesay@2 registry, the validator and the composer.
 import "./setup";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
+import { __setPost, __setPostB, tap, undo, welcome } from "../src/lib/meal/dispatch";
+import { __resetMealStore, adoptMeal, getMeal, hydrateMeal } from "../src/lib/meal/store";
+import { activeTurn } from "../src/lib/meal/turnlog";
+import { modelBrief, spliceHost } from "../src/lib/meal/openui/modelbrief";
+import { ModelBrief } from "../src/lib/meal/turn/stageb";
 import { buildView } from "../src/lib/meal/openui/brief";
 import { compose } from "../src/lib/meal/openui/compose";
 import { lintText, validateProgram } from "../src/lib/meal/openui/validate";
@@ -38,18 +43,24 @@ test("registry: library.prompt() and library.toJSONSchema() match their snapshot
   snapshot("prompt.txt", tablesayServerLibrary.prompt());
   snapshot("schema.json", JSON.stringify(tablesayServerLibrary.toJSONSchema(), null, 1));
   assert.equal(JSON.stringify(tablesayLibrary.toJSONSchema()), JSON.stringify(tablesayServerLibrary.toJSONSchema()), "the phone's library has the server's signatures");
-  assert.deepEqual(Object.keys(tablesayLibrary.components).sort(), ["ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OrderTray", "StatusNotice", "Turn", "WaiterVoice"]);
+  assert.deepEqual(Object.keys(tablesayLibrary.components).sort(), ["ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OpenTasks", "OrderTray", "StatusNotice", "Turn", "WaiterVoice"]);
 });
 
 // ---------- composer ----------
 
-test("composer: one section per open task, cards for up to three, every program valid", () => {
+test("composer: newest task gets cards by default and the rest get summary actions", () => {
   const v = view(six());
   const p = compose(v.brief);
   assert.equal(validateProgram(p, v.brief).ok, true);
-  assert.match(p, /t_task_jain = DietMix\("task_jain"/);
+  assert.equal(v.brief.focus, "task_vegan");
+  assert.match(p, /OpenTasks\(.*Jain starters · 3 ideas.*@Do\("f_task_jain"\)/);
+  assert.doesNotMatch(p, /t_task_jain = DietMix/);
   assert.match(p, /t_task_vegan = DietMix\("task_vegan"/);
-  assert.ok(v.brief.tasks.every((t) => t.visible.length <= 3 && t.visible.length > 0));
+  assert.equal(v.brief.tasks[1].visible.length, 3);
+  assert.deepEqual(v.brief.tasks[0].visible, []);
+  assert.equal(v.brief.tasks[0].collapsed, true);
+  assert.equal(v.taskWrites.length, 1);
+  assert.ok(!Object.keys(v.actionMap).some((k) => k.startsWith("c_task_jain")));
   // Every card's dish suits its task's group.
   for (const t of v.brief.tasks) for (const d of t.visible) assert.ok(t.eligible.includes(d));
 });
@@ -107,18 +118,26 @@ test("validator: rejects whole any program that breaks a rule", () => {
   const swap = (a: string, b: string) => good.replace(a, b);
   const cases: [string, string][] = [
     ["empty", ""],
-    ["unknown dish", swap(`"jain-paneer-tikka", "compact"`, `"chicken-lollipop", "compact"`)],
+    ["unknown dish", swap(`"kothimbir-vadi", "compact"`, `"made-up-dish", "compact"`)],
     ["wrong-audience dish", swap(`DishCard("task_vegan", "kothimbir-vadi"`, `DishCard("task_vegan", "jain-paneer-tikka"`)],
-    ["made-up action", swap(`@Do("c_task_jain_jain_paneer_tikka")`, `@Do("c_free_dessert")`)],
-    ["another action step", swap(`@Do("c_task_jain_jain_paneer_tikka")`, `@ToAssistant("hi")`)],
+    ["made-up action", swap(`@Do("c_task_vegan_kothimbir_vadi")`, `@Do("c_free_dessert")`)],
+    ["another action step", swap(`@Do("c_task_vegan_kothimbir_vadi")`, `@ToAssistant("hi")`)],
+    ["full-size cards in a three-card task", good.replaceAll('"compact"', '"full"')],
+    ["wrong chip label", swap("Jain starters", "Vegan starters")],
+    ["wrong chip target", swap(`@Do("f_task_jain")`, `@Do("x_task_vegan")`)],
+    ["fabricated chip", swap("f_task_jain", "f_unknown")],
+    ["extra chip argument", swap(`@Do("f_task_jain")`, `@Do("f_task_jain", "x_task_vegan")`)],
+    ["duplicate chip row", swap("[open_tasks, ", "[open_tasks, open_tasks, ")],
+    ["missing chips", good.split("\n").filter((s) => !s.startsWith("open_tasks =")).join("\n").replace("open_tasks, ", "")],
+    ["duplicate task", swap("t_task_vegan]", "t_task_vegan, t_task_vegan]")],
     ["$state", `$count = 0\n${good}`],
     ["Query", `${good}\nq = Query("menu", {})`],
     ["partial program", good.split("\n").slice(0, 3).join("\n")],
-    ["unknown component", swap(`DietMix("task_jain"`, `Banner("task_jain"`)],
+    ["unknown component", swap(`DietMix("task_vegan"`, `Banner("task_vegan"`)],
     ["prices in text", swap(`Turn("Here are some ideas for each of you."`, `Turn("Only ₹200 each!"`)],
     ["claims in text", swap(`Turn("Here are some ideas for each of you."`, `Turn("These are nut-free and safe."`)],
     ["a task left out", good.replace(", t_task_vegan]", "]")],
-    ["a statement renamed", good.replaceAll("t_task_jain", "jain_section")],
+    ["a statement renamed", good.replaceAll("t_task_vegan", "vegan_section")],
     ["a ternary root", `root = $x ? Turn("a", []) : Turn("b", [])\n$x = true`],
   ];
   for (const [name, src] of cases) {
@@ -132,8 +151,124 @@ test("validator: at least two different valid compositions come from the same co
   const a = compose(v.brief);
   // A model may order sections differently and use full cards for fewer dishes; both are valid.
   const lines = a.split("\n");
-  const b = [lines[0].replace("[t_task_jain, t_task_vegan]", "[t_task_vegan, t_task_jain]"), ...lines.slice(1)].join("\n");
+  const b = [lines[0].replace("[open_tasks, t_task_vegan]", "[t_task_vegan, open_tasks]"), ...lines.slice(1)].join("\n");
   assert.notEqual(a, b);
   assert.equal(validateProgram(a, v.brief).ok, true);
   assert.equal(validateProgram(b, v.brief).ok, true);
+});
+
+function pending(id: string, createdAt: number, dishId: string): OpBody {
+  const line = { lineId: `ln_${id}`, dishId, qty: 2, audienceIds: [] };
+  return { kind: "askPending", question: {
+    id, askedTurnId: "earlier", createdAt, kind: "which_audience",
+    payload: { id, kind: "which_audience", dishId, phrase: dishId, qty: 2, options: ["other"],
+      line: { id, op: { kind: "stage", roundId: "r", source: g, lines: [line] }, refs: [dishId], dependsOn: [], evidence: "" } },
+  } };
+}
+const busy = () => build(
+  part("vegan", 2, ["vegan"]), part("other", 2, []),
+  task("starter", "vegan"), task("main", "other", "main"), task("drink", "other", "drink"),
+  pending("later", 20, "chaas"), pending("first", 10, "paneer-tikka"),
+);
+function start(m: Meal) {
+  localStorage.clear();
+  __resetMealStore();
+  hydrateMeal("7");
+  assert.ok(adoptMeal(m));
+  welcome();
+}
+const active = () => activeTurn(getMeal())!;
+
+test("D8: three tasks and two questions show one full task, the oldest question and one summary row", () => {
+  const m = busy();
+  const v = view(m);
+  const p = compose(v.brief);
+  assert.equal(v.brief.focus, "drink");
+  assert.equal(v.brief.tasks.filter((t) => t.collapsed).length, 2);
+  assert.equal(p.match(/(?:DietMix|DishCompare)\(/g)?.length, 1);
+  assert.equal(p.match(/ChoiceChips\(/g)?.length, 1);
+  assert.equal(p.match(/OpenTasks\(/g)?.length, 1);
+  assert.equal(v.brief.questions[0].id, "q_first");
+  assert.deepEqual(v.brief.openTasks.map((x) => x.label), ["Who are the 2 masala chaas for?", "Vegan starters · 3 ideas", "Mains for the other two · 3 ideas"]);
+  assert.ok(validateProgram(p, v.brief).ok, p);
+  const model = ModelBrief.parse(modelBrief(v.brief, m, {}, null));
+  assert.deepEqual(model.tasks.map((t) => t.taskId), ["drink"]);
+  assert.deepEqual(model.openTasks, v.brief.openTasks);
+  const spliced = spliceHost(p, v.brief)!;
+  assert.ok(validateProgram(spliced, v.brief).ok, spliced);
+  assert.ok(!validateProgram(spliceHost(p.replace("Vegan starters", "Made up"), v.brief)!, v.brief).ok);
+});
+
+test("D8: tapping task and question summaries changes focus locally without answering or spending Undo", () => {
+  let calls = 0;
+  __setPost(async () => { calls++; return { error: "unexpected" }; });
+  __setPostB(async () => { calls++; return { program: null, ms: 0 }; });
+  try {
+    start(busy());
+    const before = getMeal();
+    const id = active().turnId;
+    assert.ok(tap("f_starter").ok);
+    assert.equal(active().focus, "starter");
+    assert.match(active().program!, /DietMix\("starter"/);
+    assert.ok(!tap("f_starter").ok);
+    assert.ok(tap("fq_q_later").ok);
+    assert.match(active().program!, /ChoiceChips\("q_later"/);
+    assert.equal(active().focus, "starter");
+    assert.equal(active().turnId, id);
+    assert.deepEqual(getMeal().pending, before.pending);
+    assert.deepEqual(getMeal().undo, before.undo);
+    assert.ok(!tap("q_first_0").ok);
+    assert.ok(tap("q_later_0").ok);
+    assert.match(active().program!, /ChoiceChips\("q_first"/);
+    assert.equal(getMeal().lines[0].dishId, "chaas");
+    assert.ok(tap("f_main").ok);
+    assert.ok(undo().ok);
+    assert.equal(getMeal().lines.length, 0);
+    assert.equal(getMeal().pending.length, 2);
+    assert.equal(calls, 0);
+  } finally {
+    __setPost(null);
+    __setPostB(null);
+  }
+});
+
+test("D8: open, browse and preference changes take priority over newer untouched tasks", () => {
+  const m = busy();
+  for (const op of [task("starter", "vegan"), { kind: "browse", taskId: "starter", reject: [] }, { kind: "updatePrefs", taskId: "starter", prefs: { taste: "crispy" } }]) {
+    const v = view(m, { response: { status: "ok", questions: [], changes: [{ op }], intents: [] } });
+    assert.equal(v.brief.focus, "starter");
+  }
+});
+
+test("D8: fulfilling, declining or deferring the focus advances in asking order and skips closed tasks", () => {
+  for (const kind of ["stage", "decline", "defer"] as const) {
+    start(busy());
+    assert.ok(tap("f_starter").ok);
+    if (kind === "defer") {
+      const r = reduce(getMeal(), { kind, taskId: "starter", mealId: getMeal().mealId, baseRev: getMeal().rev, opId: "defer" });
+      assert.ok(r.ok);
+      assert.equal(view(r.next).brief.focus, "main");
+      continue;
+    }
+    const id = kind === "stage" ? Object.keys(active().actionMap).find((key) => key.startsWith("c_starter_"))! : "x_starter";
+    assert.ok(tap(id).ok);
+    assert.equal(active().focus, "main");
+    assert.ok(tap("x_main").ok);
+    assert.equal(active().focus, "drink");
+    assert.ok(tap("x_drink").ok);
+    assert.equal(active().focus, null);
+    assert.doesNotMatch(active().program!, /DietMix|DishCompare|@Do\("f_/);
+    assert.match(active().program!, /OpenTasks.*fq_q_later/);
+  }
+});
+
+test("D8: one host note combines a checked acknowledgement and all notices", () => {
+  const questions = ["chaas", "paneer-tikka"].map((dishId) => ({ kind: "refused", dishId, id: dishId, problem: "diet", audienceId: null }));
+  const withAck = (ack: string) => view(six(), { response: { status: "ok", ack, changes: [], intents: [], questions } });
+  const v = withAck("Thanks.");
+  const p = compose(v.brief);
+  assert.equal(p.match(/WaiterVoice\(/g)?.length, 1);
+  assert.ok(validateProgram(p, v.brief).ok);
+  assert.match(JSON.stringify(v.facts), /Thanks\..*Masala Chaas.*Paneer Tikka/);
+  assert.doesNotMatch(JSON.stringify(withAck("Everything is safe.").facts), /safe/);
 });

@@ -3,7 +3,7 @@
 import { createParser } from "@openuidev/lang-core";
 import { DISH_BY_ID } from "../../../data/menu";
 import { cardName, chooseId, sectionName, type Brief } from "./brief";
-import { ENABLED } from "./spec";
+import { ENABLED, lintText } from "./spec";
 import { tablesaySchema } from "./schema";
 
 export type ProgramFail =
@@ -12,9 +12,7 @@ export type ProgramChecked = { ok: true; program: string } | { ok: false; why: P
 
 const MAX_NODES = 40;
 const MAX_DEPTH = 4;
-/** Text a program may write: short, no digits or rupees, and no allergy, health, safety or kitchen-status words. */
-const BANNED = /\d|₹|rs\.?\s|rupee|allerg|safe|health|medical|kitchen|chef|cook|ready|minute|wait|stock|sold out|popular|bestsell|best-sell|trending|confirm|server|paid|payment|calorie|protein|gluten|nut-free|guarantee/i;
-export const lintText = (s: unknown) => typeof s === "string" && s.trim().length > 0 && s.length <= 140 && !BANNED.test(s);
+export { lintText };
 
 type Node = { type: "element"; typeName: string; props: Record<string, unknown>; partial?: boolean; statementId?: string };
 type Ast = { k: string; name?: string; fn?: boolean; args?: Ast[]; v?: unknown };
@@ -56,7 +54,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
       if (v.k === "Comp" && v.fn) {
         if (v.name !== "Do") return void (bad = { ok: false, why: "action", detail: v.name });
         const id = v.args?.[0];
-        if (!id || id.k !== "Str" || typeof id.v !== "string" || !options.has(id.v)) return void (bad = { ok: false, why: "option" });
+        if (v.args?.length !== 1 || !id || id.k !== "Str" || typeof id.v !== "string" || !options.has(id.v)) return void (bad = { ok: false, why: "option" });
         return;
       }
       return void (bad = { ok: false, why: "action", detail: v.k });
@@ -70,6 +68,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   const tasks = new Map(brief.tasks.map((t) => [t.taskId, t]));
   const questions = new Map(brief.questions.map((q) => [q.id, q]));
   const notes = new Map(brief.notes.map((n) => [n.id, n]));
+  let summaries = false;
+  let voice = false;
   const shownTasks = new Set<string>();
   const shownQuestions = new Set<string>();
   const shownHolds = new Set<string>();
@@ -86,31 +86,47 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       case "WaiterVoice": {
         const note = notes.get(String(p.noteId));
-        if (!note || note.reason !== p.reason) return { ok: false, why: "ref" };
+        if (voice || !note || note.reason !== p.reason) return { ok: false, why: "ref" };
+        voice = true;
         break;
       }
       case "ChoiceChips": {
         const qq = questions.get(String(p.questionId));
         const ids = p.optionIds;
-        if (!qq || !Array.isArray(ids) || !ids.length || ids.some((id) => !qq.options.includes(String(id)))) return { ok: false, why: "option" };
+        if (shownQuestions.size || !qq || !Array.isArray(ids) || !ids.length || ids.some((id) => !qq.options.includes(String(id)))) return { ok: false, why: "option" };
         shownQuestions.add(qq.id);
+        break;
+      }
+      case "OpenTasks": {
+        const items = p.items;
+        if (summaries || !brief.openTasks.length || !Array.isArray(items) || items.length !== brief.openTasks.length)
+          return { ok: false, why: "ref" };
+        for (const [i, expected] of brief.openTasks.entries()) {
+          const item = items[i];
+          if (item?.label !== expected.label || doId(item.actionId) !== expected.actionId || !options.has(expected.actionId))
+            return { ok: false, why: "option" };
+        }
+        summaries = true;
         break;
       }
       case "DietMix": {
         const t = tasks.get(String(p.taskId));
-        if (!t) return { ok: false, why: "ref" };
+        if (!t || t.collapsed || shownTasks.size || t.taskId !== brief.focus) return { ok: false, why: "ref" };
         if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
         const cards = Array.isArray(p.cards) ? p.cards : [];
         if (cards.length > 3 || (!t.pending && !cards.length)) return { ok: false, why: "dish" };
         if (!Array.isArray(p.optionIds) || p.optionIds.some((id) => !t.options.includes(String(id)))) return { ok: false, why: "option" };
-        for (const c of cards) if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== t.taskId) return { ok: false, why: "dish" };
+        const variant = cards.length <= 2 ? "full" : "compact";
+        for (const c of cards) {
+          if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== t.taskId || c.props.variant !== variant) return { ok: false, why: "dish" };
+        }
         shownTasks.add(t.taskId);
         break;
       }
       case "DishCard": {
         const t = tasks.get(String(p.taskId));
         const d = String(p.dishId);
-        if (!t || !t.eligible.includes(d) || !DISH_BY_ID[d]) return { ok: false, why: "dish" };
+        if (!t || t.collapsed || !t.eligible.includes(d) || !DISH_BY_ID[d]) return { ok: false, why: "dish" };
         if (n.statementId !== cardName(t.taskId, d)) return { ok: false, why: "name" };
         if (doId(p.choose) !== chooseId(t.taskId, d)) return { ok: false, why: "option" };
         break;
@@ -118,7 +134,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
       case "DishCompare": {
         const t = tasks.get(String(p.taskId));
         const ids = p.dishIds;
-        if (!t || !Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1] || ids.some((d) => !t.eligible.includes(String(d)))) return { ok: false, why: "dish" };
+        if (!t || t.collapsed || shownTasks.size || t.taskId !== brief.focus || !Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1] || ids.some((d) => !t.eligible.includes(String(d)))) return { ok: false, why: "dish" };
         if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
         if (doId(p.chooseA) !== chooseId(t.taskId, String(ids[0])) || doId(p.chooseB) !== chooseId(t.taskId, String(ids[1]))) return { ok: false, why: "option" };
         shownTasks.add(t.taskId);
@@ -132,7 +148,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
     }
   }
-  for (const t of brief.tasks) if (!shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
+  if ((brief.openTasks.length && !summaries) || (brief.notes.length && !voice)) return { ok: false, why: "host_missing" };
+  for (const t of brief.tasks) if (!t.collapsed && !shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
   // A question the guest has to answer, or a hold on the order, is never left off the screen.
   for (const x of brief.questions) if (!shownQuestions.has(x.id)) return { ok: false, why: "host_missing", detail: x.id };
   for (const h of brief.holds) if (!shownHolds.has(h)) return { ok: false, why: "host_missing", detail: h };

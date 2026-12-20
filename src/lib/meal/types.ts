@@ -88,6 +88,8 @@ export type BoundAction =
   | { kind: "op"; op: OpBody; label?: string }
   /** Several writes from one tap, in order (a new group, then the dish for it). Each is its own guarded write. */
   | { kind: "ops"; ops: OpBody[]; label?: string }
+  | { kind: "intent"; intent: "focus"; taskId: string; label: string }
+  | { kind: "intent"; intent: "focusQuestion"; questionId: string; label: string }
   | { kind: "intent"; intent: ViewIntent; taskId?: string; dishIds?: string[]; label?: string }
   | { kind: "decision"; taskId: string; text: string }
   /** A shell control: no write, the shell opens or changes something on screen. */
@@ -97,6 +99,8 @@ export interface Turn {
   turnId: string;
   input: { kind: "text" | "voice" | "tap"; text?: string };
   program: string | null;
+  /** Which request was expanded when this screen was saved. */
+  focus?: string | null;
   actionMap: Record<string, BoundAction>;
   status: "active" | "folded";
   generated: "model" | "composer";
@@ -148,6 +152,8 @@ export type OpBody = {
   | { kind: "askPending"; question: PendingQuestion }
   | { kind: "resolvePending"; id: string }
   | { kind: "openTask"; task: Task }
+  /** Display bookkeeping only. Switching focus must not consume the guest's next Undo. */
+  | { kind: "showTask"; taskId: string; page: number; ids: string[] }
   | { kind: "updatePrefs"; taskId: string; prefs: { taste?: string; ingredient?: string } }
   | { kind: "decline"; taskId: string }
   | { kind: "defer"; taskId: string }

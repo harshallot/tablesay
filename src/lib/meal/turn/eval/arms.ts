@@ -89,6 +89,9 @@ function tapFor(t: Tap): string | null {
       (x.status === "open" || x.status === "clarify") &&
       (t.idea === "any" || x.audienceIds.some((id) => { const a = m.audiences.find((y) => y.id === id); return t.idea === "table" ? a?.relation.kind === "root" : a?.rules.includes(t.idea as Rule); })),
   );
+  // A scripted pick must open the request before it can choose one of its cards.
+  const focus = Object.entries(turn.actionMap).find(([, a]) => a.kind === "intent" && a.intent === "focus" && a.taskId === task?.id);
+  if (focus) return focus[0];
   const shown = task ? programVisible(turn.program ?? "").get(task.id) ?? [] : [];
   return task && shown[0] && turn.actionMap[chooseId(task.id, shown[0])] ? chooseId(task.id, shown[0]) : null;
 }
@@ -103,9 +106,14 @@ export async function runSession(s: Session, arm: ComposeMode, mode: "typed" | "
   for (let i = 0; i < s.steps.length; i++) {
     const step = s.steps[i];
     if ("tap" in step) {
-      const id = tapFor(step.tap);
+      let id = tapFor(step.tap);
+      let wrongShown = 0;
+      if ("idea" in step.tap && id?.startsWith("f_")) {
+        id = tap(id).ok ? tapFor(step.tap) : null;
+        wrongShown = wrongIn(activeTurn(getMeal())?.program, getMeal());
+      }
       const o = id ? tap(id) : null;
-      steps.push({ i, kind: "tap", ok: !!o?.ok, ...(o?.ok ? {} : { why: id ? `tap_${o?.problem}` : "tap_missing" }), wrongShown: wrongIn(activeTurn(getMeal())?.program, getMeal()), wrongTried: 0, prog: activeTurn(getMeal())?.program ?? null });
+      steps.push({ i, kind: "tap", ok: !!o?.ok, ...(o?.ok ? {} : { why: id ? `tap_${o?.problem}` : "tap_missing" }), wrongShown: wrongShown + wrongIn(activeTurn(getMeal())?.program, getMeal()), wrongTried: 0, prog: activeTurn(getMeal())?.program ?? null });
       continue;
     }
     const audio = mode === "voice" ? clip(`${s.key}:${i}`) : null;

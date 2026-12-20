@@ -10,7 +10,8 @@ import { STAGE_A_JSON_SCHEMA } from "./schema";
 export const STAGE_B_RULES = [
   "Compose the next useful step for the diner from the enabled components and the eligible ids only.",
   "Root is Turn(line, sections). line is one short friendly sentence under 140 characters with no digits, prices or health, safety or kitchen claims.",
-  "Keep every task in the brief visible or marked pending. Use each task's own audience. Prefer one primary decision, short support, and a clear way to explore, change or decline.",
+  "Show only the focused task in full. Keep the other requests in one OpenTasks section. Use each task's own audience.",
+  "Use the full variant for one or two DishCards and compact for three.",
   "Name statements exactly as the brief says: t_<taskId> for a section, d_<taskId>_<dishId> for a card.",
   "Use only @Do with action ids from the brief. Do not write prices, quantities, totals, availability or status.",
   "Return only the OpenUI Lang program.",
@@ -20,7 +21,8 @@ export const STAGE_B_RULES = [
 export const STAGE_B_FIELDS = [
   "The brief is JSON. Each task gives its section name, who it is for, what was asked, and offer: the dishes you may show, each with its card name and choose id. Show one to three of them, or a DishCompare of exactly the two in compare.",
   "A task's optionIds may use only the ids in that task's options. A DishExplainer may show only a dish in explain or in a task's offer.",
-  "The host adds holds, notes, questions and the order tray itself. Write only the line, the task sections and any explainers.",
+  'When openTasks is nonempty, write open_tasks = OpenTasks([{label: "<label>", actionId: @Do("<actionId>")}]) using all the supplied labels and action ids in order. Include open_tasks before the focused task.',
+  "The host adds holds, notes, questions and the order tray itself. Write only the line, OpenTasks, the focused task and any requested explainers.",
   'Write every action as @Do("<id>") on its own, never inside Action([...]) or as an object.',
 ];
 
@@ -41,6 +43,7 @@ const OfferDish = z.object({
 export const ModelBrief = z.object({
   line: z.string().max(140),
   table: z.object({ people: z.number().int().min(1).max(60).nullable(), budget: z.number().int().min(0).nullable() }),
+  openTasks: z.array(z.object({ label: z.string().max(200), actionId: id })),
   tasks: z
     .array(
       z.object({
@@ -57,7 +60,7 @@ export const ModelBrief = z.object({
         options: z.array(z.object({ id, label: z.string().max(60) })).max(6),
       }),
     )
-    .max(6),
+    .max(1),
   explain: z.array(id).max(4),
   previous: z.array(id).max(60),
 });
@@ -90,7 +93,7 @@ Names: a section is t_<taskId>; a card is d_<taskId>_<dishId with every - writte
 For example, for change c2 and dish veg-spring-roll:
 t_c2 = DietMix("c2", [d_c2_veg_spring_roll], ["x_c2"])
 d_c2_veg_spring_roll = DishCard("c2", "veg-spring-roll", "full", @Do("c_c2_veg_spring_roll"))
-Show a section for every open task, the ones in CONTEXT included, even when this turn changes nothing about them.
+Show one task in full. The host supplies the remaining tasks as summary chips.
 Pick dishes only from MENU, and only ones that suit everyone the task is for: a Jain group only jain dishes, a vegan group only vegan dishes, a veg group only veg dishes.
 The host adds holds, notes, questions and the order tray itself. Write only the line, the task sections and any explainers.
 Write every action as @Do("<id>") on its own, never inside Action([...]) or as an object.`;

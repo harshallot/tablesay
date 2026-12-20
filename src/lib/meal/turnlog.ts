@@ -14,7 +14,7 @@ export function turnFor(view: View, turnId: string, input: Turn["input"], did: s
   // The composer's program always passes; if it ever didn't, the turn shows its line and facts only.
   return {
     kind: "turn",
-    turn: { turnId, input, program: checked.ok ? checked.program : null, actionMap: view.actionMap, status: "active", generated: "composer", facts: view.facts, ...(did.length ? { did } : {}) },
+    turn: { turnId, input, focus: view.brief.focus, program: checked.ok ? checked.program : null, actionMap: view.actionMap, status: "active", generated: "composer", facts: view.facts, ...(did.length ? { did } : {}) },
   };
 }
 

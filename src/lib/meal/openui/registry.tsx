@@ -1,5 +1,5 @@
 "use client";
-// The tablesay@1 library for the phone. Each adapter is a thin component: its props are references and choices
+// The tablesay@2 library for the phone. Each adapter is a thin component: its props are references and choices
 // only, and it reads names, prices, counts, diet marks and photos from the meal (useMeal) and the menu. Every
 // button goes through @Do and the dispatcher; an adapter never writes anything itself.
 import { createLibrary, defineAction, defineComponent, useRenderNode, useTriggerAction } from "@openuidev/react-lang";
@@ -14,7 +14,7 @@ import { totals } from "../project";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
-  ChoiceChipsProps, DietMixProps, DishCardProps, DishCompareProps, DishExplainerProps, DO_ACTION, DoParams, OrderTrayProps, StatusNoticeProps,
+  ChoiceChipsProps, DietMixProps, DishCardProps, DishCompareProps, DishExplainerProps, DO_ACTION, DoParams, OpenTasksProps, OrderTrayProps, StatusNoticeProps,
   TABLESAY_DESCRIPTIONS as D, TurnProps, WaiterVoiceProps,
 } from "./spec";
 
@@ -111,6 +111,24 @@ const ChoiceChips = defineComponent({
         )}
         <div className="v4-chips">{props.optionIds.map((id, i) => <OptionButton key={id} id={id} primary={i === 0} />)}</div>
       </section>
+    );
+  },
+});
+
+const OpenTasks = defineComponent({
+  name: "OpenTasks",
+  description: D.OpenTasks,
+  props: OpenTasksProps,
+  component: function OpenTasksView({ props }) {
+    const trigger = useTriggerAction();
+    return (
+      <nav className="v4-chips v4-open-tasks" aria-label="Other requests">
+        {props.items.map(({ label, actionId }) => (
+          <button key={JSON.stringify(actionId)} type="button" className="v4-chip" onClick={() => trigger(label, undefined, actionId as never)}>
+            {label}
+          </button>
+        ))}
+      </nav>
     );
   },
 });
@@ -230,7 +248,7 @@ const OrderTray = defineComponent({
   },
 });
 
-const sections = [StatusNotice, WaiterVoice, ChoiceChips, DietMix, DishCompare, DishExplainer, OrderTray];
+const sections = [StatusNotice, WaiterVoice, ChoiceChips, OpenTasks, DietMix, DishCompare, DishExplainer, OrderTray];
 const Section = z.union(sections.map((c) => c.ref) as unknown as [z.ZodTypeAny, z.ZodTypeAny, ...z.ZodTypeAny[]]);
 
 const TurnView = defineComponent({
@@ -240,9 +258,10 @@ const TurnView = defineComponent({
   component: function TurnRoot({ props }) {
     const render = useRenderNode();
     const scope = useScope();
+    const waiter = useTurn()?.turn.facts?.n_waiter;
     return (
       <div className="v4-turn">
-        <p className="v4-line">{props.line}</p>
+        {!waiter && <p className="v4-line">{props.line}</p>}
         <Keyed nodes={props.sections} render={render} scope={scope} />
       </div>
     );

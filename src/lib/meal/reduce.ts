@@ -78,7 +78,12 @@ function restore(m: Meal, entries: RestoreEntry[]): Reduced {
     const at = list.findIndex((x) => x[key] === e.id);
     const cur = at >= 0 ? list[at] : null;
     // Lines compare without their version: an undone-then-redone line looks the same even with a newer ver.
-    const look = (x: unknown) => (x && e.kind === "line" ? { ...(x as Line), ver: 0 } : x);
+    const look = (x: unknown) => {
+      if (x && e.kind === "line") return { ...(x as Line), ver: 0 };
+      // Showing a page is not a change to the request. Actual edits still conflict.
+      if (x && e.kind === "task") return { ...(x as Task), visible: undefined, shown: undefined };
+      return x;
+    };
     if (!same(look(cur), look(e.after))) return fail("conflict", `${e.kind} ${e.id} changed since`);
     let put = e.before as Record<string, unknown> | null;
     // A restored line gets a newer version, so an edit made against the undone state is refused.
@@ -288,6 +293,14 @@ function apply(m: Meal, op: Op): Reduced {
       if (!t) return fail("missing", "task");
       const tasks = m.tasks.map((x) => x === t ? { ...t, prefs: { ...t.prefs, ...op.prefs } } : x);
       return { ok: true, next: { ...m, tasks }, inverse: undefined as never, label: "Preferences updated" };
+    }
+    case "showTask": {
+      const task = m.tasks.find((t) => t.id === op.taskId);
+      if (!task || task.page !== op.page) return fail("stale", "task page");
+      const shown = [...new Set([...task.shown, ...op.ids])];
+      const visible = { page: op.page, ids: op.ids };
+      const tasks = m.tasks.map((t) => t === task ? { ...t, shown, visible } : t);
+      return { ok: true, next: { ...m, tasks }, inverse: undefined as never, label: "" };
     }
     case "openTask": {
       const t = op.task;

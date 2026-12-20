@@ -2,6 +2,7 @@
 // the ones on screen, questions with host-issued options, holds, notes, and every action a tap may take. The
 // composer writes a program from this; a model's program (phase 4) is checked against it. Pure: nothing writes.
 import { DISH_BY_ID } from "../../../data/menu";
+import { lintText } from "./spec";
 import { candidates } from "../project";
 import { checkQty, isOtherGroup, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
@@ -19,6 +20,7 @@ export type NoteReason = "added" | "refused" | "missing" | "conflict" | "unclear
 
 export interface BriefTask {
   taskId: string;
+  collapsed: boolean;
   purpose: Task["purpose"];
   /** Every dish the task may offer right now. */
   eligible: string[];
@@ -38,6 +40,8 @@ export interface Brief {
   turnId: string;
   registry: string;
   line: string;
+  focus: string | null;
+  openTasks: { label: string; actionId: string }[];
   holds: string[];
   notes: { id: string; reason: NoteReason }[];
   questions: { id: string; options: string[] }[];
@@ -61,7 +65,9 @@ export interface ViewInput {
   turnId: string;
   /** New line ids for options that stage a dish. Deterministic in tests. */
   newLineId: (key: string) => string;
-  response?: Pick<TurnResponse, "status" | "questions" | "hold" | "intents" | "transcript" | "changes"> | null;
+  focus?: string;
+  questionId?: string;
+  response?: Pick<TurnResponse, "ack" | "status" | "questions" | "hold" | "intents" | "transcript" | "changes"> | null;
   /** Spoken changes waiting for the table's "Looks right". */
   heard?: { changes: Change[]; asks?: OpBody[]; transcript: string; source: "voice" | "text" } | null;
   conflicts?: Change[];
@@ -82,6 +88,35 @@ const PROBLEM: Record<string, string> = {
   unknown_dish: "isn't on the menu for", price: "has a price we couldn't check for",
 };
 
+function taskFocus(open: Task[], x: ViewInput): string | null {
+  const available = (id?: string | null) => open.some((t) => t.id === id);
+  const previous = x.meal.turns.find((t) => t.status === "active");
+  const explicit = x.compare?.taskId ?? x.focus;
+  if (explicit && available(explicit)) return explicit;
+
+  // A completed request hands off in the original asking order, wrapping past closed tasks.
+  if (previous?.focus && !available(previous.focus)) {
+    const tasks = x.meal.tasks;
+    const i = tasks.findIndex((t) => t.id === previous.focus);
+    return tasks.slice(i + 1).find((t) => available(t.id))?.id ?? open[0]?.id ?? null;
+  }
+  if (previous?.turnId === x.turnId && previous.focus) return previous.focus;
+  for (const { op } of x.response?.changes ?? []) {
+    const id = op.kind === "openTask" ? op.task.id : op.kind === "browse" || op.kind === "updatePrefs" ? op.taskId : null;
+    if (available(id)) return id;
+  }
+  return open.at(-1)?.id ?? null;
+}
+
+function taskSummary(m: Meal, t: Task, count: number): string {
+  const who = audiencesLabel(m, t.audienceIds);
+  const course = t.course && courseWord(t.course);
+  const group = t.audienceIds.length === 1 && m.audiences.find((a) => a.id === t.audienceIds[0]);
+  const diet = group && ["jain", "vegan", "veg"].find((r) => group.rules.some((rule) => rule === r));
+  const subject = diet && course ? `${diet} ${course}` : course ? `${course} for ${who}` : who;
+  return `${subject[0].toUpperCase()}${subject.slice(1)} · ${count} ${count === 1 ? "idea" : "ideas"}`;
+}
+
 export function buildView(x: ViewInput): View {
   const m = x.meal;
   const guest: Source = { kind: "guest", turnId: x.turnId };
@@ -89,15 +124,22 @@ export function buildView(x: ViewInput): View {
   const facts: Record<string, TurnFact> = {};
   const notes: Brief["notes"] = [];
   const questions: Brief["questions"] = [];
+  const openTasks: Brief["openTasks"] = [];
+  const summary = (actionId: string, action: Extract<BoundAction, { intent: "focus" | "focusQuestion" }>) => {
+    openTasks.push({ label: action.label, actionId: issue(actionId, action) });
+  };
   const taskWrites: OpBody[] = [];
   const draft = m.rounds.filter((r) => r.channel === "draft").at(-1)?.roundId ?? null;
   const roundFor = draft ?? `round_${m.rounds.length + 1}`;
   const issue = (id: string, a: BoundAction) => (actionMap[id] = a, id);
-  const note = (id: string, reason: NoteReason, text: string) => {
-    notes.push({ id, reason });
-    facts[id] = { kind: "note", text };
+  const messages = new Set<string>();
+  const note = (reason: NoteReason, text: string) => {
+    if (!notes.length) notes.push({ id: "n_waiter", reason });
+    messages.add(text);
   };
-  const ask = (id: string, prompt: string, opts: [string, BoundAction][]) => {
+  const labels = new Map<string, string>();
+  const ask = (id: string, prompt: string, opts: [string, BoundAction][], label = prompt) => {
+    labels.set(id, label);
     facts[id] = { kind: "question", prompt };
     questions.push({ id, options: opts.map(([k, a]) => issue(k, a)) });
   };
@@ -107,9 +149,10 @@ export function buildView(x: ViewInput): View {
 
   // ---------- what the turn said ----------
   const r = x.response;
-  if (r && r.status === "no_speech") note("n_status", "no_speech", "I didn't hear anything. Try again, or type it.");
-  if (r && r.status === "unclear") note("n_status", "unclear", "I didn't catch that. Could you say it again, or type it?");
-  if (r && r.status === "error") note("n_status", "error", "That didn't go through. Your order is as it was. Try again, or pick from the menu.");
+  if (!x.heard && r?.ack && lintText(r.ack)) messages.add(r.ack.trim());
+  if (r && r.status === "no_speech") note("no_speech", "I didn't hear anything. Try again, or type it.");
+  if (r && r.status === "unclear") note("unclear", "I didn't catch that. Could you say it again, or type it?");
+  if (r && r.status === "error") note("error", "That didn't go through. Your order is as it was. Try again, or pick from the menu.");
 
   if (x.heard && x.heard.changes.length) {
     const id = "h_heard";
@@ -125,18 +168,19 @@ export function buildView(x: ViewInput): View {
   }
 
   // The dispatcher leaves only turn-local notices on the response after committing questions.
-  for (const q of [...m.pending.map((p) => p.payload), ...(r?.questions ?? [])]) {
+  const pending = [...m.pending].sort((a, b) => a.createdAt - b.createdAt);
+  for (const q of [...pending.map((p) => p.payload), ...(r?.questions ?? [])]) {
     const qid = `q_${sid(q.id)}`;
     switch (q.kind) {
       case "which_dish":
-        ask(qid, `Which ${q.phrase} did you mean?`, q.options.slice(0, 4).map((d, i) => [`${qid}_${i}`, { kind: "op", op: stage(d, q.qty ?? 1, q.audienceIds, `${qid}_${i}`), label: dishName(d) }]));
+        ask(qid, `Which ${q.phrase} did you mean?`, q.options.slice(0, 4).map((d, i) => [`${qid}_${i}`, { kind: "op", op: stage(d, q.qty ?? 1, q.audienceIds, `${qid}_${i}`), label: dishName(d) }]), "Which dish did you mean?");
         break;
       case "missing_dish":
-        if (q.closest) ask(qid, `We don't have ${q.phrase}. The closest is ${dishName(q.closest)}.`, [[`${qid}_0`, { kind: "intent", intent: "explain", dishIds: [q.closest], label: `See ${dishName(q.closest)}` }], [`${qid}_menu`, { kind: "shell", control: "menu", label: "Show the menu" }]]);
-        else note(qid, "missing", `We don't have ${q.phrase} today.`);
+        if (q.closest) ask(qid, `We don't have ${q.phrase}. The closest is ${dishName(q.closest)}.`, [[`${qid}_0`, { kind: "intent", intent: "explain", dishIds: [q.closest], label: `See ${dishName(q.closest)}` }], [`${qid}_menu`, { kind: "shell", control: "menu", label: "Show the menu" }]], `See ${dishName(q.closest)} instead?`);
+        else note("missing", `We don't have ${q.phrase} today.`);
         break;
       case "refused":
-        note(qid, "refused", `${dishName(q.dishId)} ${PROBLEM[q.problem] ?? "can't go in for"} ${q.audienceId ? audienceLabel(m, q.audienceId) : "the table"}, so I left it out.`);
+        note("refused", `${dishName(q.dishId)} ${PROBLEM[q.problem] ?? "can't go in for"} ${q.audienceId ? audienceLabel(m, q.audienceId) : "the table"}, so I left it out.`);
         break;
       case "which_audience": {
         const rest = q.rest?.op.kind === "audience" ? q.rest.op.audience : null;
@@ -153,7 +197,9 @@ export function buildView(x: ViewInput): View {
           }
           return [`${qid}_${i}`, { kind: "op", op: withIds, label: `For ${audienceLabel(m, aid)}` }];
         });
-        ask(qid, `${dishName(q.dishId)} doesn't suit everyone. Who is it for?`, [...opts, [`${qid}_skip`, { kind: "shell", control: "dismiss", label: "Leave it out" }]]);
+        const dish = dishName(q.dishId);
+        const label = `Who ${q.qty === 1 ? "is the" : `are the ${q.qty}`} ${dish.toLowerCase()} for?`;
+        ask(qid, `${dish} doesn't suit everyone. Who is it for?`, [...opts, [`${qid}_skip`, { kind: "shell", control: "dismiss", label: "Leave it out" }]], label);
         break;
       }
       case "confirm_qty": {
@@ -203,16 +249,25 @@ export function buildView(x: ViewInput): View {
         break;
       }
       case "coverage":
-        ask(qid, `I want to be sure about “${q.terms.slice(0, 3).join(", ")}”. Could you say it another way, or tell your server?`, [[`${qid}_edit`, { kind: "shell", control: "edit", label: "Say it another way" }]]);
+        ask(qid, `I want to be sure about “${q.terms.slice(0, 3).join(", ")}”. Could you say it another way, or tell your server?`, [[`${qid}_edit`, { kind: "shell", control: "edit", label: "Say it another way" }]], "Clarify your request");
         break;
     }
   }
-  for (const c of x.conflicts ?? []) note(`n_${sid(c.id)}`, "conflict", `Something changed while I was listening, so I didn't apply “${c.evidence.slice(0, 60)}”. Tap to try it again.`);
+  // A spoken confirmation takes priority. Otherwise show the selected question or the oldest.
+  const selected = questions.find((q) => q.id === x.questionId) ?? questions[0];
+  for (const q of questions) {
+    if (q === selected) continue;
+    const label = labels.get(q.id) ?? "Review what I heard";
+    summary(`fq_${q.id}`, { kind: "intent", intent: "focusQuestion", questionId: q.id, label });
+    for (const option of q.options) delete actionMap[option];
+  }
+  for (const c of x.conflicts ?? []) note("conflict", `Something changed while I was listening, so I didn't apply “${c.evidence.slice(0, 60)}”. Tap to try it again.`);
 
   // ---------- open tasks ----------
   const tasks: BriefTask[] = [];
-  for (const t of m.tasks) {
-    if (t.status !== "open" && t.status !== "clarify") continue;
+  const open = m.tasks.filter((t) => t.status === "open" || t.status === "clarify");
+  const focus = taskFocus(open, x);
+  for (const t of open) {
     // What the guests asked for ("something crispy") comes first; every dish still has to suit the group.
     const taste = typeof t.prefs.taste === "string" ? t.prefs.taste.toLowerCase() : null;
     const base = candidates(m, t.id);
@@ -221,9 +276,14 @@ export function buildView(x: ViewInput): View {
     if (t.visible && t.visible.page === t.page) visible = t.visible.ids.filter((id) => pool.includes(id));
     else visible = pool.filter((id) => !t.shown.includes(id)).slice(0, 3);
     const ran = !visible.length;
+    if (t.id !== focus) {
+      // Only cards actually displayed count as shown, can be chosen or can be rejected.
+      summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label: taskSummary(m, t, visible.length) });
+      tasks.push({ taskId: t.id, collapsed: true, purpose: t.purpose, eligible: pool, visible: [], offer: [], compare: null, options: [], pending: ran });
+      continue;
+    }
     if (!t.visible || t.visible.page !== t.page || t.visible.ids.join() !== visible.join() || visible.some((id) => !t.shown.includes(id))) {
-      const shown = [...t.shown, ...visible.filter((id) => !t.shown.includes(id))];
-      taskWrites.push({ kind: "openTask", task: { ...t, shown, visible: { page: t.page, ids: visible } } });
+      taskWrites.push({ kind: "showTask", taskId: t.id, page: t.page, ids: visible });
     }
     const people = audiencePeople(m, t.audienceIds);
     // A model may pick from a few more than the host shows; every one still suits the group and has its own Add.
@@ -239,11 +299,11 @@ export function buildView(x: ViewInput): View {
     if (!ran && visible.length >= 2) opts.push(issue(`n_${sid(t.id)}`, { kind: "op", op: { kind: "browse", taskId: t.id, reject: visible }, label: "Neither of these" }));
     opts.push(issue(`x_${sid(t.id)}`, { kind: "op", op: { kind: "decline", taskId: t.id }, label: "Not now" }));
     if (ran) {
-      note(`n_ran_${sid(t.id)}`, "ran_out", `That's every ${courseWord(t.course).replace(/s$/, "")} that suits ${audiencesLabel(m, t.audienceIds)}. Want to look at the whole menu?`);
+      note("ran_out", `That's every ${courseWord(t.course).replace(/s$/, "")} that suits ${audiencesLabel(m, t.audienceIds)}. Want to look at the whole menu?`);
       opts.unshift(issue(`w_${sid(t.id)}`, { kind: "shell", control: "menu", taskId: t.id, label: "Show the menu" }));
     }
     const compare = x.compare && x.compare.taskId === t.id && x.compare.dishIds.length === 2 && x.compare.dishIds.every((d) => visible.includes(d)) ? x.compare.dishIds : null;
-    tasks.push({ taskId: t.id, purpose: t.purpose, eligible: pool, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
+    tasks.push({ taskId: t.id, collapsed: false, purpose: t.purpose, eligible: pool, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
   }
 
   // ---------- holds, the round ----------
@@ -252,9 +312,13 @@ export function buildView(x: ViewInput): View {
   if (draft && live.length) issue("tray", { kind: "shell", control: "order", label: "Review the round" });
   for (const d of x.explain ?? []) if (DISH_BY_ID[d]) issue(`e_${sid(d)}`, { kind: "intent", intent: "explain", dishIds: [d], label: "What is this?" });
 
+  if (messages.size) {
+    if (!notes.length) notes.push({ id: "n_waiter", reason: "kept" });
+    facts.n_waiter = { kind: "note", text: [...messages].join(" ") };
+  }
   const line = waiterLine(x, tasks, questions.length, notes);
   return {
-    brief: { turnId: x.turnId, registry: m.registryVersion, line, holds, notes, questions, tasks, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
+    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
     actionMap,
     facts,
     taskWrites,

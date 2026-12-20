@@ -26,6 +26,11 @@ export function hostParts(b: Brief): { before: string[]; after: string[]; statem
     out.push(`${name} = ChoiceChips(${q(x.id)}, ${list(x.options.map(q))})`);
     before.push(name);
   }
+  if (b.openTasks.length) {
+    const items = b.openTasks.map(({ label, actionId }) => `{label: ${q(label)}, actionId: @Do(${q(actionId)})}`);
+    out.push(`open_tasks = OpenTasks(${list(items)})`);
+    before.push("open_tasks");
+  }
   if (b.roundId) {
     out.push(`tray = OrderTray(${q(b.roundId)}, "tray")`);
     after.push("tray");
@@ -38,6 +43,7 @@ export function compose(b: Brief): string {
   const out: string[] = [];
   const sections: string[] = [];
   for (const t of b.tasks) {
+    if (t.collapsed) continue;
     const name = sectionName(t.taskId);
     const chooseable = t.visible.filter((d) => b.options.includes(chooseId(t.taskId, d)));
     if (t.compare && t.compare.every((d) => chooseable.includes(d))) {

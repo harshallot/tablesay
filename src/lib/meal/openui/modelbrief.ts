@@ -11,7 +11,7 @@ import { hostParts } from "./compose";
 import { tablesaySchema } from "./schema";
 
 const HOST_TYPES = new Set(["StatusNotice", "WaiterVoice", "ChoiceChips", "OrderTray"]);
-const MODEL_TYPES = new Set(["DietMix", "DishCompare", "DishExplainer"]);
+const MODEL_TYPES = new Set(["DietMix", "DishCompare", "DishExplainer", "OpenTasks"]);
 
 const dietOf = (id: string): ModelBrief["tasks"][number]["offer"][number]["diet"] => {
   const d = DISH_BY_ID[id];
@@ -27,7 +27,8 @@ export function modelBrief(b: Brief, m: Meal, labels: Record<string, string>, pr
   return {
     line: b.line,
     table: { people: m.party.total, budget: budget ? Math.round(Number(budget.value) / 100) : null },
-    tasks: b.tasks.map((t) => {
+    openTasks: b.openTasks,
+    tasks: b.tasks.filter((t) => !t.collapsed).map((t) => {
       const task = m.tasks.find((x) => x.id === t.taskId)!;
       return {
         taskId: t.taskId,
@@ -87,7 +88,9 @@ export function spliceHost(modelSrc: string, b: Brief, previous: string | null =
   const line = typeof root.props.line === "string" ? root.props.line : b.line;
   const sections = Array.isArray(root.props.sections) ? root.props.sections : [];
   const own = sections.filter((s): s is El => isEl(s) && MODEL_TYPES.has(s.typeName) && !!s.statementId && !HOST_TYPES.has(s.typeName)).map((s) => s.statementId!);
-  const host = hostParts(b);
+  // Keep a model-provided summary for validation. If omitted, include the host's chips.
+  const hasSummary = sections.some((s) => isEl(s) && s.typeName === "OpenTasks" && s.statementId);
+  const host = hostParts(hasSummary ? { ...b, openTasks: [] } : b);
   const patch = [`root = Turn(${JSON.stringify(line)}, [${[...host.before, ...own, ...host.after].join(", ")}])`, ...host.statements].join("\n");
   return mergeStatements(src, patch, "root");
 }

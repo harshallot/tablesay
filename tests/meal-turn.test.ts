@@ -433,6 +433,26 @@ async function firstTurn() {
   }
 }
 
+test("D8: the two acceptance turns show one request, keep chaas visible and retire the fulfilled summary", async () => {
+  const ids = await firstTurn();
+  const first = activeTurn(getMeal())!;
+  assert.equal(first.focus, ids.veganIdeas);
+  assert.equal(first.program!.match(/DietMix\(/g)?.length, 1);
+  assert.match(first.program!, /ChoiceChips\(/);
+  assert.equal(first.actionMap[`f_${ids.otherIdeas}`]?.kind, "intent");
+  assert.match(first.program!, /The other two · 3 ideas/);
+  assert.deepEqual(getMeal().tasks.find((t) => t.id === ids.otherIdeas)?.shown, []);
+  assert.equal(othersChips().length, 1);
+
+  await say(turn2, secondReply(ids, "neither"));
+  const second = activeTurn(getMeal())!;
+  assert.equal(second.focus, ids.veganIdeas);
+  assert.equal(second.program!.match(/DietMix\(/g)?.length, 1);
+  assert.doesNotMatch(second.program!, /OpenTasks/);
+  assert.match(second.program!, /ChoiceChips\(/);
+  assert.equal(othersChips().length, 1);
+});
+
 test("D2: stage A retains paneer and smoky on their own tasks", async () => {
   const ids = await firstTurn();
   const tasks = getMeal().tasks;
@@ -536,13 +556,16 @@ test("D1: each dish gets one independent chip for the same existing group", asyn
     assert.deepEqual(q.options, [idMap.others]);
   }
   assert.equal(getMeal().audiences.filter((a) => a.relation.kind === "partition" && !a.rules.length).length, 1);
-  const chips = othersChips();
-  assert.equal(chips.length, 2);
-  for (const q of currentView().brief.questions) assert.equal(q.options.filter((id) => chips.includes(id)).length, 1);
-  assert.ok(tap(chips[1]).ok);
-  assert.deepEqual(othersChips(), [chips[0]]);
+  const [first] = othersChips();
+  assert.equal(othersChips().length, 1);
+  assert.ok(tap(`fq_q_${questions[1].id}`).ok);
+  assert.ok(!activeTurn(getMeal())!.actionMap[first], "hidden question cannot be answered");
+  const second = Object.entries(activeTurn(getMeal())!.actionMap).filter(([, a]) => "label" in a && a.label === "For the other two");
+  assert.equal(second.length, 1);
+  assert.ok(tap(second[0][0]).ok);
+  assert.deepEqual(othersChips(), [first]);
   assert.equal(getMeal().lines.length, 1);
-  assert.ok(tap(chips[0]).ok);
+  assert.ok(tap(first).ok);
   assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [[idMap.others], [idMap.others]]);
   assert.deepEqual(getMeal().pending, []);
 });
@@ -557,11 +580,12 @@ test("D1: either question can create the proposed remainder and the other reuses
   assert.ok(a.kind === "which_audience" && b.kind === "which_audience" && a.rest && b.rest);
   assert.deepEqual(a.options, b.options);
   assert.equal(a.options.length, 1);
-  const chips = othersChips();
-  assert.equal(chips.length, 2);
-  assert.ok(tap(chips[1]).ok);
-  assert.equal(activeTurn(getMeal())!.actionMap[chips[0]].kind, "op", "no second audience write");
-  assert.ok(tap(chips[0]).ok);
+  const [first] = othersChips();
+  assert.equal(othersChips().length, 1);
+  assert.ok(tap(`fq_q_${b.id}`).ok);
+  assert.ok(tap(`q_${b.id}_0`).ok);
+  assert.equal(activeTurn(getMeal())!.actionMap[first].kind, "op", "no second audience write");
+  assert.ok(tap(first).ok);
   assert.equal(getMeal().audiences.filter((x) => x.relation.kind === "partition").length, 1);
   assert.deepEqual(getMeal().lines.map((l) => l.audienceIds), [a.options, a.options]);
 });

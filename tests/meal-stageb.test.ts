@@ -118,14 +118,16 @@ test("the single arm: task refs become the minted ids, and the program is checke
   fresh();
   setComposeMode("single");
   const r1 = typed["six-turn-1"].reply as { changes: { ref: string; op: string; for: string[] }[] };
-  const refs = r1.changes.filter((c) => c.op === "suggest").map((c) => c.ref);
-  // A model that shows Jain Kothimbir Vadi for every task: right for the Jain pair, and fine for the vegans only if vegan.
+  const refs = r1.changes.filter((c) => c.op === "suggest").map((c) => c.ref).slice(0, 1);
+  // Only the first suggestion is expanded. The host supplies the remaining task as a chip.
   const program = [`root = Turn("A few ideas to start.", [${refs.map((r) => `t_${r}`).join(", ")}])`, ...refs.flatMap((r) => [`t_${r} = DietMix("${r}", [d_${r}_jain_kothimbir_vadi], ["x_${r}"])`, `d_${r}_jain_kothimbir_vadi = DishCard("${r}", "jain-kothimbir-vadi", "full", @Do("c_${r}_jain_kothimbir_vadi"))`])].join("\n");
   reply = { r: r1 as unknown as Record<string, unknown>, text: TEXT1, program };
   const { timing, response } = await sendTurn({ text: TEXT1 });
   const t = activeTurn(getMeal())!;
   assert.equal(t.generated, "model", `fell back: ${timing.fallback}\n${response?.program}\n${JSON.stringify(response?.idMap)}`);
-  for (const task of getMeal().tasks.filter((x) => x.status === "open")) assert.deepEqual(task.visible!.ids, ["jain-kothimbir-vadi"]);
+  assert.deepEqual(getMeal().tasks[0].visible!.ids, ["jain-kothimbir-vadi"]);
+  assert.deepEqual(getMeal().tasks[1].shown, []);
+  assert.match(t.program!, /OpenTasks\(/);
   reply = null;
   setComposeMode("a+composer");
 });
@@ -153,7 +155,7 @@ test("splice: the composer's own program passes through unchanged in meaning", (
   fresh();
   setComposeMode("a+composer");
   // Any composer program spliced again still validates against its brief.
-  const brief = { turnId: "t", registry: "tablesay@1", line: "Hi.", holds: ["hold_1"], notes: [], questions: [{ id: "q1", options: ["q1_a"] }], tasks: [], explain: [], roundId: null, options: ["q1_a"] };
+  const brief = { turnId: "t", registry: "tablesay@2", focus: null, openTasks: [], line: "Hi.", holds: ["hold_1"], notes: [], questions: [{ id: "q1", options: ["q1_a"] }], tasks: [], explain: [], roundId: null, options: ["q1_a"] };
   const prog = compose(brief);
   const spliced = spliceHost(prog, brief)!;
   assert.ok(validateProgram(spliced, brief).ok, validateProgram(spliced, brief).ok ? "" : JSON.stringify(validateProgram(spliced, brief)));
