@@ -1,0 +1,196 @@
+// The V4 meal record (schema v3). One meal per visit, kept on this phone. Models never write it: they propose
+// changes, and the dispatcher commits them through `reduce` after re-checking them against the current meal.
+//
+// Field names follow the plan's Contracts section. Refinements are recorded in docs/v4/LOG.md.
+
+/** Integer paise. Catalogue rupees are converted once, at the catalogue boundary (money.ts toPaise). */
+export type Paise = number;
+
+/** Where a fact came from. A model's word is never enough to loosen a restriction or release a hold. */
+export interface Source {
+  kind: "guest" | "model" | "host" | "server-view" | "migration";
+  turnId?: string;
+  /** The guest's own words the fact rests on, when there are any. Never shown as model prose. */
+  evidence?: string;
+}
+
+export type Rule = "veg" | "jain" | "vegan" | "nonveg_ok" | "kids";
+
+export interface Audience {
+  id: string;
+  count: number | null;
+  /** Labels come from i18n, never stored. */
+  label?: never;
+  relation: { kind: "root" } | { kind: "partition"; of: string } | { kind: "subset" | "intersection"; of: string[] };
+  rules: Rule[];
+  source: Source;
+}
+
+export type ConstraintSubject = { audienceId: string } | { lineId: string } | "meal" | { roundId: string };
+export interface Constraint {
+  id: string;
+  subject: ConstraintSubject;
+  type: "diet" | "allergy" | "heat" | "budget" | "exclude";
+  /**
+   * diet: a Rule ("veg" | "jain" | "vegan"); allergy: an allergen name ("peanut"); heat: the most heat allowed
+   * ("none" | "mild" | "medium" | "hot"); budget: a Paise cap; exclude: { dishId } or { ingredient }.
+   */
+  value: unknown;
+  strength: "restriction" | "preference";
+  confirmed: boolean;
+  source: Source;
+}
+
+export interface Task {
+  id: string;
+  audienceIds: string[];
+  purpose: "suggest" | "compare" | "explain";
+  course: string | null;
+  prefs: Record<string, unknown>;
+  status: "open" | "clarify" | "fulfilled" | "deferred" | "declined";
+  shown: string[];
+  rejected: string[];
+  page: number;
+  pendingQuestionId?: string;
+}
+
+export interface Line {
+  lineId: string;
+  roundId: string;
+  audienceIds: string[];
+  dishId: string;
+  prep: "vegan" | null;
+  qty: number;
+  pricePaise: Paise;
+  note: string | null;
+  status: "proposed" | "saved" | "held";
+  /** Why a line is held. "review": its audience wasn't clear (a migrated line), so a guest has to place it. */
+  heldReason?: "review" | "conflict";
+  ver: number;
+  source: Source;
+  replaces?: string;
+}
+
+export interface Round {
+  roundId: string;
+  title: string;
+  channel: "draft" | "shown" | "confirmed";
+  confirmedAt?: number;
+  history: { at: number; opId: string }[];
+}
+
+export type ViewIntent = "compare" | "explain" | "answer" | "clarify" | "review" | "help";
+
+/** What a tap on @Do(actionId) means. Taps never carry prices, totals, audiences or status from the screen. */
+export type BoundAction =
+  | { kind: "op"; op: OpBody }
+  | { kind: "intent"; intent: ViewIntent; taskId?: string; dishIds?: string[] }
+  | { kind: "decision"; taskId: string; text: string };
+
+export interface Turn {
+  turnId: string;
+  input: { kind: "text" | "voice" | "tap"; text?: string };
+  program: string | null;
+  actionMap: Record<string, BoundAction>;
+  status: "active" | "folded";
+  generated: "model" | "composer";
+}
+
+export interface Hold {
+  id: string;
+  scope: { audienceIds: string[] } | "table";
+  reason: "allergy" | "conflict";
+  /** The constraint that raised it, so a hold can be traced to what the guest said. */
+  constraintId?: string;
+  releasedAt?: number;
+  releasedBy?: "server-view";
+}
+
+// ---------- operations ----------
+
+export interface StageLine {
+  lineId: string;
+  dishId: string;
+  qty: number;
+  audienceIds: string[];
+  prep?: "vegan" | null;
+  note?: string | null;
+}
+
+/** The writes. View intents (compare, explain, answer, clarify, review, help) never come here. */
+export type OpBody =
+  | { kind: "party"; total: number | null; source: Source }
+  | { kind: "audience"; audience: Audience }
+  | { kind: "constraint"; constraint: Constraint; remove?: boolean }
+  | { kind: "stage"; roundId: string; roundTitle?: string; lines: StageLine[]; source: Source; confirmedQty?: boolean }
+  | { kind: "setQty"; lineId: string; qty: number; confirmedQty?: boolean }
+  | { kind: "step"; lineId: string; delta: number }
+  | { kind: "remove"; lineId: string }
+  | { kind: "replace"; lineId: string; with: StageLine; source: Source }
+  | { kind: "openTask"; task: Task }
+  | { kind: "decline"; taskId: string }
+  | { kind: "defer"; taskId: string }
+  | { kind: "saveRound"; roundId: string }
+  | { kind: "showServer"; roundId: string }
+  | { kind: "serverConfirm"; roundId: string; by: "server-view"; at: number }
+  | { kind: "releaseHold"; holdId: string; by: "server-view"; at: number }
+  | { kind: "undo"; roundId?: string }
+  | { kind: "restore"; entries: RestoreEntry[] };
+
+/** Every op carries its id, the meal it was made for and the revision it was made against. */
+export type Op = OpBody & {
+  opId: string;
+  mealId: string;
+  baseRev: number;
+  /** For absolute edits (setQty, remove, replace): the line version the edit was made against. */
+  expectedVer?: number;
+  /** When the guest acted (ms). Only kept in round history; reduce never reads the clock itself. */
+  at?: number;
+};
+
+/**
+ * An inverse. Each entry puts one entity back as it was (`before`, or removes it when `before` is null), but only
+ * while it still looks as this op left it (`after`). Anything changed since is a conflict, never overwritten.
+ */
+export type RestoreEntry =
+  | { kind: "line"; id: string; before: Line | null; after: Line | null }
+  | { kind: "round"; id: string; before: Round | null; after: Round | null }
+  | { kind: "task"; id: string; before: Task | null; after: Task | null }
+  | { kind: "audience"; id: string; before: Audience | null; after: Audience | null }
+  | { kind: "constraint"; id: string; before: Constraint | null; after: Constraint | null }
+  | { kind: "hold"; id: string; before: Hold | null; after: Hold | null }
+  | { kind: "party"; id: "party"; before: Meal["party"]; after: Meal["party"] };
+
+export type Problem =
+  | "unknown_dish" | "unavailable" | "alcohol" | "diet" | "allergy" | "heat" | "excluded" | "budget" | "price"
+  | "qty" | "confirm_qty" | "missing" | "stale" | "conflict" | "held" | "not_server_view" | "needs_confirmation"
+  | "nothing_to_undo" | "invalid" | "duplicate_payload" | "wrong_meal" | "storage";
+
+export type OpResult = { ok: true; label: string } | { ok: false; problem: Problem; detail?: string };
+
+export interface Meal {
+  v: 3;
+  mealId: string;
+  table: string;
+  rev: number;
+  stamp: string;
+  menuVersion: string;
+  registryVersion: string;
+  locale: "en";
+  party: { total: number | null; source: Source };
+  audiences: Audience[];
+  constraints: Constraint[];
+  tasks: Task[];
+  lines: Line[];
+  rounds: Round[];
+  turns: Turn[];
+  holds: Hold[];
+  /** Declined task or offer kinds, kept for the visit. */
+  declined: string[];
+  /** The last 300 ops: a replay with the same id returns the stored result; a different payload is a conflict. */
+  ops: Record<string, { hash: string; result: OpResult }>;
+  /** The last 30 inverses, persisted, so Undo works after a reload. */
+  undo: { opId: string; inverse: Op; label: string; roundId?: string }[];
+  /** Plates of an imported Preview 2 line the table said it had already ordered with the server, by lineId. */
+  placedCounts?: Record<string, number>;
+}

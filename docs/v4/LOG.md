@@ -37,3 +37,31 @@ Decisions recorded:
 
 Open questions for Harshal:
 - The exact six-person request from V4 §07 wasn't available to me (the V4 document isn't in the repo or the review doc). The test uses a reconstruction with the same facts: six people, two plates of chicken lollipop, a Jain pair, two vegans, two separate idea requests. If you have the original wording, I'll add it as a fixture.
+
+## Phase 1 · Meal core
+
+Branch `v4-p1-meal-core` → `v4`. The whole V4 domain as pure, tested TypeScript under `src/lib/meal/`. Nothing imports it yet.
+
+What changed:
+- `types.ts`: the v3 meal from Contracts, plus the `Op` union (state writes only) and `RestoreEntry` inverses.
+- `money.ts`: `toPaise` at the catalogue boundary, integer sums, `splitPaise` (₹890 four ways is 22250 each), `formatPaise`.
+- `policy.ts`: `eligible` (a shared dish must suit every audience it's for and every group inside it; unknown suitability fails a hard rule; no alcohol in suggestions or for kids), `rulesFor`, `ancestorsOf`, `fedBy`, `resolvePhrase` (on the existing name index), `checkPrice`, `checkQty` ("40 naan" for four asks "Did you mean 4?"), `allergyHold`, `holdCovers`. Reuses `jainOk`, `resolvePrep` and `closestDish`.
+- `reduce.ts`: one pure `reduce(meal, op)` for every state op. Policy runs inside it. Each op returns an inverse that puts back only what it changed, and only while nothing changed it since. Replaying an op id returns the stored result; the same id with another payload is refused.
+- `store.ts`: localStorage under `tablesay:visit:<table>` → meal id and `tablesay:meal:<mealId>`; `current()` adopts another tab's write and re-applies this tab's left-out ops; temporary mode; a `BroadcastChannel("tablesay")` ping on write; `useMeal(selector)`.
+- `rebase.ts`: `rebase(changes, meal)` → `{ apply, conflicts, preview }`. Target versions, dependencies and the reducer decide; nothing is dropped.
+- `project.ts`: lanes by audience, totals in paise (held lines shown, not counted), dish sums for display, task candidates and legal actions, folded-turn summaries, and the `CompactContext` (no names, notes or model prose; only lines and history capped).
+- `migrate.ts`: `migrateV2` (pure, deterministic, reads v2 only) and `importV2` (writes once; a second import changes nothing).
+
+Field refinements (meanings unchanged): `Line.heldReason` ("review" or "conflict"), `Hold.constraintId`, `Op.at` (when the guest acted, used only in round history), `Meal.placedCounts` (Preview 2's "already ordered with the server" counts, kept for phase 5), and `BoundAction` and `Source` shapes.
+
+Decisions recorded:
+- A line for a group also feeds every group inside it, so "one of the Jain pair is also vegan" holds Jain Paneer Tikka (milk) for the pair, and chapati stays.
+- When a group or restriction changes, lines that no longer fit are held with reason "conflict", kept on screen and never swapped. Lines in a round the server has confirmed are left alone.
+- Loosening a restriction (removing it, making it a preference, widening a diet, heat or budget) needs `confirmed: true` from a guest source. Taking a diet rule off a group needs a guest source too. Veg → Jain or veg → vegan is stricter and goes straight through.
+- An allergy restriction can't be removed while its hold is active; only `releaseHold` from the server view lifts the hold.
+- `replace` stages the new line with `replaces`; the original stays until the round is saved. Removing the swap keeps the original.
+- Imported Preview 2 lines go to the table's root audience only when the table has no diet groups. Otherwise, and for any line with a named diner or a Jain preparation, they're held for review.
+
+Evidence:
+- `npm run typecheck`, `npm run lint` and `npm test`: 290 pass, 0 fail, including 53 new tests in `tests/meal-*.test.ts` (money, policy, reduce, rebase, project, store, migrate). Every exported function has a test. Property tests: line sums equal totals over random stage/step/remove sequences; splits always add up.
+- Flag off: building this branch and `v4` gives the same home page HTML apart from Next's random build id, and the same JS and CSS files byte for byte.
