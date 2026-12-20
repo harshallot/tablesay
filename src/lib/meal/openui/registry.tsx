@@ -155,7 +155,10 @@ const DishCard = defineComponent({
     const task = useMeal((m) => m.tasks.find((task) => task.id === props.taskId));
     const d = DISH_BY_ID[props.dishId];
     if (!d) return null;
-    return <DishCardFace dish={d} variant={props.variant} task={task} {...cardActions(d, props.taskId, props.choose, t?.turn, trigger)} />;
+    // A not-on-menu alternative: the why line comes from the host's turn fact, never the program.
+    const fact = t?.turn.facts?.notOnMenu;
+    const why = !props.taskId && fact?.kind === "notOnMenu" ? fact.why[fact.dishIds.indexOf(d.id)] : undefined;
+    return <DishCardFace dish={d} variant={props.variant} task={task} why={why} {...cardActions(d, props.taskId, props.choose, t?.turn, trigger)} />;
   },
 });
 
@@ -180,6 +183,14 @@ const DietMix = defineComponent({
     const scope = useScope();
     const task = useMeal((m) => m.tasks.find((x) => x.id === props.taskId) ?? null);
     const who = useMeal((m) => (task ? audiencesLabel(m, task.audienceIds) : ""));
+    // No task: the closest alternatives to a dish that is not on the menu. The host note above says so.
+    if (!task && props.taskId === "") {
+      return (
+        <section className="v4-task" aria-label="Closest on the menu">
+          {props.cards.length > 0 && <div className="v4-cards"><Keyed nodes={props.cards} render={render} scope={`${scope}:missing`} /></div>}
+        </section>
+      );
+    }
     if (!task) return null;
     return (
       <section className="v4-task" aria-label={`${courseWord(task.course)} for ${who}`}>
@@ -197,15 +208,20 @@ const DishCompare = defineComponent({
   props: DishCompareProps,
   component: function DishCompareView({ props }) {
     const trigger = useTriggerAction();
-    const task = useMeal((m) => m.tasks.find((t) => t.id === props.taskId));
+    const t = useTurn();
+    const task = useMeal((m) => (props.taskId ? m.tasks.find((x) => x.id === props.taskId) : undefined));
     const lines = useMeal((m) => m.lines);
     const ds = props.dishIds.map((id) => DISH_BY_ID[id]).filter(Boolean);
     if (ds.length !== 2) return null;
     const dishes = ds as [Dish, Dish];
+    const fact = t?.turn.facts?.compare;
+    const host = !props.taskId && fact?.kind === "compare" && fact.dishIds.join() === props.dishIds.join() ? fact : undefined;
     return (
       <DishCompareFace
         dishes={dishes}
         task={task}
+        bestIndex={host?.best}
+        prefs={host?.prefs}
         chosen={chosenCompareIndex(dishes, task, lines)}
         onChoose={[compareChoose(dishes[0], props.chooseA, trigger), compareChoose(dishes[1], props.chooseB, trigger)]}
       />

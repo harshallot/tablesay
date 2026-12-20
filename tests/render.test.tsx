@@ -361,3 +361,32 @@ test("DishCompare and DishExplainer: canvas keyframes are copied and stop under 
   const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
   assert.match(shell, /import "\.\/compare-explainer\.css";/);
 });
+
+test("protein line hides under 2 g on cards, compare and explainer; compact alternative shows its why line", async () => {
+  const { DishCompareFace, DishExplainerFace } = await import("../src/lib/meal/openui/CompareExplainer");
+  const aam = DISH_BY_ID["aam-panna"];
+  assert.equal(aam.macros.protein, 0);
+  for (const variant of ["full", "compact"] as const) {
+    const html = renderToStaticMarkup(<DishCardFace dish={aam} variant={variant} onAdd={noop} />);
+    assert.doesNotMatch(html, /g protein/, variant);
+  }
+  const sweet = DISH_BY_ID["sweet-lassi"];
+  assert.match(renderToStaticMarkup(<DishCardFace dish={sweet} variant="full" onAdd={noop} />), /About 10 g protein/);
+  const why = "Closest to a mango lassi: sweet-sour and fruity.";
+  const compact = renderToStaticMarkup(<DishCardFace dish={aam} variant="compact" why={why} onAdd={noop} />);
+  assert.match(compact, /Why I would pick it/);
+  assert.match(compact, /Closest to a mango lassi: sweet-sour and fruity\./);
+  assert.match(compact, /aria-label="Add Aam Panna, ₹135"/);
+  assert.doesNotMatch(compact, /g protein|Jain|Vegan/i);
+  const withRule = renderToStaticMarkup(<DishCardFace dish={aam} variant="compact" why={why + " Vegan too."} onAdd={noop} />);
+  assert.match(withRule, /Vegan too/);
+  assert.doesNotMatch(withRule, /Jain/);
+  const compare = renderToStaticMarkup(<DishCompareFace dishes={[aam, DISH_BY_ID["nimbu-soda"]]} chosen={-1} onChoose={[noop, noop]} />);
+  assert.doesNotMatch(compare, /Protein|g protein/);
+  const mixed = renderToStaticMarkup(<DishCompareFace dishes={[aam, sweet]} chosen={-1} onChoose={[noop, noop]} />);
+  assert.match(mixed, /About 10 g/);
+  assert.doesNotMatch(mixed, /About 0 g/);
+  const explainer = renderToStaticMarkup(<DishExplainerFace dish={aam} />);
+  assert.doesNotMatch(explainer, /g protein/);
+  assert.match(explainer, /Serves 1\./);
+});

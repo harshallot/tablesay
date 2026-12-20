@@ -64,8 +64,9 @@ const SPICE_RANK: Record<Dish["spice"], number> = { none: 0, mild: 1, medium: 2,
 
 type Row = { label: string; values: [string, string]; better: number };
 
-function compareRows(a: Dish, b: Dish, task?: Task): Row[] {
-  const taste = typeof task?.prefs.taste === "string" ? task.prefs.taste.trim().toLowerCase() : "";
+function compareRows(a: Dish, b: Dish, task?: Task, prefs?: { taste?: string; ingredient?: string }): Row[] {
+  const stated = prefs?.taste ?? task?.prefs.taste;
+  const taste = typeof stated === "string" ? stated.trim().toLowerCase() : "";
   const rows: Row[] = [];
   if (a.spice !== "n/a" || b.spice !== "n/a") {
     // A tick only when the guest asked for mild and one dish is plainly milder.
@@ -78,24 +79,30 @@ function compareRows(a: Dish, b: Dish, task?: Task): Row[] {
     const hit = (d: Dish) => (taste ? d.textures.some((t) => t.toLowerCase().includes(taste)) : false);
     rows.push({ label: "Feels like", values: [feels(a), feels(b)], better: hit(a) !== hit(b) ? (hit(a) ? 0 : 1) : -1 });
   }
-  rows.push({ label: "Protein", values: [`About ${a.macros.protein} g`, `About ${b.macros.protein} g`], better: -1 });
+  if (a.macros.protein >= 2 || b.macros.protein >= 2) {
+    const grams = (d: Dish) => (d.macros.protein >= 2 ? `About ${d.macros.protein} g` : "—");
+    rows.push({ label: "Protein", values: [grams(a), grams(b)], better: -1 });
+  }
   const jain = (d: Dish) => (jainOk(d) ? "Yes" : "Not on the Jain menu");
   rows.push({ label: "Jain option", values: [jain(a), jain(b)], better: jainOk(a) !== jainOk(b) ? (jainOk(a) ? 0 : 1) : -1 });
   return rows;
 }
 
-export function DishCompareFace({ dishes, task, chosen, onChoose }: {
+export function DishCompareFace({ dishes, task, chosen, onChoose, bestIndex, prefs }: {
   dishes: [Dish, Dish];
   task?: Task;
   chosen: number;
   onChoose: [() => void, () => void];
+  /** Host-computed Best match for a task-less compare, scored only against prefs stated that turn. */
+  bestIndex?: number;
+  prefs?: { taste?: string; ingredient?: string };
 }) {
-  const best = chosen === -1 ? bestCompareIndex(dishes, task) : -1;
-  const rows = compareRows(dishes[0], dishes[1], task);
+  const best = chosen === -1 ? bestIndex ?? bestCompareIndex(dishes, task) : -1;
+  const rows = compareRows(dishes[0], dishes[1], task, prefs);
   const verdict = chosen !== -1
     ? `${dishes[chosen].name} is in your round.`
     : best !== -1
-      ? `Best match for you: ${cardReason(dishes[best], task?.prefs)}`
+      ? `Best match for you: ${cardReason(dishes[best], prefs ?? task?.prefs)}`
       : null;
   return (
     <section className="cp-compare" aria-label={`Compare ${dishes[0].name} and ${dishes[1].name}`}>
@@ -216,7 +223,7 @@ export function DishExplainerFace({ dish: d, inRound }: { dish: Dish; inRound?: 
   const serves = d.servesMin === d.servesMax ? `Serves ${d.servesMin}` : `Serves ${d.servesMin} to ${d.servesMax}`;
   const diet = [jainOk(d) ? "On the Jain menu" : null, d.vegan === "yes" ? "Vegan" : d.vegan === "on_request" ? "Vegan on request" : null].filter(Boolean).join(" · ");
   const facts = [
-    `About ${d.macros.protein} g protein per order. ${serves}.`,
+    d.macros.protein >= 2 ? `About ${d.macros.protein} g protein per order. ${serves}.` : `${serves}.`,
     diet || (SPICE_LABEL[d.spice] ? `Heat: ${SPICE_LABEL[d.spice].toLowerCase()}.` : null),
     "Allergens: please ask your server.",
   ].filter((x): x is string => !!x);

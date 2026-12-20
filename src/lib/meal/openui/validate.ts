@@ -2,7 +2,7 @@
 // composer's program is shown instead. Nothing is ever patched. The same structure as ask/compose's validateAsk.
 import { createParser } from "@openuidev/lang-core";
 import { DISH_BY_ID } from "../../../data/menu";
-import { cardName, chooseId, sectionName, type Brief } from "./brief";
+import { cardName, chooseId, sectionName, sid, type Brief } from "./brief";
 import { ENABLED, lintText } from "./spec";
 import { tablesaySchema } from "./schema";
 
@@ -69,6 +69,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   const questions = new Map(brief.questions.map((q) => [q.id, q]));
   const notes = new Map(brief.notes.map((n) => [n.id, n]));
   let summaries = false;
+  let shownCompare = false;
+  let shownMissing = false;
   let voice = false;
   const shownTasks = new Set<string>();
   const shownQuestions = new Set<string>();
@@ -110,6 +112,19 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "DietMix": {
+        if (p.taskId === "") {
+          // Not-on-menu alternatives: exactly the host's closest dishes, in order, named "missing", no options.
+          const alt = brief.notOnMenu;
+          const cards = Array.isArray(p.cards) ? p.cards : [];
+          if (!alt?.dishIds.length || shownMissing || n.statementId !== "missing") return { ok: false, why: "ref" };
+          if (!Array.isArray(p.optionIds) || p.optionIds.length) return { ok: false, why: "option" };
+          if (cards.length !== alt.dishIds.length) return { ok: false, why: "dish" };
+          for (const [i, c] of cards.entries()) {
+            if (!isNode(c) || c.typeName !== "DishCard" || c.props.taskId !== "" || c.props.dishId !== alt.dishIds[i] || c.props.variant !== "compact") return { ok: false, why: "dish" };
+          }
+          shownMissing = true;
+          break;
+        }
         const t = tasks.get(String(p.taskId));
         if (!t || t.collapsed || shownTasks.size || t.taskId !== brief.focus) return { ok: false, why: "ref" };
         if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
@@ -125,19 +140,40 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "DishCard": {
-        const t = tasks.get(String(p.taskId));
         const d = String(p.dishId);
+        if (p.taskId === "") {
+          // A not-on-menu alternative card: a host-issued alternative with its Add option.
+          const alt = brief.notOnMenu;
+          const i = alt?.dishIds.indexOf(d) ?? -1;
+          if (!alt || i < 0 || !DISH_BY_ID[d]) return { ok: false, why: "dish" };
+          if (n.statementId !== cardName("", d)) return { ok: false, why: "name" };
+          if (doId(p.choose) !== alt.options[i] || alt.options[i] !== `c_alt_${sid(d)}`) return { ok: false, why: "option" };
+          break;
+        }
+        const t = tasks.get(String(p.taskId));
         if (!t || t.collapsed || !t.eligible.includes(d) || !DISH_BY_ID[d]) return { ok: false, why: "dish" };
         if (n.statementId !== cardName(t.taskId, d)) return { ok: false, why: "name" };
         if (doId(p.choose) !== chooseId(t.taskId, d)) return { ok: false, why: "option" };
         break;
       }
       case "DishCompare": {
+        if (p.taskId === "") {
+          // A task-less compare: exactly the pair the guest asked about, the host's pick options, named "compare".
+          const c = brief.compare;
+          const ids = p.dishIds;
+          if (!c || shownCompare || !Array.isArray(ids) || ids.length !== 2 || ids[0] !== c.dishIds[0] || ids[1] !== c.dishIds[1]) return { ok: false, why: "dish" };
+          if (n.statementId !== "compare") return { ok: false, why: "name" };
+          if (doId(p.chooseA) !== c.options[0] || doId(p.chooseB) !== c.options[1]) return { ok: false, why: "option" };
+          shownCompare = true;
+          break;
+        }
         const t = tasks.get(String(p.taskId));
         const ids = p.dishIds;
         if (!t || t.collapsed || shownTasks.size || t.taskId !== brief.focus || !Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1] || ids.some((d) => !t.eligible.includes(String(d)))) return { ok: false, why: "dish" };
         if (n.statementId !== sectionName(t.taskId)) return { ok: false, why: "name" };
         if (doId(p.chooseA) !== chooseId(t.taskId, String(ids[0])) || doId(p.chooseB) !== chooseId(t.taskId, String(ids[1]))) return { ok: false, why: "option" };
+        if (t.compare && (ids[0] !== t.compare[0] || ids[1] !== t.compare[1])) return { ok: false, why: "dish" };
+        shownCompare = true;
         shownTasks.add(t.taskId);
         break;
       }
@@ -151,6 +187,10 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   }
   if ((brief.openTasks.length && !summaries) || (brief.notes.length && !voice)) return { ok: false, why: "host_missing" };
   for (const t of brief.tasks) if (!t.collapsed && !shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
+  // A compare the guest asked for is never left off the screen, in a task or task-less.
+  if ((brief.compare || brief.tasks.some((t) => t.compare)) && !shownCompare) return { ok: false, why: "host_missing", detail: "compare" };
+  // The closest alternatives to a dish we don't have are never left off the screen either.
+  if (brief.notOnMenu?.dishIds.length && !shownMissing) return { ok: false, why: "host_missing", detail: "notOnMenu" };
   // A question the guest has to answer, or a hold on the order, is never left off the screen.
   for (const x of brief.questions) if (!shownQuestions.has(x.id)) return { ok: false, why: "host_missing", detail: x.id };
   for (const h of brief.holds) if (!shownHolds.has(h)) return { ok: false, why: "host_missing", detail: h };

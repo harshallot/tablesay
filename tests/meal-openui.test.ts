@@ -197,7 +197,7 @@ test("D8: three tasks and two questions show one full task, the oldest question 
   const model = ModelBrief.parse(modelBrief(v.brief, m));
   assert.deepEqual(model.tasks.map((t) => t.taskId), ["drink"]);
   assert.deepEqual(model.question, v.brief.questions[0]);
-  assert.deepEqual(Object.keys(model).sort(), ["explain", "question", "tasks"]);
+  assert.deepEqual(Object.keys(model).sort(), ["compare", "explain", "notOnMenu", "question", "tasks"]);
   assert.ok(model.tasks[0].offer.length);
   for (const dish of model.tasks[0].offer) assert.deepEqual(Object.keys(dish).sort(), ["card", "choose", "dishId"]);
   assert.doesNotMatch(JSON.stringify(model), /q_later|Vegan starters|Mains for the other two/);

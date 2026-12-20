@@ -506,6 +506,46 @@ test("D6: ingredient or taste breaks a tie between compatible requests, includin
   }
 });
 
+test("Stage A: the remaining group is explicit even if its suggestion lost the ref", async () => {
+  const prompt = stageAMessage(CONTEXTS.empty(), null);
+  for (const words of ["for the others", "the rest", "everyone else"]) {
+    assert.ok(prompt.includes(words));
+    const a = firstReply();
+    a.audiences[1].evidence = words;
+    a.changes[2].evidence = "something with paneer " + words;
+    a.changes[2].for = [];
+    const r = await serve(turn1.replace("for the others", words), a);
+    const task = r.changes.find((c) => c.id === "c:otherIdeas")?.op;
+    assert.ok(task?.kind === "openTask");
+    assert.deepEqual(task.task.audienceIds, [r.idMap.others]);
+    assert.ok(r.questions.some((q) => q.kind === "which_audience" && q.dishId === "chaas"));
+  }
+  assert.match(prompt, /Set changes\.for .*never leave it empty/);
+});
+
+test("D6: a matching preference can fulfil a different course for the same group or the whole table", async () => {
+  const ctx = CONTEXTS.sixWithTasks();
+  const unrestricted = { ...ctx, audiences: ctx.audiences.map((a) => ({ ...a, rules: [] })) };
+  const task = { ...ctx.tasks[0], audienceIds: ["aud_rest"], course: "main" };
+  for (const prefs of [{ ingredient: "paneer" }, { taste: "smoky" }]) {
+    for (const target of [["aud_rest"], ["aud_table"], [], ["aud_vegan"]]) {
+      const order = change({ op: "order", phrase: "paneer tikka", evidence: "Paneer tikka", for: target });
+      const r = await serve(order.evidence, reply({ changes: [order] }), { ...unrestricted, tasks: [{ ...task, prefs }] });
+      const op = r.changes[0].op;
+      assert.ok(op.kind === "stage");
+      assert.equal(op.fulfils, target[0] === "aud_vegan" ? undefined : task.id);
+    }
+  }
+  const all = change({ op: "order", phrase: "paneer tikka", evidence: "Paneer tikka" });
+  const match = { ...task, prefs: { ingredient: "paneer" } };
+  for (const tasks of [[{ ...task, prefs: { taste: "crispy" } }], [match, { ...match, id: "tie" }]]) {
+    const r = await serve(all.evidence, reply({ changes: [all] }), { ...unrestricted, tasks });
+    assert.ok(r.changes[0].op.kind === "stage" && !r.changes[0].op.fulfils);
+  }
+  const blocked = await serve(all.evidence, reply({ changes: [all] }), { ...ctx, tasks: [{ ...match, audienceIds: ["aud_vegan"] }] });
+  assert.ok(!blocked.changes.some((c) => c.op.kind === "stage"));
+});
+
 test("D4: the chaas chip survives turn two and reload, and Undo restores an answerable chip", async () => {
   const ids = await firstTurn();
   const [pending] = getMeal().pending;

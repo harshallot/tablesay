@@ -308,10 +308,22 @@ export async function sendTurn(
   return { turnId, response: r, applied, held: 0, timing };
 }
 
-/** A language turn that asked what a dish is, or to compare two, shows them; the dishes come from the reply's checked focus. */
-function focusOf(r: TurnResponse): Pick<ViewInput, "explain"> {
-  const ids = (r.focus ?? []).slice(0, 2);
-  return ids.length && (r.intents.includes("explain") || r.intents.includes("compare")) ? { explain: ids } : {};
+/**
+ * A language turn that asked what a dish is, or to compare two, shows them; the dishes come from the
+ * reply's checked focus. A compare of exactly two dishes is one DishCompare: inside an open task when
+ * both dishes are visible in it, otherwise task-less, staged for the whole table on a pick.
+ */
+function focusOf(r: TurnResponse): Pick<ViewInput, "explain" | "compare" | "notOnMenu"> {
+  const ids = [...new Set(r.focus ?? [])].slice(0, 2);
+  if (r.notOnMenu && !ids.length) return { notOnMenu: r.notOnMenu };
+  if (r.intents.includes("compare") && ids.length === 2) {
+    const prefs = r.prefs ?? Object.assign({}, ...r.changes.flatMap((c) =>
+      c.op.kind === "openTask" ? [c.op.task.prefs] : c.op.kind === "updatePrefs" ? [c.op.prefs] : []));
+    const task = getMeal().tasks.find((t) =>
+      (t.status === "open" || t.status === "clarify") && t.visible?.page === t.page && ids.every((id) => t.visible!.ids.includes(id)));
+    return { compare: { ...(task ? { taskId: task.id } : {}), dishIds: ids, ...(Object.keys(prefs).length ? { prefs } : {}) } };
+  }
+  return ids.length && r.intents.includes("explain") ? { explain: ids } : {};
 }
 
 const heldResponses = new Map<string, TurnResponse>();
@@ -373,7 +385,7 @@ export function tap(actionId: string): Outcome {
   const x = inputs.get(t.turnId) ?? {};
   const pending = before.pending.find((q) => actionId.startsWith(`q_${sid(q.id)}_`));
   const added = t.facts?.added;
-  const rest = { ...x, addedCard: added?.kind === "added" ? added : undefined, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null };
+  const rest = { ...x, addedCard: added?.kind === "added" ? added : undefined, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null, notOnMenu: null };
   if (pending && (a.kind === "shell" || a.kind === "intent")) {
     const result = commit(opFor({ kind: "resolvePending", id: pending.id }));
     if (!result.ok) return { ok: false, problem: result.problem, changed: [] };

@@ -57,6 +57,19 @@ export function compose(b: Brief): string {
     }
     sections.push(name);
   }
+  if (b.compare) {
+    const [x, y] = b.compare.dishIds;
+    out.push(`compare = DishCompare("", ${list([q(x), q(y)])}, @Do(${q(b.compare.options[0])}), @Do(${q(b.compare.options[1])}))`);
+    sections.push("compare");
+  }
+  if (b.notOnMenu?.dishIds.length) {
+    const cards = b.notOnMenu.dishIds.map((d, i) => {
+      out.push(`${cardName("", d)} = DishCard("", ${q(d)}, "compact", @Do(${q(b.notOnMenu!.options[i])}))`);
+      return cardName("", d);
+    });
+    out.push(`missing = DietMix("", ${list(cards)}, [])`);
+    sections.push("missing");
+  }
   for (const d of b.explain) {
     const name = `x_${sid(d)}`;
     out.push(`${name} = DishExplainer(${q(d)})`);

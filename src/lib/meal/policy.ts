@@ -193,6 +193,70 @@ export function resolvePhrase(phrase: string, unit: string | null = null, qty: n
   return { kind: "missing", closestDish: closestDish(phrase), qty: n };
 }
 
+// Course and section words name a kind of dish, not this dish: "unicorn soup" has no close alternative
+// just because the menu has soups.
+const GENERIC = new Set(["soup", "salad", "starter", "snack", "main", "bread", "dessert", "drink", "course", "dish", "food", "plate"]);
+const tokensOf = (text: string) => new Set(spell(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem));
+
+/**
+ * The closest real dishes to a phrase that names nothing on the menu, by token overlap with the catalogue:
+ * a word in the name, an alias or the primary ingredient counts most, a word only in the description or
+ * category less. Each said word counts once per dish, so "mango lassi" ties Sweet Lassi (lassi in the
+ * name), Aam Panna (mango is its ingredient) and Mango Ice Cream (mango in the name); ties then prefer
+ * the first pick's course and category, which keeps the two coolers ahead of the ice cream. A dish needs
+ * a name/alias/ingredient hit to be offered at all, so a description-only mention never becomes a card.
+ */
+export function closestAlternatives(phrase: string, max = 2): string[] {
+  const words = [...new Set(foodWords(spell(phrase)).map(stem))].filter((w) => !GENERIC.has(w));
+  if (!words.length) return [];
+  const scored = MENU.map((d, i) => {
+    if (!d.available || d.alcohol) return null;
+    const name = tokensOf([d.name, ...d.aliases].join(" "));
+    const ingredient = tokensOf(d.ingredient);
+    const weak = tokensOf(`${d.category} ${d.desc}`);
+    let score = 0;
+    for (const w of words) score += name.has(w) || ingredient.has(w) ? 2 : weak.has(w) ? 1 : 0;
+    return score >= 2 ? { d, i, score } : null;
+  }).filter((x): x is { d: Dish; i: number; score: number } => !!x);
+  scored.sort((a, b) => b.score - a.score || a.i - b.i);
+  const first = scored[0];
+  if (!first) return [];
+  const rest = scored.slice(1).sort((a, b) =>
+    b.score - a.score ||
+    Number(b.d.category === first.d.category) - Number(a.d.category === first.d.category) ||
+    Number(b.d.course === first.d.course) - Number(a.d.course === first.d.course) ||
+    a.i - b.i);
+  return [first, ...rest].slice(0, max).map((x) => x.d.id);
+}
+
+/** The host's not-on-menu line. The phrase is echoed only when it is plain food words; otherwise generic. */
+export function notOnMenuLine(phrase: string, hasAlternatives: boolean): string {
+  const clean = phrase.trim().replace(/\s+/g, " ");
+  const said = /^[a-z][a-z -]{1,38}$/i.test(clean) ? clean[0].toUpperCase() + clean.slice(1) : "That";
+  return hasAlternatives ? `${said} isn't on our menu. Closest we have:` : `${said} isn't on our menu.`;
+}
+
+/**
+ * Why an alternative is close to what was asked, in host words from catalogue fields only: the shared
+ * word (name, alias or ingredient), then the dish's own textures. A diet is mentioned only when an
+ * audience at the table lives by that rule and the dish truly meets it (Jain only when jain = yes).
+ */
+export function alternativeWhy(phrase: string, d: Dish, diets: { jain: boolean; vegan: boolean }): string {
+  const clean = phrase.trim().replace(/\s+/g, " ").toLowerCase();
+  const asked = /^[a-z][a-z -]{1,38}$/.test(clean) ? clean : "that";
+  const words = [...new Set(foodWords(spell(phrase)).map(stem))].filter((w) => !GENERIC.has(w));
+  const name = tokensOf([d.name, ...d.aliases].join(" "));
+  const ingredient = tokensOf(d.ingredient);
+  const shared = words.filter((w) => name.has(w) || ingredient.has(w));
+  const traits = d.textures.map((t) => t.toLowerCase()).filter((t) => t !== "chilled").slice(0, 2);
+  const closeness = traits.length ? traits.join(" and ") : shared.length ? `the ${shared.join(" and ")} side of it` : d.category.toLowerCase();
+  const diet = [
+    diets.jain && jainOk(d) ? "Jain" : null,
+    diets.vegan && d.vegan === "yes" ? "vegan" : null,
+  ].filter(Boolean).join(" and ");
+  return `Closest to a ${asked}: ${closeness}.${diet ? ` ${diet[0].toUpperCase() + diet.slice(1)} too.` : ""}`;
+}
+
 // ---------- price and quantity ----------
 
 /** The catalogue price, in paise, or null for a dish we don't have. */
