@@ -33,7 +33,9 @@ export function hostParts(b: Brief): { before: string[]; after: string[]; statem
   if (b.openTasks.length) {
     const items = b.openTasks.map(({ label, actionId }) => `{label: ${q(label)}, actionId: @Do(${q(actionId)})}`);
     out.push(`open_tasks = OpenTasks(${list(items)})`);
-    before.push("open_tasks");
+    // Show the answer to a dish question before offering a way back to the task.
+    const answering = b.explain.length || b.compare || b.tasks.some((t) => t.compare);
+    (answering ? after : before).push("open_tasks");
   }
   if (b.roundId) {
     out.push(`tray = OrderTray(${q(b.roundId)}, "tray")`);

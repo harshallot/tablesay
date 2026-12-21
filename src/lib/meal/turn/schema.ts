@@ -89,6 +89,7 @@ const PICKERS = ["party_size", "spice_level", "budget_picker"] as const;
 export const StageAReply = z.object({
   status: z.enum(["ok", "no_speech", "unclear"]),
   transcript: text(600),
+  unclear: z.boolean().optional(), // Older recorded turns predate this flag.
   ack: text(120).nullable(),
   partyTotal: z.number().int().min(1).max(60).nullable(),
   audiences: z.array(StageAAudience).max(8),
@@ -125,10 +126,11 @@ const arr = <T,>(items: T, maxItems: number) => ({ type: "array", items, maxItem
 export const STAGE_A_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["status", "transcript", "ack", "partyTotal", "audiences", "changes", "intents", "unresolved", "conflict", "next"],
+  required: ["status", "transcript", "unclear", "ack", "partyTotal", "audiences", "changes", "intents", "unresolved", "conflict", "next"],
   properties: {
     status: strEnum(["ok", "no_speech", "unclear"]),
     transcript: { type: "string", description: "What the diner said, faithfully, in English. For typed input, repeat it." },
+    unclear: { type: "boolean", description: "True only for audio with uncertain words in an otherwise usable transcript." },
     ack: nul("string", { description: "One short friendly line under 80 characters saying what you understood. No numbers or prices." }),
     partyTotal: nul("integer", { minimum: 1, maximum: 60, description: "Everyone at the table, only if said in this turn." }),
     audiences: arr(

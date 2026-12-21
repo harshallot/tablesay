@@ -1,7 +1,7 @@
 // The dispatcher: the only writer. Text, voice, a tap (@Do), a stepper or a shell control comes in; every write
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
-// meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
+// meal and committed change by change. Only sensitive or uncertain speech waits for a tap.
 import { FAVOURITES } from "../../data/menu-home";
 import { componentFor } from "./elicitation";
 import { buildView, cardName, doneText, mergeDidPhrases, sid, waiterDidPhrases, type Brief, type View, type ViewInput } from "./openui/brief";
@@ -154,7 +154,8 @@ async function writeModelTurn(
   for (const t of view.brief.tasks) {
     const task = getMeal().tasks.find((y) => y.id === t.taskId);
     const ids = shows.get(t.taskId);
-    if (!task || !ids) continue;
+    // An in-task comparison is temporary. Back must restore the full page of ideas.
+    if (!task || !ids || t.compare) continue;
     commit(opFor({ kind: "showTask", taskId: task.id, page: task.page, ids }));
   }
   const again = buildView({ ...x, didPhrases: phrases, meal: getMeal(), turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
@@ -250,6 +251,29 @@ function commitOp(op: OpBody, opId: string): OpResult {
 
 // ---------- language ----------
 
+/** Count additions across the whole utterance, including lines waiting for a group or quantity check. */
+function needsVoiceCheck(r: TurnResponse, meal: Meal) {
+  if (r.unclear || r.notOnMenu) return true;
+  if (r.intents.includes("compare") && (r.focus?.length ?? 0) < 2) return true;
+  if (r.intents.includes("explain") && !r.focus?.length) return true;
+  let added = 0;
+  for (const { op } of r.changes) {
+    if (op.kind === "constraint" && ["allergy", "diet"].includes(op.constraint.type)) return true;
+    if (op.kind === "audience" && op.audience.rules.some((rule) => rule !== "kids")) return true;
+    if (op.kind === "stage") for (const line of op.lines) added += line.qty;
+    if (op.kind === "step") added += Math.max(0, op.delta);
+    if (op.kind === "setQty") added += Math.max(0, op.qty - (meal.lines.find((l) => l.lineId === op.lineId)?.qty ?? 0));
+    if (op.kind === "replace") added += op.with.qty;
+  }
+  for (const q of r.questions) {
+    if (q.kind === "missing_dish" || q.kind === "which_dish") return true;
+    if (q.kind === "confirm_relax" && q.change.op.kind === "constraint" && ["allergy", "diet"].includes(q.change.op.constraint.type)) return true;
+    if (q.kind === "confirm_qty") added += q.said;
+    if (q.kind === "which_audience") added += q.qty;
+  }
+  return added > 4;
+}
+
 /** A typed or spoken turn. Resolves once the reply is in and committed (or shown as a question). */
 export async function sendTurn(
   input: { text: string } | { audio: Blob },
@@ -304,15 +328,19 @@ export async function sendTurn(
     asks.push({ kind: "askPending", question: { id: payload.id, kind: payload.kind, payload, askedTurnId: turnId, createdAt: sent } });
   }
   const response = { ...r, questions: notices };
-  // Spoken changes, and any turn the coverage check held, wait for the table's "Looks right". The single arm's
-  // program is kept with the turn's inputs and checked only once the changes are in.
-  if ((voice || r.hold) && r.changes.length) {
-    writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response, heard: { changes: r.changes, asks, transcript: r.transcript ?? text ?? "", source: voice ? "voice" : "text" } });
-    heldResponses.set(turnId, r);
+  if (voice && needsVoiceCheck(r, m)) {
+    // A missing dish can have a question or alternatives but no changes to commit.
+    writeTurn(turnId, { kind, ...(text ? { text } : {}) }, { response: { ...response, questions: [] },
+      heard: { changes: r.changes, asks, transcript: text ?? "", source: "voice" } });
+    heldResponses.set(turnId, response);
     usable();
     return { turnId, response: r, applied: 0, held: r.changes.length, timing };
   }
-  const rb = rebase(r.changes, getMeal());
+  // Unaccounted safety words still require clarification. Keep protective allergy holds,
+  // but don't place the disputed order or show a speech review for typed text.
+  const changes = r.hold ? r.changes.filter(({ op }) =>
+    op.kind === "constraint" && op.constraint.type === "allergy" && !op.remove) : r.changes;
+  const rb = rebase(changes, getMeal());
   let applied = 0;
   const conflicts: Change[] = rb.conflicts.map((c) => c.change);
   const done: string[] = [];
@@ -385,6 +413,7 @@ export async function confirmHeard(actionId = "q_heard_yes"): Promise<Outcome> {
   if (!t || !r || mode === "a+composer" || t.actionMap[actionId]?.kind !== "ops") return tap(actionId);
   const before = getMeal();
   const a = t.actionMap[actionId] as Extract<BoundAction, { kind: "ops" }>;
+  if (!a.ops.length) return tap(actionId);
   const done: string[] = [];
   const phrases: string[] = [];
   let last: OpResult = { ok: false, problem: "invalid" };
@@ -404,9 +433,13 @@ export async function confirmHeard(actionId = "q_heard_yes"): Promise<Outcome> {
   const x = inputs.get(t.turnId) ?? {};
   const timing = timings.find((y) => y.turnId === t.turnId) ?? { turnId: t.turnId, mode, input: "voice" as const, ackMs: null, usableMs: null, aMs: null, bMs: null, source: "composer" as const, tokens: {} };
   const started = Date.now();
-  await compose(t.turnId, t.input, { ...x, heard: null, did, didPhrases: phrases, ...focusOf(r) }, done, r, timing);
+  await compose(t.turnId, t.input, { ...x, ...confirmedVoice(r), did, didPhrases: phrases }, done, r, timing);
   timing.afterConfirmMs = Date.now() - started;
   return { ok: true, label: last.label, changed: changedLines(before, getMeal()) };
+}
+
+function confirmedVoice(r: TurnResponse) {
+  return { heard: null, response: r, ...focusOf(r) };
 }
 
 // ---------- taps ----------
@@ -432,6 +465,12 @@ export function tap(actionId: string): Outcome {
     case "op":
     case "ops": {
       const ops = a.kind === "op" ? [a.op] : a.ops;
+      const held = actionId === "q_heard_yes" ? heldResponses.get(t.turnId) : undefined;
+      if (held && !ops.length) {
+        writeTurn(t.turnId, t.input, confirmedVoice(held));
+        heldResponses.delete(t.turnId);
+        return { ok: true, changed: [] };
+      }
       let last: OpResult = { ok: false, problem: "invalid" };
       const done: string[] = [];
       const phrases: string[] = [];
@@ -461,7 +500,8 @@ export function tap(actionId: string): Outcome {
       }
       const did = kind === "stage" ? "added" : kind === "replace" || kind === "setQty" || kind === "step" || kind === "remove" ? "changed" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : null;
       const browse = ops.find((op) => op.kind === "browse");
-      writeTurn(t.turnId, t.input, { ...rest, ...(browse ? { focus: browse.taskId } : {}), did, didPhrases: phrases }, done);
+      if (held) heldResponses.delete(t.turnId);
+      writeTurn(t.turnId, t.input, { ...rest, ...(held ? confirmedVoice(held) : {}), ...(browse ? { focus: browse.taskId } : {}), did, didPhrases: phrases }, done);
       return { ok: true, label: kind === "editQuestion" || kind === "undo" ? undefined : last.label, changed: changedLines(before, after) };
     }
     case "intent": {

@@ -69,6 +69,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   const questions = new Map(brief.questions.map((q) => [q.id, q]));
   const notes = new Map(brief.notes.map((n) => [n.id, n]));
   let summaries = false;
+  const unexplained = new Set(brief.explain);
   let shownCompare = false;
   let shownMissing = false;
   let shownDietMix = false;
@@ -106,6 +107,8 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "OpenTasks": {
+        if (unexplained.size || (!shownCompare && (brief.compare || brief.tasks.some((t) => t.compare))))
+          return { ok: false, why: "host_missing", detail: "answer_before_navigation" };
         const items = p.items;
         if (summaries || !brief.openTasks.length || !Array.isArray(items) || items.length !== brief.openTasks.length)
           return { ok: false, why: "ref" };
@@ -194,6 +197,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         break;
       }
       case "DishExplainer":
+        unexplained.delete(String(p.dishId));
         if (!brief.explain.includes(String(p.dishId)) && !brief.tasks.some((t) => t.offer.includes(String(p.dishId)))) return { ok: false, why: "dish" };
         break;
       case "OrderTray":
@@ -203,6 +207,7 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
   }
   if ((brief.openTasks.length && !summaries) || (brief.notes.length && !voice)) return { ok: false, why: "host_missing" };
   for (const t of brief.tasks) if (!t.collapsed && !shownTasks.has(t.taskId)) return { ok: false, why: "task_missing", detail: t.taskId };
+  if (unexplained.size) return { ok: false, why: "host_missing", detail: "explain" };
   // A compare the guest asked for is never left off the screen, in a task or task-less.
   if ((brief.compare || brief.tasks.some((t) => t.compare)) && !shownCompare) return { ok: false, why: "host_missing", detail: "compare" };
   // The closest alternatives to a dish we don't have are never left off the screen either.

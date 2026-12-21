@@ -117,7 +117,7 @@ function interruptedTask(open: Task[], x: ViewInput) {
   const saved = previous.facts?.interrupt;
   const same = previous.turnId === x.turnId;
   const prior = !same && previous.focus ? previous.focus : saved?.kind === "interrupt" ? saved.taskId : undefined;
-  if (!prior || !open.some((task) => task.id === prior) || x.focus === prior || x.compare?.taskId === prior) return;
+  if (!prior || !open.some((task) => task.id === prior) || x.focus === prior) return;
   if (!same && !x.response && !x.explain?.length && !x.compare && !x.meal.pending.some((q) => q.askedTurnId === x.turnId)) return;
   const touched = x.response?.changes.some(({ op }) => "taskId" in op && op.taskId === prior);
   return touched ? undefined : prior;
@@ -254,12 +254,12 @@ export function buildView(x: ViewInput): View {
 
   // ---------- what the turn said ----------
   const r = x.response;
-  if (!x.heard && r?.ack && lintText(r.ack)) messages.add(r.ack.trim());
+  if (!x.heard && !x.explain?.length && !x.compare && r?.ack && lintText(r.ack)) messages.add(r.ack.trim());
   if (r && r.status === "no_speech") note("no_speech", "I didn't hear anything. Try again, or type it.");
   if (r && r.status === "unclear") note("unclear", "I didn't catch that. Could you say it again, or type it?");
   if (r && r.status === "error") note("error", "That didn't go through. Your order is as it was. Try again, or pick from the menu.");
 
-  if (x.heard && x.heard.changes.length) {
+  if (x.heard) {
     const id = "h_heard";
     facts[id] = { kind: "heard", transcript: x.heard.transcript, items: x.heard.changes.map((c) => describeChange(m, c)), source: x.heard.source };
     questions.push({
@@ -401,7 +401,7 @@ export function buildView(x: ViewInput): View {
       m.tasks.some((t) => t.id === added.taskId && t.status === "fulfilled")) facts.added = added;
   const back = interruptedTask(open, x);
   const focus = added && open.some((t) => t.id === added.taskId) ? added.taskId : taskFocus(open, x, back);
-  if (back && back !== focus) facts.interrupt = { kind: "interrupt", taskId: back };
+  if (back && (back !== focus || x.compare?.taskId === back)) facts.interrupt = { kind: "interrupt", taskId: back };
   for (const t of open) {
     // What the guests asked for ("something crispy") comes first; every dish still has to suit the group.
     const pool = candidates(m, t.id);
@@ -424,7 +424,7 @@ export function buildView(x: ViewInput): View {
     if (!t.visible || t.visible.page !== t.page || t.visible.ids.join() !== visible.join() || visible.some((id) => !t.shown.includes(id))) {
       taskWrites.push({ kind: "showTask", taskId: t.id, page: t.page, ids: visible });
     }
-    if (!ran && !x.heard) {
+    if (!ran && !x.heard && !x.compare && !x.explain?.length) {
       // A typed follow-up can browse and add another dish in the same turn.
       const browsing = x.did === "browsed" || !!r?.ack && r.changes.some(({ op }) => op.kind === "browse" && op.taskId === t.id);
       const line = suggestionLine(m, t, scores[pool[0]] > 0, browsing);
@@ -451,6 +451,8 @@ export function buildView(x: ViewInput): View {
       opts.unshift(issue(`w_${sid(t.id)}`, { kind: "shell", control: "menu", taskId: t.id, label: "Show the menu" }));
     }
     const compare = x.compare && x.compare.taskId === t.id && x.compare.dishIds.length === 2 && x.compare.dishIds.every((d) => visible.includes(d)) ? x.compare.dishIds : null;
+    if (compare && back === t.id)
+      summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label: `Back to ${taskSummary(m, t)}` }, true);
     tasks.push({ taskId: t.id, collapsed: false, purpose: t.purpose, eligible: pool, scores, visible, offer: offer.filter((d) => actionMap[chooseId(t.id, d)]), compare, options: opts, pending: ran });
   }
 
@@ -623,7 +625,7 @@ function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes:
   const safe = sentence ? lintSafeSentence(sentence) : null;
   const ideas = tasks.some((t) => !t.collapsed && !t.pending);
   const suffix = nQuestions ? "One thing to check." : ideas ? (tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.") : "";
-  if (x.heard && x.heard.changes.length) return { line: "Here's what I heard. Does that look right?", note: !!sentence };
+  if (x.heard) return { line: "Here's what I heard. Does that look right?", note: !!sentence };
   const missed = notes.some((n) => n.reason === "error") ? "Sorry, that didn't go through."
     : notes.some((n) => n.reason === "unclear" || n.reason === "no_speech") ? "Sorry, I missed that." : null;
   if (missed) {
@@ -636,6 +638,11 @@ function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes:
     // Too long, or a catalogue name the lint rejects ("Blenders Pride Whisky"): the note carries the
     // full sentence and the program line keeps only the next step, so validation still passes.
     return { line: suffix || "Got it.", note: true };
+  }
+  if (x.compare) return { line: "Here's how the two dishes compare.", note: false };
+  if (x.explain?.length) {
+    const line = `Here's a closer look at ${x.explain.map(dishName).join(" and ")}.`;
+    return { line: lintText(line) ? line : "Here's a closer look.", note: false };
   }
   if (nQuestions) return { line: "One thing to check before I add it.", note: false };
   if (x.did === "undid") return { line: "Done, that's back as it was.", note: false };

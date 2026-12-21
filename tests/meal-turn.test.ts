@@ -404,6 +404,53 @@ function freshTable() {
   startNewMeal();
 }
 
+async function speakTurn(answer: StageAReply) {
+  freshTable();
+  __setPost(async ({ json }) => {
+    const result = await serveTurn(json, new Uint8Array(64), deps(answer));
+    return "body" in result ? result.body : { error: result.error };
+  });
+  try {
+    await sendTurn({ audio: new Blob(["voice"]) });
+    return activeTurn(getMeal())!;
+  } finally {
+    __setPost(null);
+  }
+}
+
+const spokenOrder = (unclear = false) => reply({ unclear, transcript: "One pav bhaji",
+  changes: [change({ op: "order", phrase: "pav bhaji", qty: 1, evidence: "One pav bhaji" })] });
+
+test("clear spoken order goes straight into the tray with its transcript and Undo", async () => {
+  const turn = await speakTurn(spokenOrder());
+  assert.equal(turn.input.text, "One pav bhaji");
+  assert.equal(turn.facts?.h_heard, undefined);
+  assert.equal(getMeal().lines[0].dishId, "pav-bhaji");
+  assert.ok(undo().ok);
+  assert.equal(getMeal().lines.length, 0);
+});
+
+test("a spoken allergy waits for confirmation, a typed allergy never does", async () => {
+  const transcript = "I am allergic to peanuts";
+  const allergy = reply({ transcript, changes: [change({ op: "restrict", constraintType: "allergy", value: "peanut", evidence: transcript })] });
+  assert.equal((await speakTurn(allergy)).facts?.h_heard?.kind, "heard");
+  assert.equal(getMeal().constraints.length, 0);
+  assert.ok(tap("q_heard_yes").ok);
+  assert.equal(getMeal().constraints[0].type, "allergy");
+  freshTable();
+  await say(transcript, allergy);
+  assert.equal(activeTurn(getMeal())?.facts?.h_heard, undefined);
+  assert.equal(getMeal().constraints[0].type, "allergy");
+});
+
+test("unclear speech requires confirmation even for one resolved dish", async () => {
+  const turn = await speakTurn(spokenOrder(true));
+  assert.equal(turn.facts?.h_heard?.kind, "heard");
+  assert.equal(getMeal().lines.length, 0);
+  assert.ok(tap("q_heard_yes").ok);
+  assert.equal(getMeal().lines[0].dishId, "pav-bhaji");
+});
+
 const currentView = () => buildView({ meal: getMeal(), turnId: activeTurn(getMeal())!.turnId, newLineId: (id) => id });
 const othersChips = () => {
   const { brief, actionMap } = currentView();

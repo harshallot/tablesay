@@ -60,15 +60,14 @@ export function VoiceStrip({ mount, children }: {
 
 function MicControls({ state, onMic }: { state: VoiceState; onMic: () => void }) {
   const listening = state === "listening";
-  const moving = listening || state === "speaking";
   return (
     <>
       <span data-voice={state} role="status">{labels[state]}</span>
       <div className="wv-wave" aria-hidden="true">
         {state === "thinking"
           ? [0, 0.2, 0.4].map((delay) => <span className="wv-dot" key={delay} style={{ animationDelay: `${delay}s` }} />)
-          : heights.map((h, i) => <span className={moving ? "wv-bar" : "wv-rest"} key={i}
-              style={{ height: moving ? h : 4, animationDelay: `${(i % 5) * 0.12}s` }} />)}
+          : heights.map((h, i) => <span className={listening ? "wv-bar" : "wv-rest"} key={i}
+              style={{ height: listening ? h : 4, animationDelay: `${(i % 5) * 0.12}s` }} />)}
       </div>
       <button type="button" className={listening ? "wv-mic wv-ring" : "wv-mic"}
         aria-label={listening ? "Stop listening" : "Speak"} onClick={onMic} disabled={state === "thinking"}>
@@ -91,7 +90,7 @@ export function WaiterVoiceFace({ state, message, transcript, onMic, onSuggestio
       {transcript && (
         <div className="wv-transcript">
           <div className="wv-caption">You said</div>
-          <div>{transcript}</div>
+          <div>“{transcript}”</div>
         </div>
       )}
       <div className="wv-reply">

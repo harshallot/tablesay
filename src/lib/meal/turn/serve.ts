@@ -121,6 +121,7 @@ export interface TurnResponse {
   eventId: string;
   status: "ok" | "no_speech" | "unclear" | "error";
   transcript?: string;
+  unclear?: boolean;
   /** ≤ 80 characters, no numbers or prices. Shown only beside the checked facts. */
   ack?: string;
   changes: Change[];
@@ -296,6 +297,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   const source = (evidence: string): Source => ({ kind: "model", turnId, evidence: evidence.slice(0, 200) });
   const mint = (kind: string, key: string) => `${kind}_${hash(`${env.eventId}:${key}`)}`;
   out.transcript = transcript;
+  if ("audio" in env.input && reply.unclear) out.unclear = true;
   if (reply.ack && reply.ack.length <= 80 && SAFE_ACK.test(reply.ack)) out.ack = reply.ack;
   if (reply.conflict) out.conflict = reply.conflict;
   out.next = reply.next;
@@ -889,7 +891,17 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
       const r = resolvePhrase(w);
       if (r.kind === "one" && !ids.includes(r.dishId)) ids.push(r.dishId);
     }
-    if (ids.length) out.focus = ids.slice(0, 2);
+    // Stage A sometimes returns the intent without separating the dish names from the
+    // question. Only recover a complete, unambiguous answer using the catalogue.
+    const comparing = intents.has("compare");
+    const needed = comparing ? 2 : 1;
+    if (ids.length < needed) {
+      const subject = transcript.trim().replace(/^(?:what(?: is|'s) (?:the difference between )?|should I have |compare |tell me about )/i, "");
+      const parts = comparing ? subject.split(/\s+(?:or|and|versus|vs\.?)\s+/i) : [subject];
+      const matches = parts.map((part) => resolvePhrase(part)).flatMap((match) => match.kind === "one" ? [match.dishId] : []);
+      if (parts.length === needed && new Set(matches).size === needed) ids.splice(0, ids.length, ...matches);
+    }
+    if (ids.length >= needed) out.focus = ids.slice(0, 2);
     else {
       // Asked about a dish we don't have ("what's mango lassi?"): no focus dish, and an unresolved phrase
       // that resolves to nothing at all. Ambiguous phrases (options) are not this case. The host says so
@@ -899,6 +911,8 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
         const alternatives = closestAlternatives(missing);
         out.notOnMenu = { phrase: missing.trim(), alternatives };
         out.ack = notOnMenuLine(missing, alternatives.length > 0);
+      } else {
+        out.ack = comparing ? "Which dishes would you like to compare?" : "Which dish would you like to hear about?";
       }
     }
   }
