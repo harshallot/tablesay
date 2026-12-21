@@ -59,7 +59,11 @@ export function picker(m: Meal, q: Picker, id: string, source: Source) {
       fact.prompt = `How spicy for ${who}?`;
       fact.state = level;
       for (const value of HEAT) edit(value, SPICE_LABEL[value], { ...q, level: value }, value === level);
-      const taskOps = q.next?.suggest ? dietTaskOps(dietCounts(m.audiences), { ...q.next, spice: level }, `task_${id}`) : [];
+      // With a known split each side gets a task; with no split mentioned the whole table does.
+      const sides = q.next?.suggest ? dietTaskOps(dietCounts(m.audiences), { ...q.next, spice: level }, `task_${id}`) : [];
+      const root = m.audiences.find((a) => a.relation.kind === "root");
+      const taskOps = q.next?.suggest && !sides.length && root
+        ? [suggestionFor({ ...q.next, spice: level }, `task_${id}`, root.id)] : sides;
       confirm(`${SPICE_LABEL[level]} for ${who}`, { ...heatOp(level, source, q.audienceId), taskOps });
       break;
     }

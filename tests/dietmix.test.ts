@@ -1,9 +1,9 @@
-// DietMix elicitation: who eats what, asked before group suggestions when the mix is unknown.
+// DietMix elicitation: who eats what, asked only when a diet/allergy is mentioned or Plan a round is tapped.
 // Typed turns go through the real stage A projection with the model's reply written here.
 import "./setup";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { __setPost, sendTurn, setComposeMode, tap, undo, welcome } from "../src/lib/meal/dispatch";
+import { __setPost, homeAction, sendTurn, setComposeMode, tap, undo, welcome } from "../src/lib/meal/dispatch";
 import { buildView } from "../src/lib/meal/openui/brief";
 import { compose } from "../src/lib/meal/openui/compose";
 import { modelBrief } from "../src/lib/meal/openui/modelbrief";
@@ -80,11 +80,20 @@ async function say(text: string, extra: Partial<StageAReply> = {}): Promise<Turn
   }
 }
 const suggest = (c: Partial<StageAChange> = {}) => ({ changes: [change({ evidence: "suggest", ...c })] });
+const dietSay = (value: string, evidence: string) =>
+  change({ ref: "c_diet", op: "restrict", constraintType: "diet" as never, value, evidence });
 
-test("trigger a: 'we are 8' opens the editor with the total preset, no suggestions", async () => {
+test("DietMix opens only on a diet/allergy mention or the Plan a round tap: 'we are 8' alone does not", async () => {
   start();
   const r = await say("We are 8", { partyTotal: 8 });
-  assert.equal(r.questions[0]?.kind, "diet_mix");
+  assert.equal(getMeal().party.total, 8, "the headcount still lands");
+  assert.equal(dietPending(), undefined, "headcount alone never opens DietMix");
+  assert.equal(r.questions.some((q) => q.kind === "diet_mix"), false);
+  assert.equal(getMeal().tasks.length, 0);
+
+  start();
+  await say("We are 8, some Jain", { partyTotal: 8, changes: [dietSay("jain", "some Jain")] });
+  assert.ok(dietPending(), "a diet mention opens the editor");
   assert.equal(getMeal().party.total, 8);
   assert.deepEqual(counts(), { veg: 0, jain: 0, vegan: 0, nonveg: 0 });
   assert.match(program(), /diet_mix = DietMix\("dietmix:/);
@@ -97,11 +106,16 @@ test("trigger a: 'we are 8' opens the editor with the total preset, no suggestio
   assert.deepEqual(modelBrief(view.brief, getMeal()).dietMix, { options: view.brief.dietMix!.options });
   assert.equal(validateProgram(composed.replace(/dm_[A-Za-z0-9_]+_done/, "dm_made_up_done"), view.brief).ok, false);
   assert.equal(validateProgram(composed.replace(/\[diet_mix\]|, diet_mix\]/, (m) => m.startsWith("[") ? "[]" : "]"), view.brief).ok, false);
+
+  start();
+  assert.ok(homeAction("home_plan").ok);
+  assert.ok(dietPending(), "tapping Plan a round opens DietMix");
+  assert.match(program(), /DietMix\(/);
 });
 
 test("steppers dispatch audience ops immediately and are undoable; Done confirms, Change reopens", async () => {
   start();
-  await say("We are 8", { partyTotal: 8 });
+  await say("We are 8, some Jain", { partyTotal: 8, changes: [dietSay("jain", "some Jain")] });
   tapDm("veg_inc", 5);
   tapDm("nonveg_inc", 3);
   assert.deepEqual(counts(), { veg: 5, jain: 0, vegan: 0, nonveg: 3 });
@@ -111,7 +125,7 @@ test("steppers dispatch audience ops immediately and are undoable; Done confirms
   tapDm("done");
   const q = dietPending();
   assert.ok(q && q.payload.kind === "diet_mix" && q.payload.confirmed, "confirmed summary stays");
-  assert.equal(getMeal().tasks.length, 0, "number-only opens no suggestions");
+  assert.equal(getMeal().tasks.length, 0, "no suggestion was asked for, so none opens");
   tapDm("change");
   const reopened = dietPending();
   assert.ok(reopened && reopened.payload.kind === "diet_mix" && !reopened.payload.confirmed);
@@ -121,7 +135,7 @@ test("steppers dispatch audience ops immediately and are undoable; Done confirms
 
 test("too many: veg + non-veg past the table size blocks Done", async () => {
   start();
-  await say("Table for 8", { partyTotal: 8 });
+  await say("Table for 8, some vegan", { partyTotal: 8, changes: [dietSay("vegan", "some vegan")] });
   tapDm("veg_inc", 6);
   tapDm("nonveg_inc", 3);
   assert.deepEqual([counts().veg, counts().nonveg], [6, 3]);
@@ -133,25 +147,16 @@ test("too many: veg + non-veg past the table size blocks Done", async () => {
   assert.ok((dietPending()!.payload as { confirmed?: boolean }).confirmed);
 });
 
-test("trigger b: 'we want starters' asks first, then opens a task per side", async () => {
+test("no trigger: 'we want starters' with no diet mentioned suggests straight away", async () => {
   start();
   await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
-  assert.ok(dietPending(), "editor first");
-  assert.equal(getMeal().tasks.length, 0, "no suggestions before Done");
-  tapDm("veg_inc", 2);
-  tapDm("nonveg_inc", 2);
-  tapDm("done");
-  assert.equal(getMeal().party.total, 4, "Done sets the table size from the split");
+  assert.equal(dietPending(), undefined, "category alone never opens DietMix");
   const tasks = getMeal().tasks.filter((t) => t.status === "open");
-  assert.deepEqual(tasks.map((t) => [t.audienceIds, t.course]).sort(), [
-    [["aud_nonveg"], "starter"],
-    [["aud_veg"], "starter"],
-  ]);
-  assert.match(program(), /diet_mix = DietMix\("dietmix:/, "confirmed summary above suggestions");
+  assert.deepEqual(tasks.map((t) => [t.audienceIds, t.course]), [[["aud_table"], "starter"]]);
   assert.match(program(), /DishCard/);
 });
 
-test("trigger b: 'something for everyone, some Jain' shows the Jain row, capped by veg", async () => {
+test("diet mention: 'something for everyone, some Jain' shows the Jain row, capped by veg", async () => {
   start();
   await say("Something for everyone, some Jain", suggest({ evidence: "something for everyone, some Jain" }));
   const q = dietPending();
@@ -168,51 +173,47 @@ test("trigger b: 'something for everyone, some Jain' shows the Jain row, capped 
   assert.ok(vegTask);
 });
 
-test("trigger c: 'we want to eat spicy' asks the mix, then the spice level, then suggestions", async () => {
+test("no trigger: 'we want to eat spicy' asks only SpiceLevel, then shows cards", async () => {
   start();
   await say("We want to eat spicy", suggest({ taste: "spicy", evidence: "we want to eat spicy" }));
-  assert.ok(dietPending(), "editor first");
-  assert.equal(getMeal().tasks.length, 0);
-  tapDm("veg_inc", 2);
-  tapDm("nonveg_inc", 2);
-  tapDm("done");
-  assert.equal(getMeal().tasks.length, 0, "spice level before suggestions");
-  const spice = getMeal().pending.find((q) => q.kind === "spice_level");
-  assert.ok(spice, "spice question pending");
+  assert.equal(dietPending(), undefined, "spice alone never opens DietMix");
+  assert.equal(getMeal().tasks.length, 0, "no cards before the level is picked");
+  assert.ok(getMeal().pending.some((q) => q.kind === "spice_level"));
   assert.match(program(), /SpiceLevel/);
+  assert.doesNotMatch(program(), /DishCard|DietMix/);
   assert.ok(tap(pickerAction("medium")).ok);
   assert.ok(tap(pickerAction("confirm")).ok);
   assert.equal(getMeal().pending.some((q) => q.kind === "spice_level"), false);
-  const heat = getMeal().constraints.find((c) => c.type === "heat");
-  assert.equal(heat?.value, "medium");
+  assert.equal(getMeal().constraints.find((c) => c.type === "heat")?.value, "medium");
   const tasks = getMeal().tasks.filter((t) => t.status === "open");
-  assert.equal(tasks.length, 2);
+  assert.deepEqual(tasks.map((t) => t.audienceIds), [["aud_table"]]);
   assert.ok(tasks.every((t) => t.prefs.taste === "spicy"));
+  assert.match(program(), /DishCard/);
 });
 
-test("trigger c: a specific level ('very spicy') skips the spice question", async () => {
+test("no trigger: a specific level ('very spicy') skips DietMix and the spice question", async () => {
   start();
   await say("We want something very spicy", suggest({ taste: "spicy", evidence: "very spicy" }));
-  tapDm("veg_inc", 2);
-  tapDm("nonveg_inc", 1);
-  tapDm("done");
+  assert.equal(dietPending(), undefined);
   assert.equal(getMeal().pending.some((q) => q.kind === "spice_level"), false);
   assert.equal(getMeal().constraints.find((c) => c.type === "heat")?.value, "hot");
-  assert.equal(getMeal().tasks.filter((t) => t.status === "open").length, 2);
+  assert.equal(getMeal().tasks.filter((t) => t.status === "open").length, 1);
+  assert.match(program(), /DishCard/);
 });
 
 test("no trigger: single person, known mix, and a direct order", async () => {
   start();
   await say("I want something spicy", suggest({ taste: "spicy", evidence: "I want something spicy" }));
   assert.equal(dietPending(), undefined);
-  assert.equal(getMeal().tasks.filter((t) => t.status === "open").length, 1);
+  assert.ok(getMeal().pending.some((q) => q.kind === "spice_level"), "only the level is asked");
+  assert.equal(getMeal().tasks.length, 0);
 
   start(build(
     { kind: "party", total: 4, source: g },
     { kind: "audience", audience: { id: "aud_veg", count: 2, relation: { kind: "partition", of: "aud_table" }, rules: ["veg"], source: g } },
     { kind: "audience", audience: { id: "aud_nonveg", count: 2, relation: { kind: "partition", of: "aud_table" }, rules: ["nonveg_ok"], source: g } },
   ));
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   assert.equal(dietPending(), undefined);
   assert.ok(getMeal().tasks.some((t) => t.status === "open"));
 
@@ -224,7 +225,7 @@ test("no trigger: single person, known mix, and a direct order", async () => {
 
 test("typed answer while the editor is open resolves the mix and advances", async () => {
   start();
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   assert.ok(dietPending());
   await say("Four of us, two veg, one Jain, no peanuts", {
     partyTotal: 4,
@@ -240,7 +241,7 @@ test("typed answer while the editor is open resolves the mix and advances", asyn
 
 test("an inconsistent answer re-asks and does not corrupt the counts", async () => {
   start();
-  await say("We are 8", { partyTotal: 8 });
+  await say("We are 8, some Jain", { partyTotal: 8, changes: [dietSay("jain", "some Jain")] });
   tapDm("veg_inc", 3);
   await say("Five veg, five non-veg", {
     audiences: [aud("new_veg", 5, ["veg"]), aud("new_nonveg", 5, ["nonveg_ok"])],
@@ -257,7 +258,7 @@ test("an inconsistent answer re-asks and does not corrupt the counts", async () 
 
 test("allergy chips are a multi-select toggle in the editor: no holds, no notices, undo works", async () => {
   start();
-  await say("We are 4", { partyTotal: 4 });
+  await say("We are 4, some Jain", { partyTotal: 4, changes: [dietSay("jain", "some Jain")] });
   tapDm("allergy_peanut");
   tapDm("allergy_milk");
   const values = () => getMeal().constraints.filter((c) => c.type === "allergy").map((c) => c.value).sort();
@@ -287,7 +288,7 @@ test("Done with an affected staged line raises exactly one hold and locks the ch
     kind: "stage", roundId: "r1", source: g,
     lines: [{ lineId: "L1", dishId: "sabudana-vada", qty: 1, audienceIds: [], prep: null }],
   }));
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   assert.ok(dietPending(), "editor opens over the staged line");
   tapDm("allergy_peanut");
   assert.equal(getMeal().holds.length, 0, "selecting in the unconfirmed editor still raises no hold");
@@ -308,7 +309,7 @@ test("Done with an affected staged line raises exactly one hold and locks the ch
 
 test("a spoken allergy in the editor shows no notice and the chip can correct it", async () => {
   start();
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   assert.ok(dietPending());
   await say("No peanuts", {
     changes: [change({ op: "restrict", constraintType: "allergy", value: "peanut", evidence: "no peanuts" })],
@@ -323,7 +324,7 @@ test("a spoken allergy in the editor shows no notice and the chip can correct it
 
 test("staging after an allergy declaration materialises the hold; undoing the staging takes it back", async () => {
   start();
-  await say("We are 4", { partyTotal: 4 });
+  await say("We are 4, some Jain", { partyTotal: 4, changes: [dietSay("jain", "some Jain")] });
   tapDm("allergy_peanut");
   tapDm("veg_inc", 2);
   tapDm("nonveg_inc", 2);
@@ -345,7 +346,7 @@ test("staging after an allergy declaration materialises the hold; undoing the st
 
 test("Skip starts table ideas without inventing a diet or split, preserving the course and prefs", async () => {
   start();
-  await say("We want smoky starters", suggest({ course: "starter", taste: "smoky", evidence: "we want smoky starters" }));
+  await say("We want smoky starters, some Jain", suggest({ course: "starter", taste: "smoky", evidence: "we want smoky starters, some Jain" }));
   const view = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => "ln_" + k });
   for (const key of ["skip", "avoid_mushroom", "avoid_paneer"]) {
     const id = action(key);
@@ -370,7 +371,7 @@ test("avoid chips independently filter suggestions without holding or removing a
     { lineId: "L1", dishId: "mushroom-tikka", qty: 1, audienceIds: [], prep: null },
   ] }));
   const prior = getMeal().lines;
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   const { brief } = buildView({ meal: getMeal(), turnId: active().turnId, newLineId: (k) => "ln_" + k });
   const swapped = compose(brief).replace('"tray")', JSON.stringify(action("skip")) + ")");
   assert.equal(validateProgram(swapped, brief).ok, false, "a valid Skip cannot stand in for View round");
@@ -394,7 +395,7 @@ test("avoid chips independently filter suggestions without holding or removing a
 test("Skip still protects existing lines under a declared allergy", async () => {
   start(build({ kind: "stage", roundId: "r1", source: g,
     lines: [{ lineId: "L1", dishId: "sabudana-vada", qty: 1, audienceIds: [], prep: null }] }));
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   tapDm("allergy_peanut");
   tapDm("skip");
   assert.equal(getMeal().holds.filter((h) => !h.releasedAt && h.reason === "allergy").length, 1);
@@ -403,14 +404,14 @@ test("Skip still protects existing lines under a declared allergy", async () => 
   assert.equal(getMeal().holds[0].releasedAt, undefined);
 });
 
-test("headcount-only Skip opens ideas, and Skip after Change keeps existing tasks", async () => {
+test("Skip after a diet mention opens ideas, and Skip after Change keeps existing tasks", async () => {
   start();
-  await say("We are 8", { partyTotal: 8 });
+  await say("We are 8, some Jain", { partyTotal: 8, changes: [dietSay("jain", "some Jain")] });
   tapDm("skip");
   assert.equal(getMeal().party.total, 8);
   assert.match(program(), /DishCard/);
   start();
-  await say("We want starters", suggest({ course: "starter", evidence: "we want starters" }));
+  await say("We want starters, some Jain", suggest({ course: "starter", evidence: "we want starters, some Jain" }));
   tapDm("veg_inc", 2);
   tapDm("done");
   const tasks = getMeal().tasks.map(t => t.id);
@@ -421,8 +422,8 @@ test("headcount-only Skip opens ideas, and Skip after Change keeps existing task
 
 test("plural starters survive No mushroom and Skip with four guests and no ordered dish", async () => {
   start();
-  await say("We are four, suggest some starters for us.", {
-    ...suggest({ course: "starters", evidence: "suggest some starters for us" }), partyTotal: 4,
+  await say("We are four, suggest some starters for us, some Jain.", {
+    ...suggest({ course: "starters", evidence: "suggest some starters for us, some Jain" }), partyTotal: 4,
   });
   tapDm("avoid_mushroom");
   assert.doesNotMatch(program(), /in your round/);

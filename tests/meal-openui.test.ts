@@ -351,7 +351,7 @@ test("D3: stage B receives the ranked offer and cannot promote a weaker match or
 test("a local tap on Neither of these warmly offers new vegan starters", () => {
   start(starters(["vegan"], {}));
   assert.ok(tap("n_starters").ok);
-  assert.deepEqual(active().facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters." });
+  assert.deepEqual(active().facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters. I've looked for different starters for the vegans." });
 });
 
 test("DishCard: Add fulfils only its task, retains the question and steps its exact line before Next", () => {
