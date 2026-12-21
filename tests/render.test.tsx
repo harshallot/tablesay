@@ -528,11 +528,12 @@ const waiter = (state: VoiceState, transcript?: string) => renderToStaticMarkup(
   <WaiterVoiceFace {...voice} state={state} message="A reply." transcript={transcript} />,
 );
 
-test("WaiterVoice: speaking has a transcript, rocking bell, 14 moving bars and one mic", () => {
+test("WaiterVoice: speaking has a transcript, rocking bell, 14 resting bars and one mic", () => {
   const html = waiter("speaking", "A starter, please.");
   assert.match(html, /You said.*A starter, please\./);
   assert.match(html, /wv-lid.*Tablesay, your waiter.*wv-in.*A reply\./);
-  assert.equal(html.match(/class="wv-bar"/g)?.length, 14);
+  assert.equal(html.match(/class="wv-rest"/g)?.length, 14);
+  assert.doesNotMatch(html, /wv-bar/);
   assert.equal(html.match(/<button/g)?.length, 1);
   assert.match(html, /role="status">Tap to talk.*aria-label="Speak"/);
   assert.doesNotMatch(html, /wv-ring|wv-tilt|wv-steam/);

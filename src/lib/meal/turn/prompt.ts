@@ -17,6 +17,7 @@ Respond only with the JSON schema provided.`;
 
 /** How to fill the flat schema. Mechanics only; the rules above stay as written. */
 export const STAGE_A_FIELDS = `Field notes:
+- unclear: false for typed turns and clear speech. If the audio has uncertain words but you can give a useful transcript, set unclear true and status ok so the guest can check it. Use status unclear when you cannot make out the request.
 - audiences: one entry per group mentioned. Use an id from CONTEXT for a group that exists; otherwise a new ref like new_veg. relation is partition (a split of a group, of = [that group]), subset (some of a group, of = [it]), intersection (in two groups, of = [both]) or root (the whole table).
 - rules: veg, jain, vegan, nonveg_ok (eats meat or fish), kids.
 - changes.op: order, set_qty, step, remove, replace, restrict, relax, suggest, decline, defer, more ("something different"), neither ("neither of those").

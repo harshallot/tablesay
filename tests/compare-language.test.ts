@@ -108,6 +108,9 @@ test("explain from typing still gives one DishExplainer", async () => {
   assert.equal(program.match(/DishExplainer\(/g)?.length, 1, program);
   assert.match(program, /DishExplainer\("pav-bhaji"\)/);
   assert.doesNotMatch(program, /DishCompare/);
+  // A model can provide the intent without isolating the dish phrase.
+  await say("What is the pav bhaji?", { unresolved: [] });
+  assert.match(active().program!, /DishExplainer\("pav-bhaji"\)/);
 });
 
 test("compare Best match only when the turn states prefs to score against", async () => {

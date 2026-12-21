@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { sheetKeyDown } from "../src/app/v4/_shell/BottomSheet";
 import { dockHeightPx, dockHeightStyle, observeDockHeight } from "../src/app/v4/_shell/dockHeight";
 import { foldedRows, FoldedRow, TurnStack } from "../src/app/v4/_shell/TurnStack";
-import { __setPost, sendTurn, tap, undo, welcome } from "../src/lib/meal/dispatch";
+import { Renderer } from "@openuidev/react-lang";
+import { tablesayLibrary, TurnContext } from "../src/lib/meal/openui/registry";
+import { __setPost, __setPostB, setComposeMode, sendTurn, tap, undo, welcome } from "../src/lib/meal/dispatch";
 import { freshMeal } from "../src/lib/meal/fresh";
 import { buildView } from "../src/lib/meal/openui/brief";
 import { reduce } from "../src/lib/meal/reduce";
@@ -165,6 +167,34 @@ const reply = (eventId: string, extra: object) => (async () => ({
   seq: 1, eventId, status: "ok" as const, changes: [], questions: [], idMap: {},
   provenance: { a: { model: "test", ms: 0 } }, intents: [], ...extra,
 })) as never;
+
+test("D4 renders the dish answer above Back even if Stage B omits it", async () => {
+  setComposeMode("a+b");
+  __setPostB(async () => ({ program: 'root = Turn("What would you like?", [])', ms: 1 }));
+  try {
+    for (const [intent, focus, question, answer] of [
+      ["explain", ["pav-bhaji"], "What is the pav bhaji?", /closer look at Pav Bhaji.*class="de-explain".*class="de-desc".*Back to Starters/s],
+      ["compare", ["paneer-tikka", "hara-bhara-kabab"], "Paneer tikka or hara bhara kebab?", /two dishes compare.*class="cp-compare".*Back to Starters/s],
+    ] as const) {
+      seed([task("starters", "starter")]);
+      __setPost(reply(intent, { intents: [intent], focus }));
+      await sendTurn({ text: question });
+      const turn = activeTurn(getMeal())!;
+      assert.ok(turn.program);
+      const html = renderToStaticMarkup(
+        <TurnContext.Provider value={{ turn, voice: { onMic() {}, onSuggestion() {} }, firstTurn: false, glow: null }}>
+          <Renderer response={turn.program} library={tablesayLibrary} isStreaming={false} />
+        </TurnContext.Provider>,
+      );
+      assert.match(html, answer);
+      assert.doesNotMatch(html, /What would you like/);
+    }
+  } finally {
+    __setPost(null);
+    __setPostB(null);
+    setComposeMode("a+composer");
+  }
+});
 
 test("D4 interrupt by explanation, then resume after reload restores the same task page", async () => {
   seed([task("starters", "starter")]);

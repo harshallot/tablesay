@@ -43,6 +43,7 @@ export function Shell() {
   const [glow, setGlow] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [corrects, setCorrects] = useState<string | undefined>(undefined);
+  const [menuTurn, setMenuTurn] = useState<string>();
   const [pulse, setPulse] = useState(false);
   const feed = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLDivElement>(null);
@@ -118,7 +119,13 @@ export function Shell() {
     setText("");
     setCorrects(undefined);
     try {
-      await sendTurn(said, { signal: ctrl.signal, correctsTurnId: correction, onAck: (ack) => setWait((w) => (w ? { ...w, ack } : w)) });
+      setToast(null);
+      const { response, applied } = await sendTurn(said, { signal: ctrl.signal, correctsTurnId: correction, onAck: (ack) => setWait((w) => (w ? { ...w, ack } : w)) });
+      if ("audio" in said && response && applied) {
+        const last = getMeal().undo.at(-1);
+        if (last && last.opId.startsWith(`${response.eventId}:`))
+          setToast({ text: last.label, undo: true, at: Date.now() });
+      }
     } finally {
       setWait(null);
     }
@@ -166,27 +173,32 @@ export function Shell() {
   const firstTurn = active?.input.kind === "tap" && !folded.length && !pinned && !meal.lines.length &&
     !meal.tasks.length && !meal.party.total && !meal.constraints.length && !meal.pending.length;
 
+  const showHome = !active || firstTurn || menuTurn === active.turnId;
+
   return (
     <main className={`app v4-app v4-shell ${varela.variable}`} data-sheet={sheet.kind === "none" ? "closed" : sheet.kind} style={dockHeightStyle(dockHeight) as CSSProperties}>
+      <header className="masthead">
+        <div className="wordmark">Tablesay</div>
+        <div className="masthead-side v4-head-side">
+          <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} data-action="home_menu" aria-expanded={showHome} onClick={() => {
+            setMenuTurn(active?.turnId);
+            feed.current?.scrollTo({ top: 0 });
+          }}>Menu</button>
+          <TableChip table={meal.table} />
+        </div>
+      </header>
       {(folded.length > 0 || pinned) && (
         <div className="v4-pinned" data-state="pinned"><b>Earlier in this order</b> {pinned}</div>
       )}
       <div ref={feed} className="v4-scroll">
-        <header className="masthead">
-          <div className="wordmark">Tablesay</div>
-          <div className="masthead-side v4-head-side">
-            <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} data-action="home_menu" onClick={() => feed.current?.scrollTo({ top: 0 })}>Menu</button>
-            <TableChip table={meal.table} />
-          </div>
-        </header>
-
         <section className="v4-feed" aria-label="Your order so far">
-          <MenuHome key={meal.mealId} meal={meal} after={after}
+          {showHome && <MenuHome key={meal.mealId} meal={meal}
+            after={(outcome) => { setMenuTurn(active?.turnId); after(outcome); }}
             browse={sheet.kind === "browse"} setBrowse={(open) => setSheet({ kind: open ? "browse" : "none" })}
             voice={{ ...voice, dock: firstTurn && showTurn ? voiceDock : null }}
             state={recording ? "listening" : busy ? "thinking" : "idle"}
             focusInput={() => input.current?.focus()}
-            onPlan={() => { after(homeAction("home_plan")); latest.current?.scrollIntoView({ block: "start" }); }} />
+            onPlan={() => { setMenuTurn(undefined); after(homeAction("home_plan")); }} />}
           <TurnStack key={`turns-${meal.mealId}`} rows={folded} disabled={busy || recording}
             onSend={(value, id) => void submit({ text: value }, id)} />
           <div ref={latest} className="latest-turn" />
@@ -208,17 +220,6 @@ export function Shell() {
         </section>
       </div>
 
-      {toast && sheet.kind === "none" && (
-        <div className="toast-wrap" role="status">
-          <div className="toast">
-            <span>{toast.text}</span>
-            {toast.undo && <button type="button" onClick={() => { setToast(null); after(undo(), false); }}>Undo</button>}
-          </div>
-        </div>
-      )}
-      {/* The docked stack, measured as one piece for --v4-dock-height. The toast stays outside it: it
-          is in flow above the stack, so it never overlays the feed, and including a five-second toast
-          would make the feed's bottom padding jump as it comes and goes. */}
       <div ref={dockStack} className="v4-dock-stack" style={{ display: "flex", flexDirection: "column" }}>
       <VoiceStrip mount={setVoiceDock} />
       <form
@@ -252,6 +253,14 @@ export function Shell() {
           )}
         </div>
       </div>
+      {toast && sheet.kind === "none" && (
+        <div className="toast-wrap" role="status">
+          <div className="toast">
+            <span>{toast.text}</span>
+            {toast.undo && <button type="button" onClick={() => { setToast(null); after(undo(), false); }}>Undo</button>}
+          </div>
+        </div>
+      )}
       </div>
 
       {sheet.kind === "menu" && <MenuSheet meal={meal} taskId={sheet.taskId} all={!!sheet.all} onAll={() => setSheet({ ...sheet, all: true })} onClose={() => setSheet({ kind: "none" })} onAdd={(id, aud) => after(addFromMenu(id, aud))} />}

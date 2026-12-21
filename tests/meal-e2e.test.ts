@@ -181,7 +181,7 @@ test("§07 typed: four turns, a tap, a correction, a reload, an undo and a doubl
   assert.ok(twice.lines.every((l) => l.status !== "proposed"));
 });
 
-test("§07 by recorded voice: each turn waits under What I heard until the table says it looks right", async () => {
+test("§07 by recorded voice: diet changes wait under What I heard until the table says it looks right", async () => {
   __resetMealStore();
   hydrateMeal("7");
   startNewMeal();

@@ -10,7 +10,7 @@
   --ts-line: #E5CEB4;
   --ts-leaf: #1E7A3C;
 }
-/* The feed scrolls in the space left by Undo, the composer and the actual tray height. */
+/* The feed scrolls in the space left by the header, composer and tray. */
 .app.v4-app { height: 100dvh; padding-bottom: env(safe-area-inset-bottom); display: flex; flex-direction: column; }
 .v4-app > * { flex: none; }
 .v4-app > .v4-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-padding-block: 16px; }
@@ -58,7 +58,24 @@
 .ot-lane .glow { animation: v4glow 1.6s ease-out; }
 @keyframes v4glow { from { background: var(--mango-soft); } to { background: transparent; } }
 .link { background: none; border: 0; color: var(--brand); text-decoration: underline; min-height: 44px; padding: 0 6px; font-weight: 600; }
-.toast-wrap { padding: 0 var(--gutter); }
+/* Undo floats over the tray caption, leaving View round and the input usable.
+   With no tray, anchor it just above the mic without resizing the feed. */
+.v4-dock-stack { position: relative; }
+.toast-wrap { position: absolute; inset-inline: var(--gutter); bottom: 100%; z-index: 2; pointer-events: none; }
+.toast-wrap .toast { pointer-events: none; }
+.ot-dock[data-state="docked"] + .toast-wrap { inset: auto 136px 8px 12px; }
+.ot-dock[data-state="docked"] + .toast-wrap .toast {
+  margin: 0;
+  padding: 8px;
+  min-height: 60px;
+  flex-direction: row-reverse;
+}
+.ot-dock[data-state="docked"] + .toast-wrap .toast span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .toast-wrap .toast button { pointer-events: auto; min-height: 44px; background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .v4-active, .ot-lane .glow, .v4-menu-btn.pulse { animation: none; } }
 .v4-table { position: relative; }

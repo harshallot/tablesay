@@ -27,6 +27,7 @@ export function expandReply(m: Record<string, unknown>, typed: string | null): S
   return {
     status: g("status", "ok"),
     transcript: g("transcript", typed ?? ""),
+    ...("unclear" in m ? { unclear: g("unclear", false) } : {}),
     ack: g("ack", null),
     partyTotal: g("partyTotal", null),
     audiences: g<Record<string, unknown>[]>("audiences", []).map((a) => ({ ...AUDIENCE_DEFAULTS, ...a })) as unknown as StageAReply["audiences"],
