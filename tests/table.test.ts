@@ -66,7 +66,7 @@ test("bar tally: one ₹285 lager, assigned to one person only, never in food or
   assert.deepEqual(saved.lines, [{ dishId: "paneer-tikka", qty: 1 }]);
 });
 
-test("our usual restores once, and old Kesar Lantern saves migrate", () => {
+test("our usual restores once, and legacy saves migrate", () => {
   localStorage.setItem("kesar-lantern-usual", JSON.stringify([{ dishId: "b3", qty: 2 }, { dishId: "x2", qty: 1 }]));
   const r = restoreUsual();
   assert.equal(r.added, true);

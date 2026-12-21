@@ -58,7 +58,7 @@ test("photos: Wikimedia only, credits kept as data, kept out of the menu data", 
   assert.ok(!JSON.stringify(MENU).includes("wikimedia"));
 });
 
-test("legacy: saved Kesar Lantern ids move to the same dish, others are flagged", () => {
+test("legacy: saved legacy ids move to the same dish, others are flagged", () => {
   const { lines, review } = migrateLines([{ dishId: "b3", qty: 2 }, { dishId: "x2", qty: 1 }, { dishId: "paneer-tikka", qty: 1 }], (id) => Boolean(DISH_BY_ID[id]));
   assert.deepEqual(lines, [{ dishId: "garlic-naan", qty: 2 }, { dishId: "paneer-tikka", qty: 1 }]);
   assert.deepEqual(review, ["Kesar Phirni"]);

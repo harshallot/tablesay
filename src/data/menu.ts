@@ -1,4 +1,4 @@
-// The menu the app reads. Data comes from data/tablesay-menu.csv through scripts/import-menu.mjs.
+// The menu the app reads. Data comes from data/menu.csv through scripts/import-menu.mjs.
 import { MENU, SECTIONS } from "./menu.generated";
 import type { Dish } from "./types";
 

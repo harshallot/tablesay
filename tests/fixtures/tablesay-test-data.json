@@ -2,7 +2,7 @@
   "use": "Testing only. This file is not a deployable menu. No restaurant or nutrition approval is implied. Never ship these cases as utterance-routing rules.",
   "schemaVersion": 1,
   "source": {
-    "file": "tablesay-menu.csv",
+    "file": "menu.csv",
     "sha256": "acc016a33c4f8f42e5c8da32a924dde1d24ee1e8c4d11d7d40a8f2fda5d93f69",
     "fictionalRows": 118,
     "legacyJainCounts": {
