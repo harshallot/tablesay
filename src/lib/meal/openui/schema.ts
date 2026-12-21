@@ -1,4 +1,4 @@
-// The tablesay@2 library without React, for the parser, the validator and (in phase 4) the stage B prompt.
+// The tablesay@3 library without React, for the parser, the validator and (in phase 4) the stage B prompt.
 import { createLibrary, defineAction, defineComponent } from "@openuidev/lang-core";
 import { z } from "zod/v4";
 import {
@@ -11,7 +11,10 @@ const DishCard = defineComponent({ name: "DishCard", description: D.DishCard, pr
 const parts = [
   defineComponent({ name: "StatusNotice", description: D.StatusNotice, props: StatusNoticeProps, component: none }),
   defineComponent({ name: "WaiterVoice", description: D.WaiterVoice, props: WaiterVoiceProps, component: none }),
-  defineComponent({ name: "ChoiceChips", description: D.ChoiceChips, props: ChoiceChipsProps, component: none }),
+  defineComponent({ name: "ChoiceChips", description: D.ChoiceChips, props: ChoiceChipsProps.clone(), component: none }),
+  defineComponent({ name: "PartySize", description: D.PartySize, props: ChoiceChipsProps.clone(), component: none }),
+  defineComponent({ name: "SpiceLevel", description: D.SpiceLevel, props: ChoiceChipsProps.clone(), component: none }),
+  defineComponent({ name: "BudgetPicker", description: D.BudgetPicker, props: ChoiceChipsProps.clone(), component: none }),
   defineComponent({ name: "OpenTasks", description: D.OpenTasks, props: OpenTasksProps, component: none }),
   defineComponent({ name: "DietMix", description: D.DietMix, props: DietMixProps(DishCard.ref), component: none }),
   defineComponent({ name: "DishCompare", description: D.DishCompare, props: DishCompareProps, component: none }),

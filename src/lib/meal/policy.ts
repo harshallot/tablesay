@@ -105,7 +105,7 @@ export function audienceRules(facts: { audiences: Audience[]; constraints: Const
   return new Set(fedBy(facts.audiences, targets).flatMap((id) => [...rulesFor(facts.audiences, facts.constraints, id)]));
 }
 
-const HEAT = ["none", "mild", "medium", "hot"] as const;
+export const HEAT = ["none", "mild", "medium", "hot"] as const;
 
 export interface EligibleOpts {
   prep?: "vegan" | null;

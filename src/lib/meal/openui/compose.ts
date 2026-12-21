@@ -27,7 +27,7 @@ export function hostParts(b: Brief): { before: string[]; after: string[]; statem
   }
   for (const x of b.questions) {
     const name = `a_${sid(x.id)}`;
-    out.push(`${name} = ChoiceChips(${q(x.id)}, ${list(x.options.map(q))})`);
+    out.push(`${name} = ${x.component ?? "ChoiceChips"}(${q(x.id)}, ${list(x.options.map(q))})`);
     before.push(name);
   }
   if (b.openTasks.length) {

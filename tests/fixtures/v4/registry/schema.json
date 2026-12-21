@@ -14,6 +14,15 @@
   "ChoiceChips": {
    "$ref": "#/$defs/ChoiceChips"
   },
+  "PartySize": {
+   "$ref": "#/$defs/PartySize"
+  },
+  "SpiceLevel": {
+   "$ref": "#/$defs/SpiceLevel"
+  },
+  "BudgetPicker": {
+   "$ref": "#/$defs/BudgetPicker"
+  },
   "OpenTasks": {
    "$ref": "#/$defs/OpenTasks"
   },
@@ -38,6 +47,9 @@
   "StatusNotice",
   "WaiterVoice",
   "ChoiceChips",
+  "PartySize",
+  "SpiceLevel",
+  "BudgetPicker",
   "OpenTasks",
   "DietMix",
   "DishCompare",
@@ -65,6 +77,15 @@
        },
        {
         "$ref": "#/$defs/ChoiceChips"
+       },
+       {
+        "$ref": "#/$defs/PartySize"
+       },
+       {
+        "$ref": "#/$defs/SpiceLevel"
+       },
+       {
+        "$ref": "#/$defs/BudgetPicker"
        },
        {
         "$ref": "#/$defs/OpenTasks"
@@ -152,7 +173,67 @@
     "optionIds"
    ],
    "additionalProperties": false,
-   "description": "A question with the host's options as buttons."
+   "description": "A single or multiple choice question or its confirmed answer."
+  },
+  "PartySize": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "Host controls for adult and child counts."
+  },
+  "SpiceLevel": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "Host heat levels for the named audience."
+  },
+  "BudgetPicker": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "Host price tiers for the current table."
   },
   "OpenTasks": {
    "type": "object",

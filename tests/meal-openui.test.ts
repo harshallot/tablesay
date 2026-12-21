@@ -46,7 +46,7 @@ test("registry: library.prompt() and library.toJSONSchema() match their snapshot
   snapshot("prompt.txt", tablesayServerLibrary.prompt());
   snapshot("schema.json", JSON.stringify(tablesayServerLibrary.toJSONSchema(), null, 1));
   assert.equal(JSON.stringify(tablesayLibrary.toJSONSchema()), JSON.stringify(tablesayServerLibrary.toJSONSchema()), "the phone's library has the server's signatures");
-  assert.deepEqual(Object.keys(tablesayLibrary.components).sort(), ["ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OpenTasks", "OrderTray", "StatusNotice", "Turn", "WaiterVoice"]);
+  assert.deepEqual(Object.keys(tablesayLibrary.components).sort(), ["BudgetPicker", "ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OpenTasks", "OrderTray", "PartySize", "SpiceLevel", "StatusNotice", "Turn", "WaiterVoice"]);
 });
 
 // ---------- composer ----------
@@ -351,7 +351,7 @@ test("D3: stage B receives the ranked offer and cannot promote a weaker match or
 test("a local tap on Neither of these warmly offers new vegan starters", () => {
   start(starters(["vegan"], {}));
   assert.ok(tap("n_starters").ok);
-  assert.deepEqual(active().facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters." });
+  assert.deepEqual(active().facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters. I've looked for different starters for the vegans." });
 });
 
 test("DishCard: Add fulfils only its task, retains the question and steps its exact line before Next", () => {

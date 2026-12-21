@@ -348,7 +348,9 @@ test("serve: a dish put on the whole table that doesn't suit everyone asks who i
 
 test("serve: a limit that rides on a suggestion becomes its own restriction; a budget is always the meal's", async () => {
   const r = await serve("Spicy starters under 1,500", reply({ changes: [change({ op: "suggest", for: ["aud_table"], course: "starter", taste: "spicy", constraintType: "budget", value: "1500", strength: "restriction", evidence: "Spicy starters under 1,500" })] }));
-  assert.deepEqual(r.changes.map((c) => c.op.kind), ["constraint", "openTask"]);
+  // Vague spice asks the level first; the suggestion opens once it is picked.
+  assert.deepEqual(r.changes.map((c) => c.op.kind), ["constraint"]);
+  assert.deepEqual(r.questions.map((q) => q.kind), ["spice_level"]);
   const c = r.changes[0].op;
   assert.ok(c.kind === "constraint" && c.constraint.type === "budget" && c.constraint.value === 150000 && c.constraint.subject === "meal");
 });
@@ -716,7 +718,7 @@ test("D1: a later subset for the others replaces an unconfirmed group on an olde
 test("Task 3: both turns explain the smoky fallback, rank paneer, then offer fresh vegan starters warmly", async () => {
   const ids = await firstTurn();
   const before = getMeal().tasks.find((t) => t.id === ids.veganIdeas)!.visible!.ids;
-  assert.deepEqual(activeTurn(getMeal())?.facts?.n_waiter, { kind: "note", text: "No smoky starter suits the two vegans. Here are the closest." });
+  assert.deepEqual(activeTurn(getMeal())?.facts?.n_waiter, { kind: "note", text: "No smoky starter suits the two vegans. Here are the closest. I've noted a table of 4, noted 2 vegan guests, noted 2 other guests, looked for smoky starters for the two vegans, and looked for paneer ideas for the other two." });
   assert.ok(tap(`f_${ids.otherIdeas}`).ok);
   const paneer = getMeal().tasks.find((t) => t.id === ids.otherIdeas)!.visible!.ids;
   assert.ok(paneer.length && paneer.every((id) => DISH_BY_ID[id].ingredient === "paneer" && !id.startsWith("jain-")));
@@ -726,7 +728,7 @@ test("Task 3: both turns explain the smoky fallback, rank paneer, then offer fre
   const after = getMeal().tasks.find((t) => t.id === ids.veganIdeas)!.visible!.ids;
   assert.ok(after.length && after.every((id) => !before.includes(id) && DISH_BY_ID[id].vegan === "yes"));
   assert.ok([...before, ...after].every((id) => !id.startsWith("jain-")));
-  assert.deepEqual(activeTurn(getMeal())?.facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters." });
+  assert.deepEqual(activeTurn(getMeal())?.facts?.n_waiter, { kind: "note", text: "Sure, here are other vegan starters. I've looked for different starters for the two vegans and added the Paneer Tikka for the other two." });
   assert.equal(othersChips().length, 1);
   assert.equal(getMeal().lines[0].dishId, "paneer-tikka");
 });

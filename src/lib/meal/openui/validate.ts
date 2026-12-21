@@ -93,10 +93,15 @@ export function validateProgram(src: string, brief: Brief): ProgramChecked {
         voice = true;
         break;
       }
+      case "PartySize":
+      case "SpiceLevel":
+      case "BudgetPicker":
       case "ChoiceChips": {
         const qq = questions.get(String(p.questionId));
         const ids = p.optionIds;
-        if (shownQuestions.size || !qq || !Array.isArray(ids) || !ids.length || ids.some((id) => !qq.options.includes(String(id)))) return { ok: false, why: "option" };
+        if (!qq || shownQuestions.has(qq.id) || n.typeName !== (qq.component ?? "ChoiceChips") ||
+            !Array.isArray(ids) || !ids.length || ids.length !== qq.options.length ||
+            ids.some((id, i) => id !== qq.options[i] || !options.has(id))) return { ok: false, why: "option" };
         shownQuestions.add(qq.id);
         break;
       }

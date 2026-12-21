@@ -2,7 +2,9 @@
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
 // meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
-import { buildView, cardName, doneText, sid, type Brief, type View, type ViewInput } from "./openui/brief";
+import { FAVOURITES } from "../../data/menu-home";
+import { componentFor } from "./elicitation";
+import { buildView, cardName, doneText, mergeDidPhrases, sid, waiterDidPhrases, type Brief, type View, type ViewInput } from "./openui/brief";
 import { modelBrief, programVisible, spliceHost } from "./openui/modelbrief";
 import { validateProgram } from "./openui/validate";
 import { uuid, MENU_VERSION, REGISTRY_VERSION } from "./fresh";
@@ -102,6 +104,19 @@ const lineIdFor = (turnId: string) => (key: string) => `ln_${turnId.slice(-8)}_$
 type Program = { program: string | null; reason?: string };
 
 /**
+ * The waiter line is host-written from what the turn actually did, so a model's program never gets to
+ * word it: spliceHost keeps the model's line, and this puts the brief's line back over it before
+ * validation. (modelBrief does not carry the line and stage B still asks for one; that prompt change
+ * belongs to modelbrief/stageb, but the shown line is the host's either way.) Null when there is no
+ * root Turn line to replace, which the caller treats as a parse failure and falls back to the composer.
+ */
+export function withHostLine(program: string, line: string): string | null {
+  const root = /\broot\s*=\s*Turn\(("(?:[^"\\]|\\.)*")/;
+  if (!root.test(program)) return null;
+  return program.replace(root, () => `root = Turn(${JSON.stringify(line)}`);
+}
+
+/**
  * A turn composed by a model: the brief is built from the meal as it is, the program is fetched (stage B) or
  * taken (single), the host's sections are spliced in, and the whole is validated against that brief and again
  * against the brief rebuilt with the dishes the program shows. Any failure, a meal that changed meanwhile, or a
@@ -116,7 +131,9 @@ async function writeModelTurn(
 ): Promise<{ source: "model" | "composer"; fallback?: string; program?: string | null }> {
   const stageB = mode === "a+b";
   const m = getMeal();
-  const view = buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
+  // x.didPhrases is only what this write committed; the turn's earlier phrases accumulate from its inputs.
+  const phrases = mergeDidPhrases(inputs.get(turnId)?.didPhrases ?? [], x.didPhrases ?? []);
+  const view = buildView({ ...x, didPhrases: phrases, meal: m, turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
   const got = await fetchProgram(view).catch(() => ({ program: null, reason: "network" }) as Program);
   const fallback = (reason: string) => {
     const outcome = reason === "timeout" ? "b_timeout" : "b_rejected";
@@ -126,7 +143,8 @@ async function writeModelTurn(
   if (!got.program) return fallback(got.reason ?? "empty");
   if (getMeal().rev !== m.rev) return fallback("stale");
   const prev = activeTurn(m)?.program ?? null;
-  const spliced = spliceHost(got.program, view.brief, prev);
+  const hosted = spliceHost(got.program, view.brief, prev);
+  const spliced = hosted && withHostLine(hosted, view.brief.line);
   if (!spliced) return fallback("parse");
   const first = validateProgram(spliced, view.brief);
   if (!first.ok) return fallback(first.why);
@@ -139,12 +157,15 @@ async function writeModelTurn(
     if (!task || !ids) continue;
     commit(opFor({ kind: "showTask", taskId: task.id, page: task.page, ids }));
   }
-  const again = buildView({ ...x, meal: getMeal(), turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
+  const again = buildView({ ...x, didPhrases: phrases, meal: getMeal(), turnId, newLineId: lineIdFor(turnId), offerMax: mode === "single" ? 24 : undefined });
   const second = validateProgram(spliced, again.brief);
   if (!second.ok) return fallback(`rebrief_${second.why}`);
-  inputs.set(turnId, { ...x, focus: again.brief.focus ?? undefined });
+  // The rebuilt brief's line is the current one; swap it in and check the whole again before showing.
+  const relined = withHostLine(second.program, again.brief.line);
+  const checked = relined ? validateProgram(relined, again.brief) : second;
+  inputs.set(turnId, { ...x, didPhrases: phrases, focus: again.brief.focus ?? undefined });
   const sofar = [...(getMeal().turns.find((t) => t.turnId === turnId)?.did ?? []), ...did].slice(-12);
-  commit(opFor({ kind: "turn", turn: { turnId, input, focus: again.brief.focus, program: second.program, actionMap: again.actionMap, status: "active", generated: "model", ...(stageB ? { composer: "b" as const } : {}), facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
+  commit(opFor({ kind: "turn", turn: { turnId, input, focus: again.brief.focus, program: checked.ok ? checked.program : second.program, actionMap: again.actionMap, status: "active", generated: "model", ...(stageB ? { composer: "b" as const } : {}), facts: again.facts, ...(sofar.length ? { did: sofar } : {}) } }));
   return { source: "model", program: got.program };
 }
 
@@ -198,12 +219,15 @@ function writeTurn(turnId: string, input: Turn["input"], x: Omit<ViewInput, "mea
   // What the turn changed so far, kept across its rewrites, so its folded line says what it did.
   const prior = m.turns.find((t) => t.turnId === turnId);
   const sofar = [...(prior?.did ?? []), ...did].slice(-12);
-  const view = buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) });
+  // x.didPhrases is only what this write committed; earlier phrases for the turn accumulate, deduped
+  // and capped, so the waiter line keeps mentioning everything the turn did across its rewrites.
+  const phrases = mergeDidPhrases(inputs.get(turnId)?.didPhrases ?? [], x.didPhrases ?? []);
+  const view = buildView({ ...x, didPhrases: phrases, meal: m, turnId, newLineId: lineIdFor(turnId) });
   for (const w of view.taskWrites) commit(opFor(w));
   m = getMeal();
   // Task bookkeeping changed what is visible: build once more against the meal as now written.
-  const again = view.taskWrites.length ? buildView({ ...x, meal: m, turnId, newLineId: lineIdFor(turnId) }) : view;
-  inputs.set(turnId, { ...x, focus: again.brief.focus ?? undefined });
+  const again = view.taskWrites.length ? buildView({ ...x, didPhrases: phrases, meal: m, turnId, newLineId: lineIdFor(turnId) }) : view;
+  inputs.set(turnId, { ...x, didPhrases: phrases, focus: again.brief.focus ?? undefined });
   for (const k of [...inputs.keys()].slice(0, -20)) inputs.delete(k);
   commit(opFor(turnFor(again, turnId, input, sofar, composer ?? prior?.composer)));
 }
@@ -292,12 +316,14 @@ export async function sendTurn(
   let applied = 0;
   const conflicts: Change[] = rb.conflicts.map((c) => c.change);
   const done: string[] = [];
+  const phrases: string[] = [];
   for (const c of rb.apply) {
     const before = getMeal();
     const res = commit(opFor(c.op, { opId: `${eventId}:${c.id}`, ...(c.target?.ver !== undefined ? { expectedVer: c.target.ver } : {}), at: Date.now() }));
     if (res.ok) {
       applied++;
       done.push(...doneText(before, c.op));
+      phrases.push(...waiterDidPhrases(before, c.op));
     } else conflicts.push(c);
   }
   for (const ask of asks) {
@@ -308,7 +334,7 @@ export async function sendTurn(
   }
   const kinds = rb.apply.map((c) => c.op.kind);
   const did = kinds.includes("stage") ? "added" : kinds.some((k) => k === "setQty" || k === "step" || k === "replace" || k === "remove") ? "changed" : kinds.includes("browse") ? "browsed" : applied ? "noted" : null;
-  await compose(turnId, { kind, ...(text ? { text } : {}) }, { response, conflicts, did, ...focusOf(r) }, done, r, timing);
+  await compose(turnId, { kind, ...(text ? { text } : {}) }, { response, conflicts, did, didPhrases: phrases, ...focusOf(r) }, done, r, timing);
   usable();
   return { turnId, response: r, applied, held: 0, timing };
 }
@@ -360,12 +386,16 @@ export async function confirmHeard(actionId = "q_heard_yes"): Promise<Outcome> {
   const before = getMeal();
   const a = t.actionMap[actionId] as Extract<BoundAction, { kind: "ops" }>;
   const done: string[] = [];
+  const phrases: string[] = [];
   let last: OpResult = { ok: false, problem: "invalid" };
   for (let i = 0; i < a.ops.length; i++) {
     const now = getMeal();
     last = commitOp(a.ops[i], `${t.turnId}:${actionId}:${hash(t.program ?? "")}:${i}`);
     if (!last.ok) break;
-    if (getMeal().rev !== now.rev) done.push(...doneText(now, a.ops[i]));
+    if (getMeal().rev !== now.rev) {
+      done.push(...doneText(now, a.ops[i]));
+      phrases.push(...waiterDidPhrases(now, a.ops[i]));
+    }
   }
   if (!last.ok) return { ok: false, problem: last.problem, changed: [] };
   heldResponses.delete(t.turnId);
@@ -374,7 +404,7 @@ export async function confirmHeard(actionId = "q_heard_yes"): Promise<Outcome> {
   const x = inputs.get(t.turnId) ?? {};
   const timing = timings.find((y) => y.turnId === t.turnId) ?? { turnId: t.turnId, mode, input: "voice" as const, ackMs: null, usableMs: null, aMs: null, bMs: null, source: "composer" as const, tokens: {} };
   const started = Date.now();
-  await compose(t.turnId, t.input, { ...x, heard: null, did, ...focusOf(r) }, done, r, timing);
+  await compose(t.turnId, t.input, { ...x, heard: null, did, didPhrases: phrases, ...focusOf(r) }, done, r, timing);
   timing.afterConfirmMs = Date.now() - started;
   return { ok: true, label: last.label, changed: changedLines(before, getMeal()) };
 }
@@ -389,10 +419,13 @@ export function tap(actionId: string): Outcome {
   if (!t || !a) return { ok: false, problem: "stale", changed: [] };
   const x = inputs.get(t.turnId) ?? {};
   const pending = before.pending.find((q) => actionId.startsWith(`q_${sid(q.id)}_`));
+  const receipt = pending && { turnId: t.turnId, component: componentFor(pending.kind), summary: "label" in a && a.label || "Answered" };
   const added = t.facts?.added;
-  const rest = { ...x, addedCard: added?.kind === "added" ? added : undefined, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null, notOnMenu: null };
+  // didPhrases in x are the turn's accumulated phrases; writeTurn re-adds them from inputs, so only
+  // what this tap commits goes in the new write.
+  const rest = { ...x, didPhrases: undefined, addedCard: added?.kind === "added" ? added : undefined, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null, notOnMenu: null };
   if (pending && (a.kind === "shell" || a.kind === "intent")) {
-    const result = commit(opFor({ kind: "resolvePending", id: pending.id }));
+    const result = commit(opFor({ kind: "resolvePending", id: pending.id, answer: receipt }));
     if (!result.ok) return { ok: false, problem: result.problem, changed: [] };
   }
   switch (a.kind) {
@@ -401,6 +434,7 @@ export function tap(actionId: string): Outcome {
       const ops = a.kind === "op" ? [a.op] : a.ops;
       let last: OpResult = { ok: false, problem: "invalid" };
       const done: string[] = [];
+      const phrases: string[] = [];
       for (let i = 0; i < ops.length; i++) {
         const now = getMeal();
         // One id per tap on this version of the turn: a double tap on the same screen is one write.
@@ -408,11 +442,14 @@ export function tap(actionId: string): Outcome {
         const answer = pending && i === ops.length - 1;
         // An Undo can put the same chip on an identical screen again.
         // DietMix steppers/chips are meant to be tapped repeatedly on the same screen.
-        const version = pending || actionId.startsWith("dm_") ? before.rev : hash(t.program ?? "");
-        last = commitOp(answer ? { ...op, resolves: [...(op.resolves ?? []), pending.id] } : op, `${t.turnId}:${actionId}:${version}${ops.length > 1 ? `:${i}` : ""}`);
+        const version = pending || op.kind === "editQuestion" || op.kind === "undo" || actionId.startsWith("dm_") ? before.rev : hash(t.program ?? "");
+        last = commitOp(answer ? { ...op, answer: receipt, resolves: [...(op.resolves ?? []), pending.id] } : op, `${t.turnId}:${actionId}:${version}${ops.length > 1 ? `:${i}` : ""}`);
         if (!last.ok) break;
         // A replayed tap changes nothing, so it adds nothing to what the turn did.
-        if (getMeal().rev !== now.rev) done.push(...doneText(now, ops[i]));
+        if (getMeal().rev !== now.rev) {
+          done.push(...doneText(now, ops[i]));
+          phrases.push(...waiterDidPhrases(now, ops[i]));
+        }
       }
       const after = getMeal();
       if (!last.ok) return { ok: false, problem: last.problem, changed: [] };
@@ -424,8 +461,8 @@ export function tap(actionId: string): Outcome {
       }
       const did = kind === "stage" ? "added" : kind === "replace" || kind === "setQty" || kind === "step" || kind === "remove" ? "changed" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : null;
       const browse = ops.find((op) => op.kind === "browse");
-      writeTurn(t.turnId, t.input, { ...rest, ...(browse ? { focus: browse.taskId } : {}), did }, done);
-      return { ok: true, label: last.label, changed: changedLines(before, after) };
+      writeTurn(t.turnId, t.input, { ...rest, ...(browse ? { focus: browse.taskId } : {}), did, didPhrases: phrases }, done);
+      return { ok: true, label: kind === "editQuestion" || kind === "undo" ? undefined : last.label, changed: changedLines(before, after) };
     }
     case "intent": {
       if (a.intent === "focus" || a.intent === "focusQuestion") {
@@ -453,18 +490,19 @@ export function tap(actionId: string): Outcome {
 
 // ---------- the tray, the menu and the server view ----------
 
-function refresh(did: ViewInput["did"]) {
+function refresh(did: ViewInput["did"], phrases: string[] = []) {
   const t = activeTurn(getMeal());
   const added = t?.facts?.added;
-  if (t) writeTurn(t.turnId, t.input, { ...(inputs.get(t.turnId) ?? {}), addedCard: added?.kind === "added" ? added : undefined, did });
-  else writeTurn(`turn_${uuid()}`, { kind: "tap" }, { did });
+  // As in tap(): accumulated phrases live in inputs and writeTurn re-adds them; pass only the new ones.
+  if (t) writeTurn(t.turnId, t.input, { ...(inputs.get(t.turnId) ?? {}), didPhrases: phrases, addedCard: added?.kind === "added" ? added : undefined, did });
+  else writeTurn(`turn_${uuid()}`, { kind: "tap" }, { did, didPhrases: phrases });
 }
 
 function control(op: OpBody, opId: string, did: ViewInput["did"], expectedVer?: number): Outcome {
   const before = getMeal();
   const r = commit(opFor(op, { opId, at: Date.now(), ...(expectedVer !== undefined ? { expectedVer } : {}) }));
   if (!r.ok) return { ok: false, problem: r.problem, changed: [] };
-  refresh(did);
+  refresh(did, getMeal().rev !== before.rev ? waiterDidPhrases(before, op) : []);
   return { ok: true, label: r.label, changed: changedLines(before, getMeal()) };
 }
 
@@ -484,6 +522,48 @@ export function addFromMenu(dishId: string, audienceIds: string[] = []): Outcome
   return control({ kind: "stage", roundId, lines: [{ lineId: `ln_${uuid()}`, dishId, qty: 1, audienceIds, prep: null, note: null }], source: { kind: "guest" } }, `menu_${uuid()}`, "added");
 }
 
+/** Shell actions are host controls, outside model programs. Never edit a group's or a customised line. */
+export function favouriteLine(m: Meal, dishId: string) {
+  const draft = m.rounds.filter((r) => r.channel === "draft").at(-1);
+  const root = m.audiences.find((a) => a.relation.kind === "root");
+  return m.lines.find((l) => l.roundId === draft?.roundId && l.dishId === dishId && l.status === "proposed" &&
+    !l.prep && !l.note && l.audienceIds.length === 1 && l.audienceIds[0] === root?.id);
+}
+
+export function homeAction(id: string): Outcome {
+  const m = getMeal();
+  if (id === "home_plan") {
+    const existing = m.pending.find((q) => q.kind === "diet_mix" || q.kind === "party_size");
+    if (existing) {
+      if (existing.payload.kind === "diet_mix" && existing.payload.confirmed) {
+        return control({ kind: "editQuestion", question: { ...existing.payload, confirmed: false } }, `edit_${uuid()}`, null);
+      }
+      writeTurn(`turn_${uuid()}`, { kind: "tap" }, { questionId: `q_${sid(existing.id)}` });
+      return { ok: true, changed: [] };
+    }
+    // Tapping Plan a round is the one non-mention route into DietMix: who eats what, then ideas.
+    const turnId = `turn_${uuid()}`;
+    const questionId = `plan_${uuid()}`;
+    const payload = {
+      id: questionId, kind: "diet_mix" as const,
+      rows: (["jain", "vegan"] as const).filter((rule) => m.audiences.some((a) => a.rules.includes(rule))),
+      next: { suggest: true, course: null, spice: null },
+    };
+    const r = commit(opFor({ kind: "askPending", question: {
+      id: questionId, kind: payload.kind, payload, askedTurnId: turnId, createdAt: Date.now(),
+    } }));
+    if (!r.ok) return { ok: false, problem: r.problem, changed: [] };
+    writeTurn(turnId, { kind: "tap" }, { questionId: `q_${sid(questionId)}` });
+    return { ok: true, changed: [] };
+  }
+  for (const { key, dishId } of FAVOURITES) {
+    const line = favouriteLine(m, dishId);
+    if (id === `home_${key}_inc`) return line ? setQty(line.lineId, line.qty + 1, line.ver) : addFromMenu(dishId);
+    if (id === `home_${key}_dec` && line) return setQty(line.lineId, line.qty - 1, line.ver);
+  }
+  return { ok: false, problem: "stale", changed: [] };
+}
+
 /** The proposal's revision: the same proposed lines at the same versions give the same save id. */
 export function saveId(m: Meal, roundId: string): string {
   const ls = m.lines.filter((l) => l.roundId === roundId && l.status === "proposed").map((l) => `${l.lineId}@${l.ver}`).sort().join(",");
@@ -495,8 +575,11 @@ export function send(roundId: string): Outcome {
   const before = getMeal();
   const s = commit(opFor({ kind: "saveRound", roundId }, { opId: saveId(before, roundId), at: Date.now() }));
   if (!s.ok) return { ok: false, problem: s.problem, changed: [] };
+  const phrases = getMeal().rev !== before.rev ? waiterDidPhrases(before, { kind: "saveRound", roundId }) : [];
+  const mid = getMeal();
   const shown = commit(opFor({ kind: "showServer", roundId }, { opId: `show_${roundId}`, at: Date.now() }));
-  refresh("saved");
+  if (shown.ok && getMeal().rev !== mid.rev) phrases.push(...waiterDidPhrases(mid, { kind: "showServer", roundId }));
+  refresh("saved", phrases);
   return { ok: shown.ok, label: shown.ok ? "Shown to your server" : s.label, changed: changedLines(before, getMeal()) };
 }
 

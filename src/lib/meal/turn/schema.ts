@@ -84,6 +84,8 @@ export function changeProblem(c: StageAChange): string | null {
   }
 }
 
+const PICKERS = ["party_size", "spice_level", "budget_picker"] as const;
+
 export const StageAReply = z.object({
   status: z.enum(["ok", "no_speech", "unclear"]),
   transcript: text(600),
@@ -98,7 +100,7 @@ export const StageAReply = z.object({
     .object({ about: text(80).nullable(), claims: z.array(text(120)).max(4) })
     .nullable()
     .transform((c) => (c && c.about && c.claims.length >= 2 ? { about: c.about, claims: c.claims } : null)),
-  next: z.object({ focus: text(60).nullable(), decision: text(80).nullable() }),
+  next: z.object({ focus: text(60).nullable(), decision: text(80).nullable(), ask: z.enum(PICKERS).nullable().optional() }),
 });
 export type StageAReply = z.infer<typeof StageAReply>;
 
@@ -182,8 +184,8 @@ export const STAGE_A_JSON_SCHEMA = {
     next: {
       type: "object",
       additionalProperties: false,
-      required: ["focus", "decision"],
-      properties: { focus: nul("string"), decision: nul("string") },
+      required: ["focus", "decision", "ask"],
+      properties: { focus: nul("string"), decision: nul("string"), ask: strEnum(PICKERS, true) },
     },
   },
 } as const;

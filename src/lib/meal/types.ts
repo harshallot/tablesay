@@ -112,13 +112,16 @@ export interface Turn {
   did?: string[];
 }
 
+export type QuestionComponent = "ChoiceChips" | "PartySize" | "SpiceLevel" | "BudgetPicker";
+export type Answer = { turnId: string; component: QuestionComponent; summary: string };
+
 export type TurnFact =
   | { kind: "added"; taskId: string; lineId: string }
   /** A task-less compare the guest asked for by speech or typing: the host's Best-match verdict (-1 for none) and the turn's prefs it scored against. */
   | { kind: "compare"; dishIds: string[]; best: number; prefs?: { taste?: string; ingredient?: string } }
   /** The guest asked about a dish that is not on the menu: their phrase and the closest real alternatives shown. */
   | { kind: "notOnMenu"; phrase: string; dishIds: string[]; why: string[] }
-  | { kind: "question"; prompt: string }
+  | { kind: "question"; prompt: string; state?: string; selected?: string[]; confirm?: string; mode?: "head" | "table"; adults?: number; kids?: number }
   | { kind: "note"; text: string }
   | { kind: "heard"; transcript: string; items: string[]; source: "voice" | "text" };
 
@@ -147,12 +150,22 @@ export interface StageLine {
   note?: string | null;
 }
 
+export type TaskOp =
+  | { kind: "openTask"; task: Task }
+  | { kind: "decline"; taskId: string }
+  | { kind: "defer"; taskId: string }
+  /** "Show me others" ("different") or "neither": the next page, with the named dishes turned down. Lines stay. */
+  | { kind: "browse"; taskId: string; reject: string[] };
+
 /** The writes. View intents (compare, explain, answer, clarify, review, help) never come here. */
 export type OpBody = {
+  /** One confirmation may also start or update suggestion tasks. One inverse covers the whole answer. */
+  answer?: Answer;
+  taskOps?: TaskOp[];
   /** Resolve these questions only if the write succeeds, in the same undo step. */
   resolves?: string[];
 } & (
-  | { kind: "party"; total: number | null; source: Source }
+  | { kind: "party"; total: number | null; kids?: number; source: Source }
   | { kind: "audience"; audience: Audience }
   | { kind: "constraint"; constraint: Constraint; remove?: boolean }
   | { kind: "stage"; roundId: string; roundTitle?: string; lines: StageLine[]; source: Source; confirmedQty?: boolean; fulfils?: string }
@@ -160,21 +173,18 @@ export type OpBody = {
   | { kind: "step"; lineId: string; delta: number }
   | { kind: "remove"; lineId: string }
   | { kind: "replace"; lineId: string; with: StageLine; source: Source }
+  | { kind: "editQuestion"; question: Question }
+  | TaskOp
   | { kind: "askPending"; question: PendingQuestion }
   | { kind: "resolvePending"; id: string }
-  | { kind: "openTask"; task: Task }
   /** Display bookkeeping only. Switching focus must not consume the guest's next Undo. */
   | { kind: "showTask"; taskId: string; page: number; ids: string[] }
   | { kind: "updatePrefs"; taskId: string; prefs: { taste?: string; ingredient?: string } }
-  | { kind: "decline"; taskId: string }
-  | { kind: "defer"; taskId: string }
-  /** "Show me others" ("different") or "neither": the next page, with the named dishes turned down. Lines stay. */
-  | { kind: "browse"; taskId: string; reject: string[] }
   | { kind: "saveRound"; roundId: string }
   | { kind: "showServer"; roundId: string }
   | { kind: "serverConfirm"; roundId: string; by: typeof STAFF_APPROVED; reviewedStamp: string; at: number }
   | { kind: "releaseHold"; holdId: string; by: typeof STAFF_APPROVED; reviewedStamp: string; at: number }
-  | { kind: "undo"; roundId?: string }
+  | { kind: "undo"; roundId?: string; answerId?: string }
   | { kind: "restore"; entries: RestoreEntry[] }
   /** Appends a turn (or replaces one with the same id) and folds the others. Keeps the last 20. Not undoable. */
   | { kind: "turn"; turn: Turn }
@@ -243,7 +253,7 @@ export interface Meal {
   /** The last 300 ops: a replay with the same id returns the stored result; a different payload is a conflict. */
   ops: Record<string, { hash: string; result: OpResult }>;
   /** The last 30 inverses, persisted, so Undo works after a reload. */
-  undo: { opId: string; inverse: Op; label: string; roundId?: string }[];
+  undo: { opId: string; inverse: Op; label: string; roundId?: string; answer?: Answer }[];
   /** Plates of an imported Preview 2 line the table said it had already ordered with the server, by lineId. */
   placedCounts?: Record<string, number>;
 }

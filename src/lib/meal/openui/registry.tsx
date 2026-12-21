@@ -1,5 +1,5 @@
 "use client";
-// The tablesay@2 library for the phone. Each adapter is a thin component: its props are references and choices
+// The tablesay@3 library for the phone. Each adapter is a thin component: its props are references and choices
 // only, and it reads names, prices, counts, diet marks and photos from the meal (useMeal) and the menu. Every
 // button goes through @Do and the dispatcher; an adapter never writes anything itself.
 import { createLibrary, defineAction, defineComponent, useRenderNode, useTriggerAction } from "@openuidev/react-lang";
@@ -16,6 +16,7 @@ import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFo
 import { dietCounts } from "../dietmix";
 import { holdCovers } from "../policy";
 import { WaiterVoiceFace, type VoiceControls } from "./WaiterVoice";
+import { QuestionFace, type QuestionOption } from "./Elicitation";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -107,29 +108,46 @@ const WaiterVoice = defineComponent({
   },
 });
 
-const ChoiceChips = defineComponent({
-  name: "ChoiceChips",
-  description: D.ChoiceChips,
-  props: ChoiceChipsProps,
-  component: function ChoiceChipsView({ props }) {
-    const t = useTurn();
-    const f = t?.turn.facts?.[props.questionId];
-    if (!f) return null;
-    return (
-      <section className="v4-question" aria-label={f.kind === "heard" ? "What I heard" : "A question"}>
-        {f.kind === "question" && <p className="v4-prompt">{f.prompt}</p>}
-        {f.kind === "heard" && (
-          <>
-            <p className="v4-prompt">What I heard{f.source === "voice" ? "" : " in what you typed"}:</p>
-            <p className="v4-transcript">“{f.transcript}”</p>
-            <ul className="v4-heard">{f.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
-          </>
-        )}
-        <div className="v4-chips">{props.optionIds.map((id, i) => <OptionButton key={id} id={id} primary={i === 0} />)}</div>
-      </section>
-    );
-  },
-});
+function questionControl(name: "ChoiceChips" | "PartySize" | "SpiceLevel" | "BudgetPicker", className: string) {
+  return defineComponent({
+    name, description: D[name], props: ChoiceChipsProps.clone(),
+    component: function QuestionView({ props }) {
+      const t = useTurn();
+      const trigger = useTriggerAction();
+      const f = t?.turn.facts?.[props.questionId];
+      if (!t || !f) return null;
+      if (f.kind === "heard") return (
+        <section className="v4-question" data-state="heard" aria-label="What I heard">
+          <p className="v4-prompt">What I heard{f.source === "voice" ? "" : " in what you typed"}:</p>
+          <p className="v4-transcript">“{f.transcript}”</p>
+          <ul className="v4-heard">{f.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <div className="v4-chips">{props.optionIds.map((id, i) => <OptionButton key={id} id={id} primary={i === 0} />)}</div>
+        </section>
+      );
+      if (f.kind !== "question") return null;
+      const options: QuestionOption[] = [];
+      for (const id of props.optionIds) {
+        const action = t.turn.actionMap[id];
+        if (!action || !("label" in action)) continue;
+        const confirm = f.confirm === id;
+        const toggle = action.kind === "op" && action.op.kind === "editQuestion" && name !== "PartySize";
+        options.push({
+          id,
+          label: confirm && name === "ChoiceChips" ? "Done" : action.label ?? "Choose",
+          state: confirm ? "confirm" : f.state === "confirmed" ? "change" : f.selected?.includes(id) ? "selected" : "available",
+          pressed: toggle ? f.selected?.includes(id) : undefined,
+        });
+      }
+      return <QuestionFace name={name} className={className} fact={f} options={options}
+        onPick={(id) => trigger(options.find((o) => o.id === id)?.label ?? "Choose", undefined, plan(id) as never)} />;
+    },
+  });
+}
+
+const ChoiceChips = questionControl("ChoiceChips", "choice-chips");
+const PartySize = questionControl("PartySize", "party-size");
+const SpiceLevel = questionControl("SpiceLevel", "spice-level");
+const BudgetPicker = questionControl("BudgetPicker", "budget-picker");
 
 const OpenTasks = defineComponent({
   name: "OpenTasks",
@@ -327,7 +345,7 @@ const OrderTray = defineComponent({
   },
 });
 
-const sections = [StatusNotice, WaiterVoice, ChoiceChips, OpenTasks, DietMix, DishCompare, DishExplainer, OrderTray];
+const sections = [StatusNotice, WaiterVoice, ChoiceChips, PartySize, SpiceLevel, BudgetPicker, OpenTasks, DietMix, DishCompare, DishExplainer, OrderTray];
 const Section = z.union(sections.map((c) => c.ref) as unknown as [z.ZodTypeAny, z.ZodTypeAny, ...z.ZodTypeAny[]]);
 
 const TurnView = defineComponent({
