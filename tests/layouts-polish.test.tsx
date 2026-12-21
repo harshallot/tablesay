@@ -45,6 +45,13 @@ function mealWithTurns(count: number, input: Meal["turns"][number]["input"] = { 
   return meal;
 }
 
+test("D1 Menu home and the turn stack use distinct keys when the saved meal replaces the server meal", () => {
+  const shell = readFileSync("src/app/v4/_shell/Shell.tsx", "utf8");
+  const keys = [...shell.matchAll(/<(?:MenuHome|TurnStack)\s+key=\{(.+?)\}\s/g)].map((match) => match[1]);
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0], keys[1], "A shared key leaves a duplicate Menu home after hydration");
+});
+
 test("D1 long history: every answered turn folds, only the latest stays active", () => {
   const meal = mealWithTurns(12);
   const rows = foldedRows(meal);

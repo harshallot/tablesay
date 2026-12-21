@@ -187,7 +187,7 @@ export function Shell() {
             state={recording ? "listening" : busy ? "thinking" : "idle"}
             focusInput={() => input.current?.focus()}
             onPlan={() => { after(homeAction("home_plan")); latest.current?.scrollIntoView({ block: "start" }); }} />
-          <TurnStack key={meal.mealId} rows={folded} disabled={busy || recording}
+          <TurnStack key={`turns-${meal.mealId}`} rows={folded} disabled={busy || recording}
             onSend={(value, id) => void submit({ text: value }, id)} />
           <div ref={latest} className="latest-turn" />
           {wait ? (
