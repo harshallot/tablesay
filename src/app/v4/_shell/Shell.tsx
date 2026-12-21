@@ -26,6 +26,7 @@ import "./shell.css";
 import "./compare-explainer.css";
 import "./status-dietmix.css";
 import "./elicitation.css";
+import "./layouts.css";
 
 const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 
