@@ -14,7 +14,8 @@ import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
 import { eligible } from "@/lib/meal/policy";
 import { MiniTray, OrderReceipt, type TrayMode } from "@/lib/meal/openui/OrderTray";
 import { VoiceStrip, WaiterVoiceFace, type VoiceControls } from "@/lib/meal/openui/WaiterVoice";
-import { foldedSummary } from "@/lib/meal/project";
+import { foldedRows, TurnStack } from "./TurnStack";
+import { BottomSheet } from "./BottomSheet";
 import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
@@ -28,7 +29,7 @@ import "./elicitation.css";
 
 const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 
-type Sheet = { kind: "none" } | { kind: "menu"; taskId?: string; all?: boolean } | { kind: "tray" };
+type Sheet = { kind: "none" } | { kind: "browse" } | { kind: "menu"; taskId?: string; all?: boolean } | { kind: "tray" };
 type Wait = { started: number; text: string | null; ctrl: AbortController; ack?: string | null } | null;
 
 export function Shell() {
@@ -109,15 +110,14 @@ export function Shell() {
   }, [after]);
 
   // ---------- language ----------
-  const submit = useCallback(async (said: { text: string } | { audio: Blob }) => {
+  const submit = useCallback(async (said: { text: string } | { audio: Blob }, correction = corrects) => {
     if (wait) return;
     const ctrl = new AbortController();
     setWait({ started: Date.now(), text: "text" in said ? said.text : null, ctrl });
-    const was = corrects;
     setText("");
     setCorrects(undefined);
     try {
-      await sendTurn(said, { signal: ctrl.signal, correctsTurnId: was, onAck: (ack) => setWait((w) => (w ? { ...w, ack } : w)) });
+      await sendTurn(said, { signal: ctrl.signal, correctsTurnId: correction, onAck: (ack) => setWait((w) => (w ? { ...w, ack } : w)) });
     } finally {
       setWait(null);
     }
@@ -159,14 +159,17 @@ export function Shell() {
     return () => clearTimeout(id);
   }, [pulse]);
 
-  // A folded turn that said nothing and changed nothing (the welcome, a look at a dish) leaves no line.
-  const folded = turns.filter((t) => t.status === "folded" && (t.input.text || t.input.kind === "voice" || foldedSummary(meal, t.turnId) !== "No changes"));
+  const folded = foldedRows(meal);
+  const trayState = sheet.kind === "tray" ? "expanded" : meal.lines.length ? "docked" : "empty";
 
   const firstTurn = active?.input.kind === "tap" && !folded.length && !pinned && !meal.lines.length &&
     !meal.tasks.length && !meal.party.total && !meal.constraints.length && !meal.pending.length;
 
   return (
-    <main className={`app v4-app v4-shell ${varela.variable}`} style={dockHeightStyle(dockHeight) as CSSProperties}>
+    <main className={`app v4-app v4-shell ${varela.variable}`} data-sheet={sheet.kind === "none" ? "closed" : sheet.kind} style={dockHeightStyle(dockHeight) as CSSProperties}>
+      {(folded.length > 0 || pinned) && (
+        <div className="v4-pinned" data-state="pinned"><b>Earlier in this order</b> {pinned}</div>
+      )}
       <div ref={feed} className="v4-scroll">
         <header className="masthead">
           <div className="wordmark">Tablesay</div>
@@ -178,20 +181,13 @@ export function Shell() {
 
         <section className="v4-feed" aria-label="Your order so far">
           <MenuHome key={meal.mealId} meal={meal} after={after}
+            browse={sheet.kind === "browse"} setBrowse={(open) => setSheet({ kind: open ? "browse" : "none" })}
             voice={{ ...voice, dock: firstTurn && showTurn ? voiceDock : null }}
             state={recording ? "listening" : busy ? "thinking" : "idle"}
             focusInput={() => input.current?.focus()}
             onPlan={() => { after(homeAction("home_plan")); latest.current?.scrollIntoView({ block: "start" }); }} />
-          {pinned && <p className="v4-pinned"><b>Earlier in this order</b> {pinned}</p>}
-          {folded.map((t) => (
-            <div key={`${meal.mealId}:${t.turnId}`} className="v4-folded">
-              <span className="v4-said">{t.input.text ? `“${t.input.text}”` : t.input.kind === "voice" ? "Voice note" : "Tap"}</span>
-              <span className="v4-summary">{foldedSummary(meal, t.turnId)}</span>
-              {t.input.text && (
-                <button type="button" className="link" onClick={() => { setText(t.input.text!); setCorrects(t.turnId); input.current?.focus(); }}>Edit</button>
-              )}
-            </div>
-          ))}
+          <TurnStack key={meal.mealId} rows={folded} disabled={busy || recording}
+            onSend={(value, id) => void submit({ text: value }, id)} />
           <div ref={latest} className="latest-turn" />
           {wait ? (
             <Bridge voice={voice} meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />
@@ -203,7 +199,7 @@ export function Shell() {
             </div>
           ) : firstTurn && showTurn ? null : active?.program ? (
             <TurnContext.Provider value={{ turn: active, voice, firstTurn, trayDock, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
-              <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
+              <div className="v4-active" data-state={active.facts?.interrupt ? "interrupted" : "active"} key={`${meal.mealId}:${active.turnId}`}>
                 <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />
               </div>
             </TurnContext.Provider>
@@ -247,7 +243,7 @@ export function Shell() {
       </form>
       {corrects && <p className="v4-note small">Editing what you said. Send to replace it.</p>}
 
-      <div className="ot-dock" data-open={meal.lines.length > 0}>
+      <div className="ot-dock" data-state={trayState} data-open={meal.lines.length > 0}>
         <div className="ot-viewport">
           <div ref={setTrayDock} />
           {(!showTurn || !active.actionMap.tray) && (
@@ -334,24 +330,22 @@ function MenuSheet({ meal, taskId, all, onAll, onClose, onAdd }: { meal: Meal; t
   const aud = task && !all ? task.audienceIds : [];
   const dishes = MENU.filter((d) => d.available && (!aud.length || eligible(d, aud, meal, { purpose: "suggest" }).ok));
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet full v4-sheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
-        <div className="v4-sheet-head">
-          <h2>{aud.length ? `Menu for ${audiencesLabel(meal, aud)}` : "Menu"}</h2>
-          <button type="button" className="secondary" onClick={onClose}>Close</button>
-        </div>
-        {aud.length > 0 && <button type="button" className="link" onClick={onAll}>Show everything</button>}
-        <ul className="v4-menu">
-          {dishes.map((d) => (
-            <li key={d.id}>
-              <span className="v4-name"><DietMark dish={d} /> {d.name} <Heat dish={d} /></span>
-              <span className="price">{formatPaise(toPaise(d.price))}</span>
-              <button type="button" className="add-btn" aria-label={`Add ${d.name}`} onClick={() => onAdd(d.id, aud)}>+</button>
-            </li>
-          ))}
-        </ul>
+    <BottomSheet kind="menu" onClose={onClose}>
+      <div className="v4-sheet-head">
+        <h2>{aud.length ? `Menu for ${audiencesLabel(meal, aud)}` : "Menu"}</h2>
+        <button type="button" className="secondary" onClick={onClose}>Close</button>
       </div>
-    </div>
+      {aud.length > 0 && <button type="button" className="link" onClick={onAll}>Show everything</button>}
+      <ul className="v4-menu">
+        {dishes.map((d) => (
+          <li key={d.id}>
+            <span className="v4-name"><DietMark dish={d} /> {d.name} <Heat dish={d} /></span>
+            <span className="price">{formatPaise(toPaise(d.price))}</span>
+            <button type="button" className="add-btn" aria-label={`Add ${d.name}`} onClick={() => onAdd(d.id, aud)}>+</button>
+          </li>
+        ))}
+      </ul>
+    </BottomSheet>
   );
 }
 
@@ -364,14 +358,8 @@ function TraySheet({ meal, glow, message, onClose, onResult }: {
   const [mode, setMode] = useState<TrayMode>("view");
   const lastChange = meal.undo.at(-1);
   const locked = meal.rounds.some((r) => r.roundId === lastChange?.roundId && r.channel !== "draft");
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
   return (
-    <dialog className="sheet full ot-sheet" ref={dialog} aria-label="Your order" onCancel={onClose}>
+    <BottomSheet kind="tray" onClose={onClose}>
       <div className="ot-tools">
         <button type="button" onClick={onClose}>Close</button>
         {lastChange && !locked && <button type="button" onClick={() => onResult(undo(), false)}>Undo</button>}
@@ -382,6 +370,6 @@ function TraySheet({ meal, glow, message, onClose, onResult }: {
         onSend={(id) => { setMode("view"); onResult(send(id), false); }}
       />
       {message && <p role="status" className="ot-message">{message}</p>}
-    </dialog>
+    </BottomSheet>
   );
 }
