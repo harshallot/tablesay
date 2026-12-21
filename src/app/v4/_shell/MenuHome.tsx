@@ -6,6 +6,7 @@ import { eligible } from "@/lib/meal/policy";
 import { WaiterVoiceFace, type VoiceControls } from "@/lib/meal/openui/WaiterVoice";
 import type { Meal } from "@/lib/meal/types";
 import { createTablesayPad } from "@/lib/pad/notepad";
+import { BottomSheet } from "./BottomSheet";
 import { padEnergy } from "./useRecorder";
 
 const cover = createTablesayPad().idle(0);
@@ -16,12 +17,12 @@ const filters = [
   { id: "under_200", label: "Under ₹200", matches: (d: Dish) => d.price < 200 },
 ];
 
-export function MenuHome({ meal, voice, state, focusInput, after, onPlan }: {
+export function MenuHome({ meal, voice, state, focusInput, after, onPlan, browse = false, setBrowse }: {
   meal: Meal; voice: VoiceControls; state: "idle" | "listening" | "thinking";
+  browse?: boolean; setBrowse?: (open: boolean) => void;
   focusInput: () => void; after: (o: Outcome) => void; onPlan: () => void;
 }) {
   const [active, setActive] = useState<string[]>([]);
-  const [browse, setBrowse] = useState(false);
   const padButton = useRef<HTMLButtonElement>(null);
   const pad = useRef<ReturnType<typeof createTablesayPad> | null>(null);
   pad.current ??= createTablesayPad();
@@ -64,6 +65,18 @@ export function MenuHome({ meal, voice, state, focusInput, after, onPlan }: {
   const matches = (d: Dish) => eligible(d, [], meal, { purpose: "suggest" }).ok &&
     filters.every((f) => !active.includes(f.id) || f.matches(d));
   const dishes = browse ? MENU.filter(matches) : [];
+  const filterButtons = (
+    <div className="home-filters">
+      {filters.map(({ id, label }) => {
+        const on = active.includes(id);
+        return <button type="button" key={id} data-action={`home_filter_${id}`} data-state={on ? "selected" : "available"}
+          aria-pressed={on} onClick={() => {
+            setActive(on ? active.filter((key) => key !== id) : [...active, id]);
+            setBrowse?.(true);
+          }}>{label}</button>;
+      })}
+    </div>
+  );
   return (
     <section className="menu-home" data-state={state} aria-label="Menu home">
       <div className="home-hero">
@@ -78,16 +91,7 @@ export function MenuHome({ meal, voice, state, focusInput, after, onPlan }: {
         <WaiterVoiceFace {...voice} state="idle" message="Hello! I'm Tablesay. Tell me who is eating and what you feel like." />
       </div>
       <button type="button" className="home-plan" data-action="home_plan" onClick={onPlan}>Plan a round</button>
-      <div className="home-filters">
-        {filters.map(({ id, label }) => {
-          const on = active.includes(id);
-          return <button type="button" key={id} data-action={`home_filter_${id}`} data-state={on ? "selected" : "available"}
-            aria-pressed={on} onClick={() => {
-              setActive(on ? active.filter((key) => key !== id) : [...active, id]);
-              setBrowse(true);
-            }}>{label}</button>;
-        })}
-      </div>
+      {filterButtons}
       <ul className="home-favourites" aria-label="Favourites">
         {FAVOURITES.map(({ key, dishId }) => {
           const d = DISH_BY_ID[dishId];
@@ -103,15 +107,22 @@ export function MenuHome({ meal, voice, state, focusInput, after, onPlan }: {
           </li>;
         })}
       </ul>
-      <button type="button" className="home-browse-btn" data-action="home_browse" aria-expanded={browse} onClick={() => setBrowse(!browse)}>
+      <button type="button" className="home-browse-btn" data-action="home_browse" aria-expanded={browse} aria-haspopup="dialog" onClick={() => setBrowse?.(!browse)}>
         {browse ? "Close menu" : "Browse menu"}
       </button>
-      {browse && <ul className="home-browse" data-state={dishes.length ? "results" : "empty"}>
-        {!dishes.length && <li>No dishes match these filters.</li>}
-        {dishes.map((d) => <li key={d.id}><span className="home-browse-name">{d.name} · ₹{d.price}</span>
-          <button type="button" data-action={`home_add_${d.id}`} aria-label={`Add ${d.name}`} onClick={() => after(addFromMenu(d.id))}>Add</button>
-        </li>)}
-      </ul>}
+      {browse && <BottomSheet kind="menu" onClose={() => setBrowse?.(false)}>
+        <div className="v4-sheet-head">
+          <h2>Menu</h2>
+          <button type="button" onClick={() => setBrowse?.(false)}>Close</button>
+        </div>
+        {filterButtons}
+        <ul className="home-browse" data-state={dishes.length ? "results" : "empty"}>
+          {!dishes.length && <li>No dishes match these filters.</li>}
+          {dishes.map((d) => <li key={d.id}><span className="home-browse-name">{d.name} · ₹{d.price}</span>
+            <button type="button" data-action={`home_add_${d.id}`} aria-label={`Add ${d.name}`} onClick={() => after(addFromMenu(d.id))}>Add</button>
+          </li>)}
+        </ul>
+      </BottomSheet>}
     </section>
   );
 }

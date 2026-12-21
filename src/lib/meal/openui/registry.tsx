@@ -158,7 +158,9 @@ const OpenTasks = defineComponent({
     return (
       <nav className="v4-chips v4-open-tasks" aria-label="Other requests">
         {props.items.map(({ label, actionId }) => (
-          <button key={JSON.stringify(actionId)} type="button" className="v4-chip" onClick={() => trigger(label, undefined, actionId as never)}>
+          <button key={JSON.stringify(actionId)} type="button" className="v4-chip"
+            data-state={label.startsWith("Back to ") ? "resume" : "available"}
+            onClick={() => trigger(label, undefined, actionId as never)}>
             {label}
           </button>
         ))}

@@ -116,6 +116,7 @@ export type QuestionComponent = "ChoiceChips" | "PartySize" | "SpiceLevel" | "Bu
 export type Answer = { turnId: string; component: QuestionComponent; summary: string };
 
 export type TurnFact =
+  | { kind: "interrupt"; taskId: string }
   | { kind: "added"; taskId: string; lineId: string }
   /** A task-less compare the guest asked for by speech or typing: the host's Best-match verdict (-1 for none) and the turn's prefs it scored against. */
   | { kind: "compare"; dishIds: string[]; best: number; prefs?: { taste?: string; ingredient?: string } }

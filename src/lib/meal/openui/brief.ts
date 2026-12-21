@@ -110,7 +110,20 @@ const PROBLEM: Record<string, string> = {
   unknown_dish: "isn't on the menu for", price: "has a price we couldn't check for",
 };
 
-function taskFocus(open: Task[], x: ViewInput): string | null {
+/** Only step back an unfinished decision. A refinement of that request keeps its cards. */
+function interruptedTask(open: Task[], x: ViewInput) {
+  const previous = x.meal.turns.find((turn) => turn.status === "active");
+  if (!previous || previous.facts?.added || x.response && x.response.status !== "ok") return;
+  const saved = previous.facts?.interrupt;
+  const same = previous.turnId === x.turnId;
+  const prior = !same && previous.focus ? previous.focus : saved?.kind === "interrupt" ? saved.taskId : undefined;
+  if (!prior || !open.some((task) => task.id === prior) || x.focus === prior || x.compare?.taskId === prior) return;
+  if (!same && !x.response && !x.explain?.length && !x.compare && !x.meal.pending.some((q) => q.askedTurnId === x.turnId)) return;
+  const touched = x.response?.changes.some(({ op }) => "taskId" in op && op.taskId === prior);
+  return touched ? undefined : prior;
+}
+
+function taskFocus(open: Task[], x: ViewInput, interrupted?: string): string | null {
   const available = (id?: string | null) => open.some((t) => t.id === id);
   const previous = x.meal.turns.find((t) => t.status === "active");
   const explicit = x.compare?.taskId ?? x.focus;
@@ -127,6 +140,8 @@ function taskFocus(open: Task[], x: ViewInput): string | null {
     const id = op.kind === "openTask" ? op.task.id : op.kind === "browse" || op.kind === "updatePrefs" ? op.taskId : null;
     if (available(id)) return id;
   }
+  // A standalone answer or explainer has no new task. Don't expand an unrelated one behind it.
+  if (interrupted) return null;
   if (previous?.facts?.added?.kind === "added" && previous.focus && available(previous.focus)) return previous.focus;
   return open.at(-1)?.id ?? null;
 }
@@ -384,7 +399,9 @@ export function buildView(x: ViewInput): View {
   const lineAdded = added && m.lines.find((l) => l.lineId === added.lineId && l.status === "proposed");
   if (lineAdded && m.rounds.some((r) => r.roundId === lineAdded.roundId && r.channel === "draft") &&
       m.tasks.some((t) => t.id === added.taskId && t.status === "fulfilled")) facts.added = added;
-  const focus = added && open.some((t) => t.id === added.taskId) ? added.taskId : taskFocus(open, x);
+  const back = interruptedTask(open, x);
+  const focus = added && open.some((t) => t.id === added.taskId) ? added.taskId : taskFocus(open, x, back);
+  if (back && back !== focus) facts.interrupt = { kind: "interrupt", taskId: back };
   for (const t of open) {
     // What the guests asked for ("something crispy") comes first; every dish still has to suit the group.
     const pool = candidates(m, t.id);
@@ -397,8 +414,10 @@ export function buildView(x: ViewInput): View {
     if (facts.added || t.id !== focus) {
       // Only cards actually displayed count as shown, can be chosen or can be rejected.
       const next = t.id === focus;
-      const label = next ? `Next: ${taskSummary(m, t)} →` : taskSummary(m, t, visible.length);
-      summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label }, next);
+      const resume = !next && back === t.id;
+      const label = resume ? `Back to ${taskSummary(m, t)}`
+        : next ? `Next: ${taskSummary(m, t)} →` : taskSummary(m, t, visible.length);
+      summary(`f_${sid(t.id)}`, { kind: "intent", intent: "focus", taskId: t.id, label }, resume || next);
       tasks.push({ taskId: t.id, collapsed: true, purpose: t.purpose, eligible: pool, scores, visible: [], offer: [], compare: null, options: [], pending: ran });
       continue;
     }
@@ -602,7 +621,7 @@ function audiencePeople(m: Meal, ids: string[]): number | null {
 function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes: Brief["notes"], phrases: string[]): { line: string; note: boolean } {
   const sentence = phrases.length ? waiterDidSentence(phrases) : null;
   const safe = sentence ? lintSafeSentence(sentence) : null;
-  const ideas = tasks.some((t) => !t.pending);
+  const ideas = tasks.some((t) => !t.collapsed && !t.pending);
   const suffix = nQuestions ? "One thing to check." : ideas ? (tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.") : "";
   if (x.heard && x.heard.changes.length) return { line: "Here's what I heard. Does that look right?", note: !!sentence };
   const missed = notes.some((n) => n.reason === "error") ? "Sorry, that didn't go through."
