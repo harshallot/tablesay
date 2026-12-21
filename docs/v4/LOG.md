@@ -398,3 +398,9 @@ Known gaps:
 - D4 shows the dish explanation or comparison before Back. Menu home collapses after the first request, the header restores it, mic bars move only while listening and Undo overlays the tray.
 - Clear spoken turns act directly with the guest’s words above the waiter line. Voice review covers allergy or diet changes, five or more additions, unresolved dishes and the new Stage A unclear flag. Typed requests keep ordinary clarification questions.
 - Lint, 531 tests, both builds and 56 local production checks at 375 × 812 passed, including D1 and both acceptance turns. The local model provider was disabled, so the checks used scripted Stage A replies and a simulated microphone.
+
+## 21 Dec 2026 · PR #27 · Keep the conversation moving after a group headcount
+
+- A new group size on its own opens “Who eats what?” under the waiter’s acknowledgement. Done opens ideas for each group. Skip opens table ideas without assuming a split. Undo removes the headcount and its prompt together. Corrections, open decisions and direct requests keep their existing flow.
+- Lint, all 534 tests and both builds passed. All 60 local production checks at 375 × 812 passed with scripted Stage A and a simulated microphone, including both acceptance turns.
+- On the Vercel preview at 375 × 812, typed “We are eight people.” with live Stage A. Tested Skip and a 5 veg / 3 non-veg split with No mushroom and Peanut followed by Done. Both showed three cards and let the guest add a dish with only one turn request.

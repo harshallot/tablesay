@@ -166,7 +166,7 @@ export type OpBody = {
   /** Resolve these questions only if the write succeeds, in the same undo step. */
   resolves?: string[];
 } & (
-  | { kind: "party"; total: number | null; kids?: number; source: Source }
+  | { kind: "party"; total: number | null; kids?: number; source: Source; followUp?: PendingQuestion }
   | { kind: "audience"; audience: Audience }
   | { kind: "constraint"; constraint: Constraint; remove?: boolean }
   | { kind: "stage"; roundId: string; roundTitle?: string; lines: StageLine[]; source: Source; confirmedQty?: boolean; fulfils?: string }
