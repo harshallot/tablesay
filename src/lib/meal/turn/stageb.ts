@@ -27,7 +27,7 @@ export const STAGE_B_FIELDS = [
   "When the brief's compare is not null, also write compare = DishCompare(\"\", [dishIds as given], @Do(choose[0]), @Do(choose[1])) and include compare in the root sections.",
   "When the brief's notOnMenu is not null, the guest asked about a dish that is not on the menu: also write missing = DietMix(\"\", [one DishCard(\"\", dishId, \"compact\", @Do(choose[i])) per dishId as given, named d__<dishId with every - written as _>], []) and include missing in the root sections. The host writes the not-on-menu note itself.",
   "For each offer use card as the statement name, dishId as supplied and @Do with the choose id. Never wrap @Do in Action or an object.",
-  "Write only the root, the focused section, its cards and a DishExplainer for each id in explain. The host adds the question, OpenTasks, holds, notes and tray.",
+  "Write only the root, the focused section, its cards and a DishExplainer for each id in explain. The host adds ChoiceChips, PartySize, SpiceLevel, BudgetPicker, OpenTasks, holds, notes and tray.",
   "When dietMix is not null, the host is asking who eats what and writes that editor itself: do not write a DietMix for it and do not invent counts or diets.",
   "Example format (replace all ids from the brief):",
   'root = Turn("Here is an idea for you.", [t_task_a])',
@@ -44,7 +44,7 @@ const OfferDish = z.object({
   choose: id,
 });
 export const ModelBrief = z.object({
-  question: z.object({ id, options: z.array(id).max(64) }).nullable(),
+  question: z.object({ id, component: z.enum(["ChoiceChips", "PartySize", "SpiceLevel", "BudgetPicker"]).optional(), options: z.array(id).max(64) }).nullable(),
   tasks: z
     .array(
       z.object({

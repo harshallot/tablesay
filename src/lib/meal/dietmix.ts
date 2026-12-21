@@ -14,7 +14,7 @@ export interface DietNext {
   taste?: string;
   ingredient?: string;
   /** "ask" when spice was mentioned without a level; a level when it was specific; null otherwise. */
-  spice: "ask" | "mild" | "medium" | "hot" | null;
+  spice: "ask" | "none" | "mild" | "medium" | "hot" | null;
 }
 
 export const DIET_IDS: Record<DietRowKey, string> = {
@@ -166,12 +166,12 @@ export function allergyToggleOps(value: string, constraints: Constraint[], sourc
   }));
 }
 
-export function heatOp(level: "mild" | "medium" | "hot", source: Source): OpBody {
+export function heatOp(level: Exclude<DietNext["spice"], "ask" | null>, source: Source, audienceId?: string): OpBody {
   return {
     kind: "constraint",
     constraint: {
-      id: "con_heat_dietmix",
-      subject: "meal",
+      id: audienceId ? `con_heat_${audienceId}` : "con_heat_dietmix",
+      subject: audienceId ? { audienceId } : "meal",
       type: "heat",
       value: level,
       strength: "restriction",
@@ -196,7 +196,7 @@ export function suggestionFor(next: DietNext, id: string, audienceId: string): E
 }
 
 /** One suggestion task per side of the table that has people on it. */
-export function dietTaskOps(counts: DietCounts, next: DietNext, idPrefix: string): OpBody[] {
+export function dietTaskOps(counts: DietCounts, next: DietNext, idPrefix: string): ReturnType<typeof suggestionFor>[] {
   return (["veg", "nonveg"] as const)
     .filter((key) => counts[key])
     .map((key) => suggestionFor(next, `${idPrefix}_${key}`, DIET_IDS[key]));

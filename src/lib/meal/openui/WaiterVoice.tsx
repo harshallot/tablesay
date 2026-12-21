@@ -103,8 +103,8 @@ export function WaiterVoiceFace({ state, message, transcript, onMic, onSuggestio
         <div className="wv-examples">
           <div className="wv-caption">{missed ? "Or tap one of these" : "You can say things like"}</div>
           <div className="wv-phrases">
-            {examples.map((example) => (
-              <button key={example} type="button" onClick={() => onSuggestion(example)}>“{example}”</button>
+            {examples.map((example, i) => (
+              <button key={example} data-action={`home_hint_${i}`} type="button" onClick={() => onSuggestion(example)}>“{example}”</button>
             ))}
           </div>
         </div>

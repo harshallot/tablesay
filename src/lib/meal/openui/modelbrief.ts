@@ -9,7 +9,7 @@ import { cardName, chooseId, sectionName, type Brief } from "./brief";
 import { hostParts } from "./compose";
 import { tablesaySchema } from "./schema";
 
-const HOST_TYPES = new Set(["StatusNotice", "WaiterVoice", "ChoiceChips", "OrderTray"]);
+const HOST_TYPES = new Set(["StatusNotice", "WaiterVoice", "ChoiceChips", "PartySize", "SpiceLevel", "BudgetPicker", "OrderTray"]);
 const MODEL_TYPES = new Set(["DietMix", "DishCompare", "DishExplainer", "OpenTasks"]);
 
 /** The phone owns navigation and dish facts. Only send ids for the current decision. */

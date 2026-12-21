@@ -2,13 +2,14 @@
 // the ones on screen, questions with host-issued options, holds, notes, and every action a tap may take. The
 // composer writes a program from this; a model's program (phase 4) is checked against it. Pure: nothing writes.
 import { DISH_BY_ID, MENU } from "../../../data/menu";
+import { componentFor, picker } from "../elicitation";
 import { lintText } from "./spec";
 import { candidates } from "../project";
 import { alternativeWhy, audienceRules, checkQty, eligible, holdCovers, isOtherGroup, matchScore, notOnMenuLine, resolvePhrase } from "../policy";
 import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
-import type { Audience, BoundAction, Meal, OpBody, Source, Task, TurnFact } from "../types";
+import type { Audience, BoundAction, Meal, OpBody, QuestionComponent, Source, Task, TaskOp, TurnFact } from "../types";
 import { ALLERGY_OPTIONS, AVOID_OPTIONS, avoidOp, avoids, suggestionFor, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
 
 /** Statement and option ids must be plain identifiers. */
@@ -47,7 +48,7 @@ export interface Brief {
   openTasks: { label: string; actionId: string }[];
   holds: string[];
   notes: { id: string; reason: NoteReason }[];
-  questions: { id: string; options: string[] }[];
+  questions: { id: string; component?: QuestionComponent; options: string[] }[];
   tasks: BriefTask[];
   /** A compare with no task behind it (asked by speech or typing): exactly these two, the host's Best-match index (-1 for none), and the pick option ids. */
   compare: { dishIds: [string, string]; best: number; options: [string, string] } | null;
@@ -254,6 +255,16 @@ export function buildView(x: ViewInput): View {
   for (const q of [...pending.map((p) => p.payload), ...(r?.questions ?? [])]) {
     const qid = `q_${sid(q.id)}`;
     switch (q.kind) {
+      case "party_size":
+      case "budget_picker":
+      case "spice_level": {
+        if (q.kind === "budget_picker" && !m.party.total && pending.some((p) => p.kind === "party_size" || p.kind === "diet_mix")) break;
+        const { fact, options } = picker(m, q, qid, guest);
+        labels.set(qid, fact.prompt);
+        facts[qid] = fact;
+        questions.push({ id: qid, component: componentFor(q.kind), options: options.map(([k, a]) => issue(k, a)) });
+        break;
+      }
       case "which_dish":
         ask(qid, `Which ${q.phrase} did you mean?`, q.options.slice(0, 4).map((d, i) => [`${qid}_${i}`, { kind: "op", op: stage(d, q.qty ?? 1, q.audienceIds, `${qid}_${i}`), label: dishName(d) }]), "Which dish did you mean?");
         break;
@@ -314,12 +325,24 @@ export function buildView(x: ViewInput): View {
         break;
       }
       case "which_task": {
+        const selected = q.selected ?? [];
+        const changes: TaskOp[] = [];
+        const names: string[] = [];
         const opts: [string, BoundAction][] = q.options.slice(0, 4).map((taskId, i) => {
           const t = m.tasks.find((y) => y.id === taskId);
-          const op: OpBody = q.op === "decline" ? { kind: "decline", taskId } : q.op === "defer" ? { kind: "defer", taskId } : { kind: "browse", taskId, reject: q.op === "neither" ? visibleOf(m, t) : [] };
-          return [`${qid}_${i}`, { kind: "op", op, label: t ? `${courseWord(t.course)} for ${audiencesLabel(m, t.audienceIds)}` : "That one" }];
+          const op: TaskOp = q.op === "decline" ? { kind: "decline", taskId } : q.op === "defer" ? { kind: "defer", taskId } : { kind: "browse", taskId, reject: q.op === "neither" ? visibleOf(m, t) : [] };
+          const label = t ? `${courseWord(t.course)} for ${audiencesLabel(m, t.audienceIds)}` : "That one";
+          const on = selected.includes(taskId);
+          if (on) { changes.push(op); names.push(label); }
+          const next = on ? selected.filter((id) => id !== taskId) : [...selected, taskId];
+          return [`edit_${qid}_${i}`, { kind: "op", op: { kind: "editQuestion", question: { ...q, selected: next } }, label }];
         });
+        const confirm = `${qid}_confirm`;
+        const checked = opts.filter((_, i) => selected.includes(q.options[i])).map(([id]) => id);
+        if (changes.length) opts.push([confirm, { kind: "op", op: { ...changes[0], taskOps: changes.slice(1) }, label: names.join(", ") }]);
+        opts.push([`${qid}_skip`, { kind: "shell", control: "dismiss", label: "Skip" }]);
         ask(qid, "Which ideas do you mean?", opts);
+        facts[qid] = { kind: "question", prompt: "Which ideas do you mean?", state: "multi", selected: checked, confirm };
         break;
       }
       case "confirm_relax": {
@@ -332,18 +355,6 @@ export function buildView(x: ViewInput): View {
       }
       case "diet_mix":
         break; // Its own host section below, never ChoiceChips.
-      case "spice_level": {
-        const counts = dietCounts(m.audiences);
-        ask(qid, "How spicy should it be?", (["mild", "medium", "hot"] as const).map((level, i) => [
-          `${qid}_${i}`,
-          {
-            kind: "ops",
-            ops: [heatOp(level, guest), ...dietTaskOps(counts, { ...q.next, spice: level }, `task_dietmix_${sid(q.id)}`)],
-            label: level[0].toUpperCase() + level.slice(1),
-          } as BoundAction,
-        ]), "How spicy should it be?");
-        break;
-      }
       case "coverage":
         ask(qid, `I want to be sure about “${q.terms.slice(0, 3).join(", ")}”. Could you say it another way, or tell your server?`, [[`${qid}_edit`, { kind: "shell", control: "edit", label: "Say it another way" }]], "Clarify your request");
         break;
@@ -544,8 +555,16 @@ export function buildView(x: ViewInput): View {
     facts.n_waiter = { kind: "note", text: [...messages].join(" ") };
   }
   const line = waiterLine(x, tasks, questions.length, notes);
+  const visibleQuestions = selected ? [selected] : [];
+  const last = m.undo.at(-1);
+  if (last?.answer?.turnId === x.turnId) {
+    const { component, summary } = last.answer;
+    facts.confirmed = { kind: "question", prompt: summary, state: "confirmed" };
+    const change = issue("change_answer", { kind: "op", op: { kind: "undo", answerId: last.opId }, label: "Change" });
+    visibleQuestions.push({ id: "confirmed", component, options: [change] });
+  }
   return {
-    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: selected ? [selected] : [], tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), dietMix, roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
+    brief: { turnId: x.turnId, registry: m.registryVersion, line, focus, openTasks, holds, notes, questions: visibleQuestions, tasks, compare, notOnMenu, explain: (x.explain ?? []).filter((d) => DISH_BY_ID[d]), dietMix, roundId: draft && live.length ? draft : null, options: Object.keys(actionMap) },
     actionMap,
     facts,
     taskWrites,

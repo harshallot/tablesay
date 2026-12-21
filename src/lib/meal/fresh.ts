@@ -3,7 +3,7 @@ import { RESTAURANT } from "../../data/theme";
 import type { Meal } from "./types";
 
 export const MENU_VERSION = "2026-12-19";
-export const REGISTRY_VERSION = "tablesay@2";
+export const REGISTRY_VERSION = "tablesay@3";
 
 export const uuid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;

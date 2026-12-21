@@ -45,6 +45,11 @@ const action = (suffix: string) => {
   assert.ok(id, `no dm action ${suffix} in ${Object.keys(active().actionMap)}`);
   return id;
 };
+function pickerAction(suffix: string) {
+  const id = Object.keys(active().actionMap).find((key) => /^(edit_)?q_/.test(key) && key.endsWith(`_${suffix}`));
+  assert.ok(id, `Missing ${suffix} on ${program()}`);
+  return id;
+}
 const tapDm = (suffix: string, times = 1) => {
   for (let i = 0; i < times; i++) assert.ok(tap(action(suffix)).ok, suffix);
 };
@@ -174,10 +179,9 @@ test("trigger c: 'we want to eat spicy' asks the mix, then the spice level, then
   assert.equal(getMeal().tasks.length, 0, "spice level before suggestions");
   const spice = getMeal().pending.find((q) => q.kind === "spice_level");
   assert.ok(spice, "spice question pending");
-  assert.match(program(), /ChoiceChips/);
-  const medium = Object.keys(active().actionMap).find((id) => id.startsWith("q_") && id.endsWith("_1"));
-  assert.ok(medium, JSON.stringify(Object.keys(active().actionMap)));
-  assert.ok(tap(medium).ok);
+  assert.match(program(), /SpiceLevel/);
+  assert.ok(tap(pickerAction("medium")).ok);
+  assert.ok(tap(pickerAction("confirm")).ok);
   assert.equal(getMeal().pending.some((q) => q.kind === "spice_level"), false);
   const heat = getMeal().constraints.find((c) => c.type === "heat");
   assert.equal(heat?.value, "medium");
@@ -426,4 +430,55 @@ test("plural starters survive No mushroom and Skip with four guests and no order
   assert.match(program(), /DishCard/);
   assert.ok(!program().includes("mushroom-tikka"));
   assert.deepEqual(getMeal().lines, []);
+});
+
+test("PartySize confirms adults plus kids in one reversible answer", async () => {
+  start();
+  await say("Plan a round");
+  assert.match(program(), /PartySize/);
+  assert.ok(tap(pickerAction("kids_inc")).ok);
+  assert.equal(getMeal().party.total, null);
+  assert.ok(tap(pickerAction("confirm")).ok);
+  assert.equal(getMeal().party.total, 5);
+  assert.equal(getMeal().audiences.find((a) => a.rules.includes("kids"))?.count, 1);
+  assert.ok(tap("change_answer").ok);
+  assert.equal(getMeal().party.total, null);
+  assert.equal(getMeal().audiences.some((a) => a.rules.includes("kids")), false);
+  assert.match(program(), /PartySize/);
+});
+
+test("SpiceLevel confirms a heat limit only for the named group", async () => {
+  start(build({ kind: "party", total: 4, source: g }, {
+    kind: "audience", audience: { id: "kids", count: 2, rules: ["kids"], source: g, relation: { kind: "subset", of: ["aud_table"] } },
+  }));
+  await say("Not too spicy for the kids", suggest({ for: ["kids"], evidence: "Not too spicy for the kids" }));
+  assert.match(program(), /SpiceLevel/);
+  assert.ok(tap(pickerAction("mild")).ok);
+  assert.ok(tap(pickerAction("confirm")).ok);
+  const heat = getMeal().constraints.find((c) => c.type === "heat");
+  assert.equal(heat?.value, "mild");
+  assert.deepEqual(heat?.subject, { audienceId: "kids" });
+});
+
+test("BudgetPicker scales a catalogue tier to a single table cap in paise", async () => {
+  start(build({ kind: "party", total: 3, source: g }));
+  await say("Something cheap");
+  assert.match(program(), /BudgetPicker/);
+  const light = active().actionMap[pickerAction("tier_0")];
+  assert.ok("label" in light && light.label);
+  const perHead = Number(light.label.split("₹").at(-1));
+  assert.ok(perHead > 0);
+  assert.ok(tap(pickerAction("table")).ok);
+  assert.ok(tap(pickerAction("confirm")).ok);
+  assert.equal(getMeal().constraints.find((c) => c.type === "budget")?.value, perHead * 3 * 100);
+});
+
+test("only one headcount editor, with DietMix taking priority over PartySize", async () => {
+  start();
+  await say("Plan a round");
+  await say("Plan a round with vegan options", suggest({ evidence: "vegan options" }));
+  assert.deepEqual(getMeal().pending.map((p) => p.kind), ["diet_mix"]);
+  start(build({ kind: "party", total: 2, source: g }));
+  await say("Plan a round");
+  assert.equal(getMeal().pending.some((p) => p.kind === "party_size"), false);
 });

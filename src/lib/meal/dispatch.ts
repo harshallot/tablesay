@@ -2,6 +2,8 @@
 // is one guarded commit through the store. Taps are looked up in the active turn's actionMap and re-checked by
 // the reducer against the meal as it is now. Language goes to /api/v4/turn; the reply is rebased onto the latest
 // meal and committed change by change. Spoken changes wait under "What I heard" for the table's tap.
+import { FAVOURITES } from "../../data/menu-home";
+import { componentFor, partyQuestion } from "./elicitation";
 import { buildView, cardName, doneText, sid, type Brief, type View, type ViewInput } from "./openui/brief";
 import { modelBrief, programVisible, spliceHost } from "./openui/modelbrief";
 import { validateProgram } from "./openui/validate";
@@ -389,10 +391,11 @@ export function tap(actionId: string): Outcome {
   if (!t || !a) return { ok: false, problem: "stale", changed: [] };
   const x = inputs.get(t.turnId) ?? {};
   const pending = before.pending.find((q) => actionId.startsWith(`q_${sid(q.id)}_`));
+  const receipt = pending && { turnId: t.turnId, component: componentFor(pending.kind), summary: "label" in a && a.label || "Answered" };
   const added = t.facts?.added;
   const rest = { ...x, addedCard: added?.kind === "added" ? added : undefined, response: x.response && { ...x.response, ack: undefined }, heard: actionId.startsWith("q_heard") ? null : x.heard, explain: [], compare: null, notOnMenu: null };
   if (pending && (a.kind === "shell" || a.kind === "intent")) {
-    const result = commit(opFor({ kind: "resolvePending", id: pending.id }));
+    const result = commit(opFor({ kind: "resolvePending", id: pending.id, answer: receipt }));
     if (!result.ok) return { ok: false, problem: result.problem, changed: [] };
   }
   switch (a.kind) {
@@ -408,8 +411,8 @@ export function tap(actionId: string): Outcome {
         const answer = pending && i === ops.length - 1;
         // An Undo can put the same chip on an identical screen again.
         // DietMix steppers/chips are meant to be tapped repeatedly on the same screen.
-        const version = pending || actionId.startsWith("dm_") ? before.rev : hash(t.program ?? "");
-        last = commitOp(answer ? { ...op, resolves: [...(op.resolves ?? []), pending.id] } : op, `${t.turnId}:${actionId}:${version}${ops.length > 1 ? `:${i}` : ""}`);
+        const version = pending || op.kind === "editQuestion" || op.kind === "undo" || actionId.startsWith("dm_") ? before.rev : hash(t.program ?? "");
+        last = commitOp(answer ? { ...op, answer: receipt, resolves: [...(op.resolves ?? []), pending.id] } : op, `${t.turnId}:${actionId}:${version}${ops.length > 1 ? `:${i}` : ""}`);
         if (!last.ok) break;
         // A replayed tap changes nothing, so it adds nothing to what the turn did.
         if (getMeal().rev !== now.rev) done.push(...doneText(now, ops[i]));
@@ -425,7 +428,7 @@ export function tap(actionId: string): Outcome {
       const did = kind === "stage" ? "added" : kind === "replace" || kind === "setQty" || kind === "step" || kind === "remove" ? "changed" : kind === "browse" ? "browsed" : kind === "decline" ? "declined" : kind === "defer" ? "deferred" : null;
       const browse = ops.find((op) => op.kind === "browse");
       writeTurn(t.turnId, t.input, { ...rest, ...(browse ? { focus: browse.taskId } : {}), did }, done);
-      return { ok: true, label: last.label, changed: changedLines(before, after) };
+      return { ok: true, label: kind === "editQuestion" || kind === "undo" ? undefined : last.label, changed: changedLines(before, after) };
     }
     case "intent": {
       if (a.intent === "focus" || a.intent === "focusQuestion") {
@@ -482,6 +485,48 @@ export function addFromMenu(dishId: string, audienceIds: string[] = []): Outcome
   const m = getMeal();
   const roundId = m.rounds.filter((r) => r.channel === "draft").at(-1)?.roundId ?? `round_${m.rounds.length + 1}`;
   return control({ kind: "stage", roundId, lines: [{ lineId: `ln_${uuid()}`, dishId, qty: 1, audienceIds, prep: null, note: null }], source: { kind: "guest" } }, `menu_${uuid()}`, "added");
+}
+
+/** Shell actions are host controls, outside model programs. Never edit a group's or a customised line. */
+export function favouriteLine(m: Meal, dishId: string) {
+  const draft = m.rounds.filter((r) => r.channel === "draft").at(-1);
+  const root = m.audiences.find((a) => a.relation.kind === "root");
+  return m.lines.find((l) => l.roundId === draft?.roundId && l.dishId === dishId && l.status === "proposed" &&
+    !l.prep && !l.note && l.audienceIds.length === 1 && l.audienceIds[0] === root?.id);
+}
+
+export function homeAction(id: string): Outcome {
+  const m = getMeal();
+  if (id === "home_plan") {
+    const existing = m.pending.find((q) => q.kind === "diet_mix" || q.kind === "party_size");
+    if (existing) {
+      if (existing.payload.kind === "diet_mix" && existing.payload.confirmed) {
+        return control({ kind: "editQuestion", question: { ...existing.payload, confirmed: false } }, `edit_${uuid()}`, null);
+      }
+      writeTurn(`turn_${uuid()}`, { kind: "tap" }, { questionId: `q_${sid(existing.id)}` });
+      return { ok: true, changed: [] };
+    }
+    const hasDiet = m.constraints.some((c) => c.type === "diet") || m.audiences.some((a) => a.rules.some((r) => r !== "kids"));
+    const turnId = `turn_${uuid()}`;
+    const questionId = `plan_${uuid()}`;
+    const payload = hasDiet || m.party.total ? {
+      id: questionId, kind: "diet_mix" as const,
+      rows: (["jain", "vegan"] as const).filter((rule) => m.audiences.some((a) => a.rules.includes(rule))),
+      next: { suggest: true, course: null, spice: null },
+    } : partyQuestion(questionId);
+    const r = commit(opFor({ kind: "askPending", question: {
+      id: questionId, kind: payload.kind, payload, askedTurnId: turnId, createdAt: Date.now(),
+    } }));
+    if (!r.ok) return { ok: false, problem: r.problem, changed: [] };
+    writeTurn(turnId, { kind: "tap" }, { questionId: `q_${sid(questionId)}` });
+    return { ok: true, changed: [] };
+  }
+  for (const { key, dishId } of FAVOURITES) {
+    const line = favouriteLine(m, dishId);
+    if (id === `home_${key}_inc`) return line ? setQty(line.lineId, line.qty + 1, line.ver) : addFromMenu(dishId);
+    if (id === `home_${key}_dec` && line) return setQty(line.lineId, line.qty - 1, line.ver);
+  }
+  return { ok: false, problem: "stale", changed: [] };
 }
 
 /** The proposal's revision: the same proposed lines at the same versions give the same save id. */

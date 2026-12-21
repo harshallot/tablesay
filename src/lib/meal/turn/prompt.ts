@@ -28,6 +28,9 @@ export const STAGE_A_FIELDS = `Field notes:
 - targetRef only when the diner's words say which line or task; otherwise leave it null.
 - A question about a dish ("what is the paneer tikka?") or a comparison: intents explain or compare, with each dish's words in unresolved.
 - "A or B?", "should I have A or B", "difference between A and B" are intent compare with both dishes in unresolved; not op suggest.
+- next.ask is null unless a missing detail matters. Use party_size for planning portions or a round when the headcount is unknown. Keep every named diet in audiences. When CONTEXT.askingParty is true, a number of people answers that question.
+- Use spice_level for vague heat ("spicy", "not too spicy"). Keep changes.for on the suggestion or heat change. Never infer a level. For a clear level use restrict heat none/mild/medium/hot and skip the question.
+- Use budget_picker for "cheap" or "budget" without a price. Never guess a price. For an exact cap use restrict budget in whole rupees and skip the question. Preserve any suggestion alongside these requests.
 - When CONTEXT.dietMix is present and not confirmed, the host has asked who eats what: return partyTotal and one audience per diet group the diner names (veg, non-veg as nonveg_ok, Jain and vegan as subsets of the veg group), with counts exactly as said, and any allergy as a restrict change. Do not invent a split they did not say.
 - If the diner is not speaking English, return status unclear and no changes.
 - If there is no speech, return status no_speech.`;

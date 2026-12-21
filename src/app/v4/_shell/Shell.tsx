@@ -7,7 +7,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DietMark, Heat } from "@/components/marks";
 import { DISH_BY_ID, MENU, RESTAURANT } from "@/data/menu";
-import { addFromMenu, composeMode, confirmHeard, removeLine, send, sendTurn, setComposeMode, setQty, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
+import { addFromMenu, composeMode, confirmHeard, homeAction, removeLine, send, sendTurn, setComposeMode, setQty, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
 import { audiencesLabel } from "@/lib/meal/labels";
 import { formatPaise, toPaise } from "@/lib/meal/money";
 import { tablesayLibrary, TurnContext } from "@/lib/meal/openui/registry";
@@ -18,6 +18,7 @@ import { foldedSummary } from "@/lib/meal/project";
 import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
+import { MenuHome } from "./MenuHome";
 import { useRecorder } from "./useRecorder";
 import "./shell.css";
 import "./compare-explainer.css";
@@ -39,6 +40,8 @@ export function Shell() {
   const [text, setText] = useState("");
   const [corrects, setCorrects] = useState<string | undefined>(undefined);
   const [pulse, setPulse] = useState(false);
+  const feed = useRef<HTMLDivElement>(null);
+  const latest = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,6 +58,12 @@ export function Shell() {
   const active = useMeal(activeTurn);
   const pinned = useMeal(pinnedSummary);
   const meal = useMeal((m) => m);
+
+  // Resume at the current turn after hydration. Quantity changes on Home keep the scroll position.
+  useEffect(() => {
+    if (active && (active.input.kind !== "tap" || turns.length > 1 || meal.pending.length || meal.lines.length || meal.tasks.length))
+      latest.current?.scrollIntoView({ block: "start" });
+  }, [active?.turnId]);
 
   // ---------- results ----------
   const after = useCallback((o: Outcome, undoable = true) => {
@@ -150,16 +159,21 @@ export function Shell() {
 
   return (
     <main className={`app v4-app v4-shell ${varela.variable}`}>
-      <div className="v4-scroll">
+      <div ref={feed} className="v4-scroll">
         <header className="masthead">
           <div className="wordmark">Tablesay</div>
           <div className="masthead-side v4-head-side">
-            <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} onClick={() => setSheet({ kind: "menu" })}>Menu</button>
+            <button type="button" className={pulse ? "v4-menu-btn pulse" : "v4-menu-btn"} data-action="home_menu" onClick={() => feed.current?.scrollTo({ top: 0 })}>Menu</button>
             <TableChip table={meal.table} />
           </div>
         </header>
 
         <section className="v4-feed" aria-label="Your order so far">
+          <MenuHome key={meal.mealId} meal={meal} after={after}
+            voice={{ ...voice, dock: firstTurn && showTurn ? voiceDock : null }}
+            state={recording ? "listening" : busy ? "thinking" : "idle"}
+            focusInput={() => input.current?.focus()}
+            onPlan={() => { after(homeAction("home_plan")); latest.current?.scrollIntoView({ block: "start" }); }} />
           {pinned && <p className="v4-pinned"><b>Earlier in this order</b> {pinned}</p>}
           {folded.map((t) => (
             <div key={`${meal.mealId}:${t.turnId}`} className="v4-folded">
@@ -170,6 +184,7 @@ export function Shell() {
               )}
             </div>
           ))}
+          <div ref={latest} className="latest-turn" />
           {wait ? (
             <Bridge voice={voice} meal={meal} waited={waited} said={wait.text} ack={wait.ack ?? null} onStop={() => wait.ctrl.abort()} onMenu={() => setSheet({ kind: "menu" })} />
           ) : rec.state !== "idle" ? (
@@ -178,7 +193,7 @@ export function Shell() {
                 message={recordingPrompt[rec.state]} />
               {missed && <button type="button" className="link" onClick={rec.cancel}>Back to order</button>}
             </div>
-          ) : active?.program ? (
+          ) : firstTurn && showTurn ? null : active?.program ? (
             <TurnContext.Provider value={{ turn: active, voice, firstTurn, trayDock, glow: glow[0] ?? null, setQuantity: (id, qty, ver) => after(setQty(id, qty, ver)) }}>
               <div className="v4-active" key={`${meal.mealId}:${active.turnId}`}>
                 <Renderer response={active.program} library={tablesayLibrary} isStreaming={false} onAction={onAction} />

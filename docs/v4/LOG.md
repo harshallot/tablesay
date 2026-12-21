@@ -361,3 +361,11 @@ Known gaps:
 - The empty mini tray is hidden. The first item slid the dock from 0 to 76 px in the 375 × 812 preview, and removing it returned to 0. A held-only round keeps its review path and hold amount without a zero total. Updated the old empty-tray assertion and added first item, last removal, held-only, motion and reduced-motion coverage.
 - Node 22 lint, all 450 tests and both builds passed. On the Vercel preview at 1f0cece, both live Gemini acceptance turns passed with one chaas option, three different vegan ideas, a closed paneer request and ₹420 in the tray. Answering the question produced ₹610 in one group. Undo and reload restored the question and ₹420. The bottom options remained reachable with Undo visible. The explainer, two-dish comparison, mango lassi alternatives and No mushroom with Skip also passed.
 - [Screenshots and recording](img/task-6/waiter-voice) include all five canvas comparisons and a 10.16 s sequence from neutral through listening and thinking back to neutral. The recording used the local production bundle with synthetic audio and a fixture transcript. The preview prompts were typed. No order was sent.
+
+## 21 Dec 2026 · PR #21 · Elicitation + Menu home logic
+
+- Started from v4 at `3e5cc93` after #20 and #19. Closed #9 as superseded.
+- Wired single and multi ChoiceChips, confirmed answers with Change, PartySize, SpiceLevel and BudgetPicker through the host brief, both registries, validation, dispatch and undo. DietMix takes precedence over PartySize. Budget tiers use available catalogue medians and the table count.
+- Added the approved pad cover, greeting and hints, Plan a round, combined menu filters, favourite steppers and feed navigation. The `dahi-batata-puri` key maps to catalogue ID `dahi-puri`.
+- Node 22 lint, 454 tests (four new, zero failed or skipped) and both builds passed. An initial sandboxed run cancelled 18 tests. The complete rerun passed. Updated the registry snapshots and the existing heat test for SpiceLevel.
+- [UI handoff](codex/UI-HANDOFF.md) covers the remaining design and test work. No styling, new motion, live previews or screenshots in this pass.

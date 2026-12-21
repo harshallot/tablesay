@@ -267,7 +267,13 @@ function apply(m: Meal, op: Op): Reduced {
     case "party": {
       if (op.total !== null && (!Number.isSafeInteger(op.total) || op.total < 1 || op.total > 60)) return fail("invalid", "party size");
       const root = rootId(m);
-      const audiences = root ? m.audiences.map((a) => (a.id === root ? { ...a, count: op.total } : a)) : m.audiences;
+      const audiences = m.audiences.map((a) => a.id === root ? { ...a, count: op.total } : a);
+      if (op.kids !== undefined) {
+        if (!root || !op.total || !Number.isInteger(op.kids) || op.kids < 0 || op.kids > op.total) return fail("invalid", "kids");
+        const kids = audiences.find((a) => a.id === "aud_kids");
+        if (kids) audiences[audiences.indexOf(kids)] = { ...kids, count: op.kids, source: op.source };
+        else if (op.kids) audiences.push({ id: "aud_kids", count: op.kids, rules: ["kids"], relation: { kind: "subset", of: [root] }, source: op.source });
+      }
       return { ok: true, next: { ...m, party: { total: op.total, source: op.source }, audiences }, inverse: undefined as never, label: op.total ? `Table of ${op.total}` : "Table size cleared" };
     }
     case "audience": {
@@ -328,8 +334,19 @@ function apply(m: Meal, op: Op): Reduced {
       const r = stageLines(m, { kind: "stage", roundId: l.roundId, lines: [w], source: op.source }, l);
       return r.ok ? { ...r, next: syncHolds(r.next, true) } : r;
     }
+    case "editQuestion": {
+      const q = op.question;
+      if (!m.pending.some((p) => p.id === q.id && p.kind === q.kind)) return fail("stale", "question");
+      const pending = m.pending.map((p) => p.id === q.id ? { ...p, payload: q } : p);
+      return { ok: true, next: { ...m, pending }, inverse: undefined as never, label: "Selection updated" };
+    }
     case "askPending": {
       const q = op.question;
+      if (q.kind === "party_size" && (m.party.total || m.pending.some((p) => p.kind === "diet_mix"))) return fail("stale");
+      if ((q.kind === "party_size" || q.kind === "budget_picker") && m.pending.some((p) => p.kind === q.kind)) return fail("stale");
+      const heat = q.payload;
+      if (heat.kind === "spice_level" && m.pending.some((p) => p.payload.kind === "spice_level" && p.payload.audienceId === heat.audienceId)) return fail("stale");
+      if (q.kind === "diet_mix") m = { ...m, pending: m.pending.filter((p) => p.kind !== "party_size") };
       if (m.pending.some((p) => p.id === q.id)) return fail("invalid", "already pending");
       return { ok: true, next: syncHolds({ ...m, pending: [...m.pending, q] }), inverse: undefined as never, label: "Question asked" };
     }
@@ -449,7 +466,7 @@ function apply(m: Meal, op: Op): Reduced {
 }
 
 /** Kinds that can be taken back with Undo. Server-view acts and restores are not. */
-const UNDOABLE = new Set<OpBody["kind"]>(["party", "audience", "constraint", "stage", "setQty", "step", "remove", "replace", "askPending", "resolvePending", "openTask", "updatePrefs", "decline", "defer", "browse", "saveRound"]);
+const UNDOABLE = new Set<OpBody["kind"]>(["party", "audience", "constraint", "stage", "setQty", "step", "remove", "replace", "editQuestion", "askPending", "resolvePending", "openTask", "updatePrefs", "decline", "defer", "browse", "saveRound"]);
 
 function seal(m: Meal, next: Meal, op: Op, label: string, extra: { undo?: Meal["undo"] } = {}): Meal {
   const ops = { ...m.ops, [op.opId]: { hash: opHash(op), result: { ok: true as const, label } } };
@@ -473,6 +490,7 @@ export function reduce(m: Meal, op: Op): Reduced {
     const at = findLastIndex(m.undo, (u) => !op.roundId || u.roundId === op.roundId);
     if (at < 0) return fail("nothing_to_undo");
     const entry = m.undo[at];
+    if (op.answerId && entry.opId !== op.answerId) return fail("stale");
     const r = apply(m, entry.inverse);
     if (!r.ok) return r;
     const undo = m.undo.filter((_, i) => i !== at);
@@ -481,6 +499,22 @@ export function reduce(m: Meal, op: Op): Reduced {
   }
   const r = apply(m, op);
   if (!r.ok) return r;
+  for (const task of op.taskOps ?? []) {
+    if (!["openTask", "decline", "defer", "browse"].includes(task.kind)) return fail("invalid");
+    const result = apply(r.next, { ...task, opId: op.opId, mealId: m.mealId, baseRev: m.rev });
+    if (!result.ok) return result;
+    r.next = result.next;
+  }
+  // A typed answer can settle the same picker as a tap.
+  if (!op.resolves?.length && (op.kind === "party" && op.total || op.kind === "constraint" && !op.remove)) {
+    r.next = { ...r.next, pending: r.next.pending.filter(({ payload: q }) => {
+      if (op.kind === "party") return q.kind !== "party_size";
+      if (op.constraint.type === "budget") return q.kind !== "budget_picker";
+      if (op.constraint.type !== "heat" || q.kind !== "spice_level") return true;
+      const subject = op.constraint.subject;
+      return q.audienceId !== (typeof subject === "object" && "audienceId" in subject ? subject.audienceId : undefined);
+    }) };
+  }
   // The answer and its question share one guarded commit and one inverse. A failed
   // answer leaves the chip available, and Undo restores it without duplicating the dish.
   for (const id of op.resolves ?? []) {
@@ -490,7 +524,7 @@ export function reduce(m: Meal, op: Op): Reduced {
   }
   const entries = diff(m, r.next);
   const inverse: Op = { kind: "restore", entries, opId: `undo:${op.opId}`, mealId: m.mealId, baseRev: m.rev + 1 };
-  const undo = UNDOABLE.has(op.kind) && entries.length ? [...m.undo, { opId: op.opId, inverse, label: r.label, roundId: touchedRound(m, op) }].slice(-UNDO_KEPT) : m.undo;
+  const undo = UNDOABLE.has(op.kind) && entries.length ? [...m.undo, { opId: op.opId, inverse, label: r.label, answer: op.answer, roundId: touchedRound(m, op) }].slice(-UNDO_KEPT) : m.undo;
   return { ok: true, next: seal(m, r.next, op, r.label, { undo }), inverse, label: r.label };
 }
 

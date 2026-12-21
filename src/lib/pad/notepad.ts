@@ -56,9 +56,14 @@ function basis(P,x,y){
  const [a,b]=P(x,y),[u,v]=P(x+1,y),[s,t]=P(x,y+1)
  return 'matrix('+[u-a,v-b,s-a,t-b,a,b].join(' ')+')'
 }
+const LOGO='<path d="M77 24l4-6M83 31l7-3M71 19l1-7" fill="none" stroke="#FFF7EF" stroke-width="3" stroke-linecap="round"/>'
+ +'<g transform="matrix(0.990268 -0.139173 0.139173 0.990268 -7.56598 2.80145)">'
+ +'<g fill="#F6B23E"><circle cx="52" cy="31" r="5"/><rect x="49.5" y="33" width="5" height="7"/><path d="M22 69a30 30 0 0 1 60 0z"/><rect x="15" y="67" width="74" height="9" rx="4.5"/><path d="M25 74l-3 17 17-15z" stroke="#F6B23E" stroke-width="2" stroke-linejoin="round"/></g>'
+ +'<path d="M33 60a20 20 0 0 1 9-14" fill="none" stroke="#FFF7EF" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>'
+ +'<g fill="#2B1A12"><circle cx="43" cy="59" r="3.2"/><circle cx="52" cy="59" r="3.2"/><circle cx="61" cy="59" r="3.2"/></g></g>'
 function wordmark(P){
  const row=(text,y,size)=>g(basis(P,0,y)+' skewX(-9)',txt(0,0,text,size,700,paper,'middle','Georgia'))
- return row('Tablesay',128,34)+g(basis(P,0,146),p('M-46 1Q-11 -8 40 -2Q46 0 40 1Q-6 -1 -46 4Z',mango))
+ return g(basis(P,0,78),'<g transform="translate(-44.2 -44.2) scale(0.85)">'+LOGO+'</g>')+row('Tablesay',146,28)
 }
 const rings=seq(9,i=>{
  const x=-68+i*17

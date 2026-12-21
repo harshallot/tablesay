@@ -52,6 +52,7 @@ const Context = z.object({
       }),
     )
     .max(20),
+  askingParty: z.boolean().optional(),
   pendingOrders: z.array(z.object({ id, dishId: id })).default([]),
   lastView: z.array(id).max(30),
   draftRoundId: id.nullable(),
@@ -65,7 +66,7 @@ const Context = z.object({
       course: z.string().max(24).nullable(),
       taste: z.string().max(40).optional(),
       ingredient: z.string().max(40).optional(),
-      spice: z.enum(["ask", "mild", "medium", "hot"]).nullable(),
+      spice: z.enum(["ask", "none", "mild", "medium", "hot"]).nullable(),
     }),
   }).nullable().default(null),
   lines: z
@@ -107,11 +108,13 @@ export type Question =
   | { id: string; kind: "which_audience"; phrase: string; dishId: string; qty: number; options: string[]; rest?: Change; line: Change }
   | { id: string; kind: "confirm_qty"; dishId: string; said: number; suggest: number; change: Change }
   | { id: string; kind: "which_line"; op: "set_qty" | "step" | "remove" | "replace"; phrase: string | null; qty: number | null; options: string[] }
-  | { id: string; kind: "which_task"; op: "decline" | "defer" | "more" | "neither"; options: string[] }
+  | { id: string; kind: "which_task"; selected?: string[]; op: "decline" | "defer" | "more" | "neither"; options: string[] }
   | { id: string; kind: "confirm_relax"; change: Change }
   | { id: string; kind: "coverage"; terms: string[] }
   | { id: string; kind: "diet_mix"; next: DietNext; rows: ("jain" | "vegan")[]; confirmed?: boolean; advanced?: boolean; note?: string }
-  | { id: string; kind: "spice_level"; next: DietNext };
+  | { id: string; kind: "party_size"; adults: number; kids: number; plan?: boolean }
+  | { id: string; kind: "spice_level"; next?: DietNext; audienceId?: string; level?: Exclude<DietNext["spice"], "ask" | null> }
+  | { id: string; kind: "budget_picker"; mode: "head" | "table"; tier: 0 | 1 | 2 };
 
 export interface TurnResponse {
   seq: number;
@@ -127,7 +130,7 @@ export interface TurnResponse {
   questions: Question[];
   /** Set when the coverage check found safety words the reply didn't account for: show, ask, don't auto-commit. */
   hold?: { terms: string[] };
-  next?: { focus: string | null; decision: string | null };
+  next?: StageAReply["next"];
   correctsTurnId?: string;
   /** Why there are no changes, for an error. Never a hidden fallback to the old parsers. */
   reason?: string;
@@ -343,6 +346,22 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     ...(/\bjain\b/i.test(transcript) || reply.audiences.some((a) => a.rules.includes("jain")) ? ["jain" as const] : []),
     ...(/\bvegan\b/i.test(transcript) || reply.audiences.some((a) => a.rules.includes("vegan")) ? ["vegan" as const] : []),
   ];
+  const planning = !hasOrder && !intents.has("explain") && !intents.has("compare");
+  const diets = /\b(?:jain|vegan|veg|non-?veg|vegetarian)s?\b/i.test(transcript) ||
+    reply.audiences.some((a) => a.rules.some((r) => r !== "kids")) || reply.changes.some((c) => c.constraintType === "diet");
+  const exactCap =
+    /(?:₹|rs\.?|under|budget(?: of| is)?)\s*\d|\d\s*(?:rupees|per head)|\b\d{3,}\b/i.test(transcript) ||
+    /\b(?:hundred|thousand|lakh)\b/i.test(transcript);
+  const budget = planning && !exactCap && (reply.next.ask === "budget_picker" || /\b(?:cheap|budget)\b/i.test(transcript));
+  const needsCount = planning && !ctx.partyTotal && !reply.partyTotal &&
+    (budget || ctx.askingParty && diets || reply.next.ask === "party_size" || /\b(?:plan (?:a|our|the) (?:round|meal)|how (?:much|many) (?:food|portions|plates|should)|enough for (?:everyone|us|the table))\b/i.test(transcript));
+  const dietMention = diets || needsCount && (ctx.audiences.some((a) => a.rules.some((rule) => rule !== "kids")) ||
+    ctx.restrictions.some((c) => c.type === "diet"));
+  const clearHeat: DietNext["spice"] = /\b(?:not spicy|no (?:heat|spice)|non[- ]spicy)\b/i.test(transcript) ? "none"
+    : /\b(?:very|extra|really) spicy\b|\bhot\b/i.test(transcript) ? "hot"
+    : /\bmild\b|\bless spicy\b/i.test(transcript) ? "mild"
+    : /\bmedium\b/i.test(transcript) ? "medium" : null;
+  const vagueHeat = planning && !clearHeat && (reply.next.ask === "spice_level" || /\bspicy\b/i.test(transcript));
   let suppressSuggest = false;
   let suppressHeat = false;
   let suppressDietRestrict = false;
@@ -414,32 +433,29 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     }
   }
 
-  if (!dietAnswer && !ctx.dietMix && !dietKnown && !hasOrder && !intents.has("explain") && !intents.has("compare")) {
-    const spicy = /\bspic(?:y|e)\b|\bhot\b/i.test(transcript);
-    const specificSpice: DietNext["spice"] = /\b(?:very|extra|really) spicy\b|\bhot\b/i.test(transcript) ? "hot"
-      : /\bmild\b|\bless spicy\b/i.test(transcript) ? "mild"
-      : /\bmedium\b/i.test(transcript) ? "medium" : spicy ? "ask" : null;
+  if (!dietAnswer && !ctx.dietMix && planning && (!dietKnown || needsCount && dietMention)) {
+    const spicy = vagueHeat || !!clearHeat;
+    const specificSpice = clearHeat ?? (vagueHeat ? "ask" : null);
     const category = suggestChanges.some((c) => c.course) ||
       /\b(?:starters?|mains?|desserts?|drinks?|breads?|sides?|snacks?|everyone|everybody)\b/i.test(transcript);
-    const dietMention = /\b(?:jain|vegan|veg|non-?veg|vegetarian)\b/i.test(transcript);
     const groupSuggest = plural && !single && suggestChanges.length > 0 &&
       suggestChanges.every((c) => !c.for.length || c.for.every((f) => ROOT_WORDS.has(f.toLowerCase()) || f === root));
     const numberOnly = reply.partyTotal !== null && reply.partyTotal > 1 && ctx.partyTotal === null &&
       !suggestChanges.length && !ctx.lines.length && !ctx.tasks.length &&
       !reply.changes.some((c) => c.op !== "restrict");
-    if ((groupSuggest && (category || dietMention || spicy)) || numberOnly) {
+    if ((needsCount ? dietMention : groupSuggest && (category || dietMention || spicy)) || numberOnly) {
       const first = suggestChanges[0];
-      const next: DietNext = numberOnly
+      const next: DietNext = numberOnly || !first
         ? { suggest: false, course: null, spice: null }
         : {
             suggest: true,
             course: first?.course ?? null,
-            ...(spicy ? { taste: "spicy" } : first?.taste ? { taste: first.taste } : {}),
+            ...(first.taste ? { taste: first.taste } : specificSpice === "hot" ? { taste: "spicy" } : {}),
             ...(first?.ingredient ? { ingredient: first.ingredient } : {}),
             spice: specificSpice,
           };
       suppressSuggest = true;
-      suppressHeat = spicy;
+      suppressHeat = !!first && spicy;
       suppressDietRestrict = dietMention;
       const jain = countByRule("jain") ?? 0;
       const vegan = countByRule("vegan") ?? 0;
@@ -460,6 +476,9 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   }
 
 
+  if (needsCount && !ctx.askingParty && !ctx.dietMix && !out.questions.some((q) => q.kind === "diet_mix"))
+    ask({ kind: "party_size", adults: 4, kids: 0 });
+  if (budget) ask({ kind: "budget_picker", mode: "head", tier: 0 });
   // Party total.
   if (reply.partyTotal !== null && reply.partyTotal !== ctx.partyTotal) {
     const ev = reply.audiences.find((a) => a.relation === "root")?.evidence || transcript;
@@ -541,6 +560,17 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   };
   const depsOf = (c: StageAChange, ids: string[]) => deps(ids, c.dependsOn.map((r) => `c:${r}`).filter((x) => valid.some((v) => `c:${v.ref}` === x)));
 
+  if (vagueHeat && !suppressHeat) {
+    const target = reply.changes.find((c) => c.constraintType === "heat" && c.for.length)
+      ?? suggestChanges.find((c) => c.for.length);
+    const named = audiences.filter((a) => a.id !== root && a.rules.some((rule) => rule !== "nonveg_ok" &&
+      new RegExp(`\\b${rule}s?\\b`, "i").test(transcript)));
+    const audienceId = (target && forIds(target).find((id) => id !== root)) ?? (named.length === 1 ? named[0].id : undefined);
+    ask({ kind: "spice_level", audienceId });
+    suppressHeat = true;
+  }
+  if (out.questions.length) intents.add("clarify");
+
   // "Two veg spring roll" names a dish; the "veg" in it is not a rule for the table. A diet restriction resting on
   // exactly the words of a dish ordered in the same turn is left out (and the turn asks if anything else is unclear).
   const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -550,6 +580,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   for (const c of valid.filter((x) => x.op === "restrict" && !inDishName(x))) {
     const type = c.constraintType!;
     if (suppressHeat && type === "heat") continue;
+    if (budget && type === "budget") continue;
     if (suppressDietRestrict && type === "diet") continue;
     const who = forIds(c);
     // A budget is for the meal; the other limits belong to the groups named, or the whole table.

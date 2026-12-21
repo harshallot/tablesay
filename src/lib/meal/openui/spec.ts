@@ -1,4 +1,4 @@
-// The tablesay@2 library's contract, shared by the phone's renderer and the server's prompt and parser.
+// The tablesay@3 library's contract, shared by the phone's renderer and the server's prompt and parser.
 // Model-facing props are references and choices only: task ids, dish ids, variants, reasons and host option
 // ids. Names, prices, counts, diet marks and photos are resolved on the phone from the meal and the menu.
 // Positional props are append-only; bump REGISTRY_VERSION on any signature change.
@@ -59,7 +59,10 @@ export const TABLESAY_DESCRIPTIONS = {
   Turn: "One waiter turn: a line and its sections. Root component.",
   StatusNotice: "A hold on part of the order (an allergy or a conflict), with what happens next.",
   WaiterVoice: "A short note from the waiter: something left out, not found, or not caught.",
-  ChoiceChips: "A question with the host's options as buttons.",
+  ChoiceChips: "A single or multiple choice question or its confirmed answer.",
+  PartySize: "Host controls for adult and child counts.",
+  SpiceLevel: "Host heat levels for the named audience.",
+  BudgetPicker: "Host price tiers for the current table.",
   OpenTasks: "Summary chips for the remaining tasks and questions. Use only the host's labels and actions.",
   DietMix: "One task's section: who it's for, its dish cards and its own options.",
   DishCard: "One dish with its name, price, diet marks and an Add button.",
@@ -70,4 +73,4 @@ export const TABLESAY_DESCRIPTIONS = {
 
 export const DO_ACTION = { name: "Do", description: "Runs one host option by its id." } as const;
 export const DoParams = z.object({ actionId: z.string() });
-export const ENABLED = ["Turn", "StatusNotice", "WaiterVoice", "ChoiceChips", "OpenTasks", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OrderTray"] as const;
+export const ENABLED = ["Turn", "StatusNotice", "WaiterVoice", "ChoiceChips", "PartySize", "SpiceLevel", "BudgetPicker", "OpenTasks", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OrderTray"] as const;

@@ -46,7 +46,7 @@ test("registry: library.prompt() and library.toJSONSchema() match their snapshot
   snapshot("prompt.txt", tablesayServerLibrary.prompt());
   snapshot("schema.json", JSON.stringify(tablesayServerLibrary.toJSONSchema(), null, 1));
   assert.equal(JSON.stringify(tablesayLibrary.toJSONSchema()), JSON.stringify(tablesayServerLibrary.toJSONSchema()), "the phone's library has the server's signatures");
-  assert.deepEqual(Object.keys(tablesayLibrary.components).sort(), ["ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OpenTasks", "OrderTray", "StatusNotice", "Turn", "WaiterVoice"]);
+  assert.deepEqual(Object.keys(tablesayLibrary.components).sort(), ["BudgetPicker", "ChoiceChips", "DietMix", "DishCard", "DishCompare", "DishExplainer", "OpenTasks", "OrderTray", "PartySize", "SpiceLevel", "StatusNotice", "Turn", "WaiterVoice"]);
 });
 
 // ---------- composer ----------
