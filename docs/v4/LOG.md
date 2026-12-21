@@ -370,7 +370,7 @@ Known gaps:
 - Node 22 lint, 454 tests (four new, zero failed or skipped) and both builds passed. An initial sandboxed run cancelled 18 tests. The complete rerun passed. Updated the registry snapshots and the existing heat test for SpiceLevel.
 - [UI handoff](codex/UI-HANDOFF.md) covers the remaining design and test work. No styling, new motion, live previews or screenshots in this pass.
 
-## 21 Dec 2026 · Polish + tests: elicitation + Menu home
+## 21 Dec 2026 · PR #23 · Polish + tests: elicitation + Menu home
 
 - Visual and motion polish for ChoiceChips, PartySize, SpiceLevel, BudgetPicker and Menu home against the canvas and waiters-pad, styled through the handoff classNames and data-state values in `elicitation.css`. No logic, props, action ids or data flow changed for the polish. Keyframes: ms-pop, ms-draw, ms-rise, ms-fold, ps-hopA/B, ps-bumpA/B, ps-quipA/B, bp-dropA/B, bp-quipA/B, bp-steam, bp-shine, bp-star, sp-flicker, sp-sway, sp-rim, pad drift/flip/write in JS; all off under prefers-reduced-motion. Canvas sliders are segmented buttons/track and tier chips because the host issues buttons; PartySize big number is adults; ChoiceChips hints do not exist in host data.
 - WaiterVoice leftovers: feed bottom padding equals the docked stack's live measured height plus 16px; the waiter line is host-written from everything the turn actually did (for example "I've looked for different starters for the two vegans and added the Paneer Tikka for the other two"), spliced over any model line. Two existing note-text assertions updated for the new line.
