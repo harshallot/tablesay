@@ -1,6 +1,6 @@
 # Tablesay
 
-[Try Tablesay](https://tablesay.netlify.app/)
+[Try Tablesay](https://kesar-lantern-table.vercel.app/)
 
 Tablesay is a restaurant ordering app for a group sharing one phone. Guests can browse the menu, type a request or speak to the waiter. Tablesay remembers who each dish is for, suggests options that fit the group’s preferences and keeps a running total. Guests can edit the round before sending it to their server for confirmation.
 
@@ -16,7 +16,7 @@ Use Node.js 22 and npm. From the repository root, run `npm ci`. Create `.env.loc
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_TABLESAY_V4` | Copy this flag from the production section of [netlify.toml](netlify.toml) to serve the current app at the root. |
+| `NEXT_PUBLIC_TABLESAY_V4` | Enable this flag to serve the current Tablesay app at the root path (`/`). |
 | `GEMINI_API_KEY` | Enables language requests. Keep this key on the server. |
 | `TABLESAY_VOICE_ENABLED` | Optionally enable microphone input. Voice also requires Gemini. |
 | `TABLESAY_STAFF_PIN` | Optionally enable staff actions at `/server`. Keep the PIN on the server. |

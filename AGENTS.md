@@ -4,7 +4,7 @@ Start with `docs/v4/codex/PLAN.md`. Do its tasks in order, one pull request per 
 
 ## Project
 
-- Next.js 16.5, React 19.3, TypeScript, Zod 4, node:test via tsx, Node 22. Deployed on Netlify (project `tablesay`, https://tablesay.netlify.app). Netlify builds `v4`.
+- Next.js 16.5, React 19.3, TypeScript, Zod 4, node:test via tsx, Node 22. Vercel deploys the `tablesay` project from `v4`. Use the public production domain linked in [README.md](README.md).
 - V4 code lives in `src/lib/meal/` (the meal core, policy and dispatcher), `src/lib/meal/turn/` (stage A, stage B, serve), `src/lib/meal/openui/` (brief, composer, validator, component registry), `src/app/api/v4/turn/route.ts` (the turn route) and `src/app/v4/` (the page and shell).
 - The catalogue lives in `data/menu.csv`. `npm run menu:import` regenerates `src/data/menu.generated.ts`. Don't edit the generated file by hand.
 - Canvas designs to match are in `docs/v4/codex/canvas/`. Their index is `docs/v4/codex/canvas/README.md`.
