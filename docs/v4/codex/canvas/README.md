@@ -57,6 +57,11 @@ Speech in that page is simulated; the app uses the real mic level as it does tod
 | The whole flow | `FlowPlay.dc.html` (playable flow), `FlowMap.dc.html` (how the screens connect) |
 | Canvas layout data | `canvas.json` |
 
+## Scenario cases (`cases/`)
+
+`cases/CaseG{1-9}{a,b,c}.dc.html`: nine example conversations, three steps each, showing how components compose turn by turn. Use them as layout examples only. Several show features that aren't built or are out of scope (G1 welcome back, G2 in a hurry, G3 occasion, G8 feedback, and G9 switch language, which is out because the app is English only); don't build those from here.
+- G1 Welcome back, the usual? · G2 How much time? · G3 Celebrating anything? · G4 Explain a dish · G5 What are you craving? · G6 Two people, two needs · G7 Ask for things · G8 How was it? · G9 Switch language
+
 ## Not exported
 
 Components set aside for later (PortionPlanner, DrinkPairing, ProteinGoal, KitchenTracker, ChangeOrder, TodaysSpecial, PopularNow, TableVote, WelcomeBack and others) stay in the canvas artifact, out of scope for this plan.
