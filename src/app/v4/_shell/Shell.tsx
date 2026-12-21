@@ -4,7 +4,7 @@
 // writes only through the dispatcher.
 import { Varela_Round } from "next/font/google";
 import { Renderer } from "@openuidev/react-lang";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { DietMark, Heat } from "@/components/marks";
 import { DISH_BY_ID, MENU, RESTAURANT } from "@/data/menu";
 import { addFromMenu, composeMode, confirmHeard, homeAction, removeLine, send, sendTurn, setComposeMode, setQty, step, tap, undo, welcome, type Outcome } from "@/lib/meal/dispatch";
@@ -19,10 +19,12 @@ import { getMeal, hydrateMeal, startNewMeal, useMeal } from "@/lib/meal/store";
 import { activeTurn, pinnedSummary } from "@/lib/meal/turnlog";
 import type { Meal } from "@/lib/meal/types";
 import { MenuHome } from "./MenuHome";
+import { dockHeightStyle, observeDockHeight } from "./dockHeight";
 import { useRecorder } from "./useRecorder";
 import "./shell.css";
 import "./compare-explainer.css";
 import "./status-dietmix.css";
+import "./elicitation.css";
 
 const varela = Varela_Round({ weight: "400", subsets: ["latin"], display: "swap", variable: "--ts-varela" });
 
@@ -43,6 +45,11 @@ export function Shell() {
   const feed = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // The docked stack's live height, published as --v4-dock-height so the feed pads its bottom by that
+  // much and its last content can always scroll clear of the stack.
+  const dockStack = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(0);
+  useEffect(() => observeDockHeight(dockStack.current, setDockHeight), []);
 
   useEffect(() => {
     hydrateMeal(RESTAURANT.defaultTable);
@@ -129,6 +136,7 @@ export function Shell() {
     dock: voiceDock,
     onMic: recording ? rec.stop : () => { if (!busy) void rec.start(); },
     onSuggestion: sendText,
+    subscribeLevel: rec.subscribeLevel,
   };
 
   useEffect(() => {
@@ -158,7 +166,7 @@ export function Shell() {
     !meal.tasks.length && !meal.party.total && !meal.constraints.length && !meal.pending.length;
 
   return (
-    <main className={`app v4-app v4-shell ${varela.variable}`}>
+    <main className={`app v4-app v4-shell ${varela.variable}`} style={dockHeightStyle(dockHeight) as CSSProperties}>
       <div ref={feed} className="v4-scroll">
         <header className="masthead">
           <div className="wordmark">Tablesay</div>
@@ -211,6 +219,10 @@ export function Shell() {
           </div>
         </div>
       )}
+      {/* The docked stack, measured as one piece for --v4-dock-height. The toast stays outside it: it
+          is in flow above the stack, so it never overlays the feed, and including a five-second toast
+          would make the feed's bottom padding jump as it comes and goes. */}
+      <div ref={dockStack} className="v4-dock-stack" style={{ display: "flex", flexDirection: "column" }}>
       <VoiceStrip mount={setVoiceDock} />
       <form
         className="v4-composer"
@@ -242,6 +254,7 @@ export function Shell() {
             <MiniTray meal={meal} onOpen={() => setSheet({ kind: "tray" })} />
           )}
         </div>
+      </div>
       </div>
 
       {sheet.kind === "menu" && <MenuSheet meal={meal} taskId={sheet.taskId} all={!!sheet.all} onAll={() => setSheet({ ...sheet, all: true })} onClose={() => setSheet({ kind: "none" })} onAdd={(id, aud) => after(addFromMenu(id, aud))} />}

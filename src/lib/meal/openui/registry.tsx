@@ -16,6 +16,7 @@ import { DietEditorFace, DietMixFace, StatusNoticeFace, dietLineFor, dietMarksFo
 import { dietCounts } from "../dietmix";
 import { holdCovers } from "../policy";
 import { WaiterVoiceFace, type VoiceControls } from "./WaiterVoice";
+import { QuestionFace, type QuestionOption } from "./Elicitation";
 import { useMeal } from "../store";
 import type { BoundAction, Turn } from "../types";
 import {
@@ -124,25 +125,21 @@ function questionControl(name: "ChoiceChips" | "PartySize" | "SpiceLevel" | "Bud
         </section>
       );
       if (f.kind !== "question") return null;
-      return (
-        <section className={className} data-state={f.state ?? "single"} aria-label={f.prompt}
-          data-mode={f.mode} data-adults={f.adults} data-kids={f.kids}>
-          <p className="question-prompt">{f.prompt}</p>
-          <div className="question-options">
-            {props.optionIds.map((id) => {
-              const action = t.turn.actionMap[id];
-              if (!action || !("label" in action)) return null;
-              const confirm = f.confirm === id;
-              const toggle = action.kind === "op" && action.op.kind === "editQuestion" && name !== "PartySize";
-              const label = confirm && name === "ChoiceChips" ? "Done" : action.label ?? "Choose";
-              return <button key={id} type="button" className="question-option" data-action={id}
-                data-state={confirm ? "confirm" : f.state === "confirmed" ? "change" : f.selected?.includes(id) ? "selected" : "available"}
-                aria-pressed={toggle ? f.selected?.includes(id) : undefined}
-                onClick={() => trigger(label, undefined, plan(id) as never)}>{label}</button>;
-            })}
-          </div>
-        </section>
-      );
+      const options: QuestionOption[] = [];
+      for (const id of props.optionIds) {
+        const action = t.turn.actionMap[id];
+        if (!action || !("label" in action)) continue;
+        const confirm = f.confirm === id;
+        const toggle = action.kind === "op" && action.op.kind === "editQuestion" && name !== "PartySize";
+        options.push({
+          id,
+          label: confirm && name === "ChoiceChips" ? "Done" : action.label ?? "Choose",
+          state: confirm ? "confirm" : f.state === "confirmed" ? "change" : f.selected?.includes(id) ? "selected" : "available",
+          pressed: toggle ? f.selected?.includes(id) : undefined,
+        });
+      }
+      return <QuestionFace name={name} className={className} fact={f} options={options}
+        onPick={(id) => trigger(options.find((o) => o.id === id)?.label ?? "Choose", undefined, plan(id) as never)} />;
     },
   });
 }

@@ -316,8 +316,9 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   const push = (c: Change) => out.changes.push(c);
 
   // ---------- DietMix elicitation ----------
-  // Who eats what, asked first when a group order arrives and the table's diet mix is unknown:
-  // a number of people only, a category/diet mention, or a plural preference ("we want spicy").
+  // Who eats what, asked only when a diet or allergy is mentioned (or the guest taps Plan a
+  // round, which is a host control in dispatch). Headcount, category, budget and spice alone
+  // never open it: "we're six, something spicy under 300 each" asks only SpiceLevel.
   // The host decides from the transcript and the checked reply; stage B never invents counts.
   const rootAud = audiences.find((a) => a.id === root);
   const countByRule = (rule: string, exclude: string[] = []) =>
@@ -349,6 +350,7 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   const planning = !hasOrder && !intents.has("explain") && !intents.has("compare");
   const diets = /\b(?:jain|vegan|veg|non-?veg|vegetarian)s?\b/i.test(transcript) ||
     reply.audiences.some((a) => a.rules.some((r) => r !== "kids")) || reply.changes.some((c) => c.constraintType === "diet");
+  const allergyMention = /\ballerg/i.test(transcript) || reply.changes.some((c) => c.constraintType === "allergy");
   const exactCap =
     /(?:₹|rs\.?|under|budget(?: of| is)?)\s*\d|\d\s*(?:rupees|per head)|\b\d{3,}\b/i.test(transcript) ||
     /\b(?:hundred|thousand|lakh)\b/i.test(transcript);
@@ -433,30 +435,32 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     }
   }
 
+  let dietAsked = false;
   if (!dietAnswer && !ctx.dietMix && planning && (!dietKnown || needsCount && dietMention)) {
     const spicy = vagueHeat || !!clearHeat;
     const specificSpice = clearHeat ?? (vagueHeat ? "ask" : null);
-    const category = suggestChanges.some((c) => c.course) ||
-      /\b(?:starters?|mains?|desserts?|drinks?|breads?|sides?|snacks?|everyone|everybody)\b/i.test(transcript);
-    const groupSuggest = plural && !single && suggestChanges.length > 0 &&
-      suggestChanges.every((c) => !c.for.length || c.for.every((f) => ROOT_WORDS.has(f.toLowerCase()) || f === root));
-    const numberOnly = reply.partyTotal !== null && reply.partyTotal > 1 && ctx.partyTotal === null &&
-      !suggestChanges.length && !ctx.lines.length && !ctx.tasks.length &&
-      !reply.changes.some((c) => c.op !== "restrict");
-    if ((needsCount ? dietMention : groupSuggest && (category || dietMention || spicy)) || numberOnly) {
+    const groupContext = plural || (reply.partyTotal ?? ctx.partyTotal ?? 0) > 1 ||
+      reply.audiences.some((a) => a.relation !== "root") || ctx.askingParty ||
+      /\bplan (?:a|our|the) (?:round|meal)\b/i.test(transcript);
+    // A refinement for an existing diet audience ("corn for the vegans") is not a new mix to ask about.
+    const tableSuggest = suggestChanges.some((c) =>
+      !c.for.length || c.for.every((f) => ROOT_WORDS.has(f.toLowerCase()) || f === root));
+    if ((diets || allergyMention) && groupContext &&
+        (tableSuggest || (!suggestChanges.length && (reply.partyTotal !== null || needsCount || allergyMention)))) {
+      dietAsked = true;
       const first = suggestChanges[0];
-      const next: DietNext = numberOnly || !first
+      const next: DietNext = !first
         ? { suggest: false, course: null, spice: null }
         : {
             suggest: true,
-            course: first?.course ?? null,
+            course: first.course ?? null,
             ...(first.taste ? { taste: first.taste } : specificSpice === "hot" ? { taste: "spicy" } : {}),
-            ...(first?.ingredient ? { ingredient: first.ingredient } : {}),
+            ...(first.ingredient ? { ingredient: first.ingredient } : {}),
             spice: specificSpice,
           };
       suppressSuggest = true;
       suppressHeat = !!first && spicy;
-      suppressDietRestrict = dietMention;
+      suppressDietRestrict = diets;
       const jain = countByRule("jain") ?? 0;
       const vegan = countByRule("vegan") ?? 0;
       const counts: DietCounts = {
@@ -468,16 +472,21 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
       const rows = [...new Set([...mentionedRows, ...(jain ? ["jain" as const] : []), ...(vegan ? ["vegan" as const] : [])])];
       // Empty editor rows are not dietary declarations. Creating a zero-count
       // veg audience here would silently restrict the entire table on Skip.
-      if (dietMention || counts.veg || counts.nonveg) pushCanonical(counts, rows, transcript);
+      if (counts.veg || counts.nonveg) pushCanonical(counts, rows, transcript);
       ask({ kind: "diet_mix", next, rows });
       out.ack = "First, who eats what?";
       intents.add("clarify");
     }
   }
 
+  // A clear level the model did not also send as a restriction still lands as the heat cap,
+  // unless DietMix is carrying it to Done.
+  if (!dietAsked && planning && clearHeat && suggestChanges.length &&
+      !reply.changes.some((c) => c.constraintType === "heat"))
+    push({ id: "heat:clear", op: heatOp(clearHeat, source(transcript)), refs: [], dependsOn: [], evidence: transcript });
 
   if (needsCount && !ctx.askingParty && !ctx.dietMix && !out.questions.some((q) => q.kind === "diet_mix"))
-    ask({ kind: "party_size", adults: 4, kids: 0 });
+    ask({ kind: "party_size", adults: 4, kids: 0, plan: true });
   if (budget) ask({ kind: "budget_picker", mode: "head", tier: 0 });
   // Party total.
   if (reply.partyTotal !== null && reply.partyTotal !== ctx.partyTotal) {
@@ -566,7 +575,15 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
     const named = audiences.filter((a) => a.id !== root && a.rules.some((rule) => rule !== "nonveg_ok" &&
       new RegExp(`\\b${rule}s?\\b`, "i").test(transcript)));
     const audienceId = (target && forIds(target).find((id) => id !== root)) ?? (named.length === 1 ? named[0].id : undefined);
-    ask({ kind: "spice_level", audienceId });
+    // A table-wide vague-spice request asks only the level first; confirming opens the
+    // suggestion cards (no diet split was mentioned, so no DietMix and no early cards).
+    const first = suggestChanges.length === 1 ? suggestChanges[0] : undefined;
+    const next: DietNext | undefined = !audienceId && first
+      ? { suggest: true, course: first.course ?? null, ...(first.taste ? { taste: first.taste } : {}),
+          ...(first.ingredient ? { ingredient: first.ingredient } : {}), spice: "ask" }
+      : undefined;
+    if (next) suppressSuggest = true;
+    ask({ kind: "spice_level", audienceId, ...(next ? { next } : {}) });
     suppressHeat = true;
   }
   if (out.questions.length) intents.add("clarify");

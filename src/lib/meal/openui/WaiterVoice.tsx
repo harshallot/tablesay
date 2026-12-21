@@ -6,6 +6,8 @@ export interface VoiceControls {
   onMic: () => void;
   onSuggestion: (text: string) => void;
   dock?: HTMLElement | null;
+  /** The recorder's own mic level feed (RMS 0–1), for the pad's ink. Visuals only. */
+  subscribeLevel?: (f: (rms01: number) => void) => () => void;
 }
 
 const examples = ["Two of us, mild please", "What is good here?", "Something under ₹300"];

@@ -14,7 +14,7 @@
 .app.v4-app { height: 100dvh; padding-bottom: env(safe-area-inset-bottom); display: flex; flex-direction: column; }
 .v4-app > * { flex: none; }
 .v4-app > .v4-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-padding-block: 16px; }
-.v4-scroll .v4-feed { padding-bottom: 16px; }
+.v4-scroll .v4-feed { padding-bottom: calc(var(--v4-dock-height, 0px) + 16px); }
 .v4-head-side { display: flex; gap: 8px; align-items: center; }
 .v4-menu-btn { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--brand); background: var(--paper); color: var(--brand); font-weight: 650; }
 .v4-menu-btn.pulse { animation: v4pulse 0.9s ease-in-out 2; }

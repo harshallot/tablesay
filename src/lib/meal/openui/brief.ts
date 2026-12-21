@@ -10,7 +10,8 @@ import { audienceLabel, audiencesLabel, courseWord, dishName } from "../labels";
 import type { Change } from "../rebase";
 import type { TurnResponse } from "../turn/serve";
 import type { Audience, BoundAction, Meal, OpBody, QuestionComponent, Source, Task, TaskOp, TurnFact } from "../types";
-import { ALLERGY_OPTIONS, AVOID_OPTIONS, avoidOp, avoids, suggestionFor, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
+import { ALLERGY_OPTIONS, AVOID_OPTIONS, avoidOp, avoids, suggestionFor, allergyLabel, allergyToggleOps, dietCounts, dietStatus, dietTaskOps, heatOp, stepperOps, type DietRowKey } from "../dietmix";
+import { formatPaise } from "../money";
 
 /** Statement and option ids must be plain identifiers. */
 export const sid = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -85,6 +86,12 @@ export interface ViewInput {
   conflicts?: Change[];
   /** What the last tap did, for the waiter line. */
   did?: "added" | "changed" | "noted" | "removed" | "browsed" | "declined" | "deferred" | "undid" | "saved" | null;
+  /**
+   * Host-written phrases for everything this turn has actually committed so far ("added the Paneer
+   * Tikka", "noted a table of 6"), collected by the dispatcher from each op as it lands and accumulated
+   * across the turn's rewrites. The waiter line is composed from these, never from model prose.
+   */
+  didPhrases?: string[];
   /** Compare these two: inside that task when both are visible in it, otherwise as a task-less compare staged for the whole table. */
   compare?: { taskId?: string; dishIds: string[]; prefs?: { taste?: string; ingredient?: string } } | null;
   /** The guest asked about a dish that is not on the menu, with the closest real alternatives to offer. */
@@ -550,11 +557,16 @@ export function buildView(x: ViewInput): View {
   if (draft && live.length) issue("tray", { kind: "shell", control: "order", label: "Review the round" });
   for (const d of x.explain ?? []) if (DISH_BY_ID[d]) issue(`e_${sid(d)}`, { kind: "intent", intent: "explain", dishIds: [d], label: "What is this?" });
 
+  // The visible waiter speech is the note when there is one, otherwise the Turn line, so what the turn
+  // did must reach whichever shows: the full phrase sentence joins the note whenever a note exists, and
+  // also when the lint-safe line had to soften a fact (a ₹ amount, an allergy, the server) or ran long.
+  const phrases = mergeDidPhrases([], x.didPhrases ?? []);
+  const { line, note: lineNeedsNote } = waiterLine(x, tasks, questions.length, notes, phrases);
+  if (phrases.length && (messages.size || lineNeedsNote)) messages.add(waiterDidSentence(phrases));
   if (messages.size) {
     if (!notes.length) notes.push({ id: "n_waiter", reason: "kept" });
     facts.n_waiter = { kind: "note", text: [...messages].join(" ") };
   }
-  const line = waiterLine(x, tasks, questions.length, notes);
   const visibleQuestions = selected ? [selected] : [];
   const last = m.undo.at(-1);
   if (last?.answer?.turnId === x.turnId) {
@@ -579,23 +591,264 @@ function audiencePeople(m: Meal, ids: string[]): number | null {
   return counts.every((c) => c !== null) ? (counts as number[]).reduce((a, b) => a + b, 0) : null;
 }
 
-/** One plain line, from templates only. No digits, prices or claims, so it always passes the lint. */
-function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes: Brief["notes"]): string {
-  if (x.heard && x.heard.changes.length) return "Here's what I heard. Does that look right?";
-  if (notes.some((n) => n.reason === "error")) return "Sorry, that didn't go through.";
-  if (notes.some((n) => n.reason === "unclear" || n.reason === "no_speech")) return "Sorry, I missed that.";
-  if (nQuestions) return "One thing to check before I add it.";
-  if (x.did === "undid") return "Done, that's back as it was.";
-  if (x.did === "saved") return "Your round is saved.";
-  if (x.did === "added") return tasks.some((t) => !t.pending) ? "Added. Here's what's still open." : "Added to your round.";
-  if (x.did === "changed" || x.did === "removed") return tasks.some((t) => !t.pending) ? "Done. Here's what's still open." : "Done, your round is updated.";
-  if (x.did === "declined" || x.did === "deferred") return tasks.length ? "Sure. Here's what's still open." : "Sure, no problem.";
-  if (x.did === "browsed") return "Here are some different ones.";
-  if (x.did === "noted") return tasks.some((t) => !t.pending) ? "Got it. Here's what's still open." : "Got it.";
-  if (tasks.some((t) => !t.pending)) return tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.";
-  if (x.response?.changes.some(({ op }) => op.kind === "stage")) return "Got it. It's in your round.";
-  if (x.meal.pending.some((q) => q.kind === "diet_mix") || x.response?.changes.length) return "Got it.";
-  return "What would you like?";
+/**
+ * The waiter line. When the turn committed anything, the line says what it did, composed from the
+ * host's did-phrases, plus a next-step suffix while a question or ideas are open. The program line must
+ * pass lintText (no digits, ₹, or allergy/server/confirm words, at most 140 characters), so numbers are
+ * spelled out and a few facts are softened there; `note` then tells buildView to put the full sentence
+ * in the waiter note, which is what the guests actually read whenever a note exists. Nothing the turn
+ * did is dropped from the screen either way. With no phrases, the old templates stand.
+ */
+function waiterLine(x: ViewInput, tasks: BriefTask[], nQuestions: number, notes: Brief["notes"], phrases: string[]): { line: string; note: boolean } {
+  const sentence = phrases.length ? waiterDidSentence(phrases) : null;
+  const safe = sentence ? lintSafeSentence(sentence) : null;
+  const ideas = tasks.some((t) => !t.pending);
+  const suffix = nQuestions ? "One thing to check." : ideas ? (tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.") : "";
+  if (x.heard && x.heard.changes.length) return { line: "Here's what I heard. Does that look right?", note: !!sentence };
+  const missed = notes.some((n) => n.reason === "error") ? "Sorry, that didn't go through."
+    : notes.some((n) => n.reason === "unclear" || n.reason === "no_speech") ? "Sorry, I missed that." : null;
+  if (missed) {
+    if (safe && lintText(`${missed} ${safe.text}`)) return { line: `${missed} ${safe.text}`, note: safe.lossy };
+    return { line: missed, note: !!sentence };
+  }
+  if (safe) {
+    for (const candidate of suffix ? [`${safe.text} ${suffix}`, safe.text] : [safe.text])
+      if (lintText(candidate)) return { line: candidate, note: safe.lossy };
+    // Too long, or a catalogue name the lint rejects ("Blenders Pride Whisky"): the note carries the
+    // full sentence and the program line keeps only the next step, so validation still passes.
+    return { line: suffix || "Got it.", note: true };
+  }
+  if (nQuestions) return { line: "One thing to check before I add it.", note: false };
+  if (x.did === "undid") return { line: "Done, that's back as it was.", note: false };
+  if (x.did === "saved") return { line: "Your round is saved.", note: false };
+  if (x.did === "added") return { line: ideas ? "Added. Here's what's still open." : "Added to your round.", note: false };
+  if (x.did === "changed" || x.did === "removed") return { line: ideas ? "Done. Here's what's still open." : "Done, your round is updated.", note: false };
+  if (x.did === "declined" || x.did === "deferred") return { line: tasks.length ? "Sure. Here's what's still open." : "Sure, no problem.", note: false };
+  if (x.did === "browsed") return { line: "Here are some different ones.", note: false };
+  if (x.did === "noted") return { line: ideas ? "Got it. Here's what's still open." : "Got it.", note: false };
+  if (ideas) return { line: tasks.length > 1 ? "Here are some ideas for each of you." : "Here are a few ideas.", note: false };
+  if (x.response?.changes.some(({ op }) => op.kind === "stage")) return { line: "Got it. It's in your round.", note: false };
+  if (x.meal.pending.some((q) => q.kind === "diet_mix") || x.response?.changes.length) return { line: "Got it.", note: false };
+  return { line: "What would you like?", note: false };
+}
+
+/** "I've added the Paneer Tikka, noted a table of 6, and kept it under ₹1,500." */
+export function waiterDidSentence(phrases: string[]): string {
+  const joined = phrases.length <= 1 ? (phrases[0] ?? "")
+    : phrases.length === 2 ? `${phrases[0]} and ${phrases[1]}`
+    : `${phrases.slice(0, -1).join(", ")}, and ${phrases.at(-1)}`;
+  return `I've ${joined}.`;
+}
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+function numberWord(n: number): string {
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : "");
+  if (n < 1000) return `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` and ${numberWord(n % 100)}` : ""}`;
+  if (n < 10000) return `${numberWord(Math.floor(n / 1000))} thousand${n % 1000 ? ` ${numberWord(n % 1000)}` : ""}`;
+  return "a lot";
+}
+
+/**
+ * The phrase sentence as the program line may carry it: numbers spelled out (no fact lost), while a ₹
+ * amount, an allergy and the server are softened to words the lint allows and flagged lossy, so the
+ * exact sentence still reaches the guests through the waiter note.
+ */
+function lintSafeSentence(sentence: string): { text: string; lossy: boolean } {
+  let lossy = false;
+  let text = sentence.replace(/kept it under ₹[\d,]+(?:\.\d+)?/g, () => (lossy = true, "kept it under your budget"));
+  text = text.replace(/confirmed by your server/g, () => (lossy = true, "checked"));
+  text = text.replace(/shown your round to your server/g, () => (lossy = true, "shown your round for checking"));
+  text = text.replace(/\ballerg(?:y|ies)\b/g, () => (lossy = true, "restriction"));
+  text = text.replace(/\bserver\b/g, () => (lossy = true, "team"));
+  text = text.replace(/\bconfirm\w*\b/g, () => (lossy = true, "checked"));
+  text = text.replace(/\bgluten\b/g, () => (lossy = true, "wheat"));
+  // The lint's rupee pattern also catches "starters for" and "others …"; same meaning, safe words.
+  text = text.replace(/\bstarters\b/g, "starter ideas").replace(/\bthe others\b/g, "the other guests");
+  text = text.replace(/\d+/g, (d) => numberWord(Number(d)));
+  return { text, lossy };
+}
+
+/**
+ * What one committed op did, in host words that fit after "I've …": "added the Paneer Tikka",
+ * "noted a table of 6", "kept it under ₹1,500". Read against the meal before the op, so a changed or
+ * removed line still has its dish. Questions asked or answered, display bookkeeping and restores say
+ * nothing here: the question itself is on screen. An op's taskOps are included, in order.
+ */
+export function waiterDidPhrases(before: Meal, op: OpBody): string[] {
+  const out = [...didPhrase(before, op)];
+  for (const t of op.taskOps ?? []) out.push(...waiterDidPhrases(before, t));
+  return out;
+}
+
+function didPhrase(m: Meal, op: OpBody): string[] {
+  const line = (id: string) => m.lines.find((l) => l.lineId === id);
+  const root = m.audiences.find((a) => a.relation.kind === "root")?.id;
+  const forWho = (ids: string[]) => (!ids.length || (ids.length === 1 && ids[0] === root) ? "" : ` for ${audiencesLabel(m, ids)}`);
+  const taskPhrase = (taskId: string, verb: string) => {
+    const t = m.tasks.find((y) => y.id === taskId);
+    return t ? [`${verb} ${courseWord(t.course)} for ${audiencesLabel(m, t.audienceIds)}`]
+      : [`${verb.replace(/ the$/, "")} ${verb.includes("different") ? "ideas" : "those ideas"}`];
+  };
+  switch (op.kind) {
+    case "party":
+      return op.total === null ? ["cleared the table size"]
+        : [`noted a table of ${op.total}${op.kids ? ` with ${op.kids} ${op.kids === 1 ? "kid" : "kids"}` : ""}`];
+    case "audience": {
+      const a = op.audience;
+      if (a.relation.kind === "root") return [];
+      const kind = a.rules.includes("jain") ? "Jain" : a.rules.includes("vegan") ? "vegan" : a.rules.includes("kids") ? "kid"
+        : a.rules.includes("veg") ? "veg" : "other";
+      if (a.count === null) return [`noted the ${kind === "kid" ? "kids" : `${kind} guests`}`];
+      const noun = kind === "kid" ? (a.count === 1 ? "kid" : "kids") : `${kind} ${a.count === 1 ? "guest" : "guests"}`;
+      return [`noted ${a.count} ${noun}`];
+    }
+    case "stage":
+      return op.lines.map((l) => {
+        const name = dishName(l.dishId);
+        const what = l.qty === 1 ? `the ${name}` : `${l.qty} × ${name}`;
+        return `added ${what}${l.prep === "vegan" ? ", made vegan" : ""}${forWho(l.audienceIds)}`;
+      });
+    case "setQty": {
+      const l = line(op.lineId);
+      if (!l) return [];
+      return op.qty <= 0 ? [`removed the ${dishName(l.dishId)}`] : [`made it ${op.qty} × ${dishName(l.dishId)}`];
+    }
+    case "step": {
+      const l = line(op.lineId);
+      if (!l || !op.delta) return [];
+      const name = dishName(l.dishId);
+      if (op.delta > 0) return [op.delta === 1 ? `added one more ${name}` : `added ${op.delta} more ${name}`];
+      if (l.qty + op.delta <= 0) return [`took the last ${name} away`];
+      return [op.delta === -1 ? `took one ${name} away` : `took ${-op.delta} ${name} away`];
+    }
+    case "remove": {
+      const l = line(op.lineId);
+      return l ? [`removed the ${dishName(l.dishId)}`] : [];
+    }
+    case "replace": {
+      const l = line(op.lineId);
+      if (!l) return [];
+      const next = op.with.qty === 1 ? `the ${dishName(op.with.dishId)}` : `${op.with.qty} × ${dishName(op.with.dishId)}`;
+      return [`swapped the ${dishName(l.dishId)} for ${next}`];
+    }
+    case "constraint": {
+      const c = op.constraint;
+      const who = c.subject === "meal" ? "the table"
+        : "audienceId" in c.subject ? audienceLabel(m, c.subject.audienceId)
+        : "lineId" in c.subject ? `the ${dishName(line(c.subject.lineId)?.dishId ?? "")}` : "this round";
+      const forSubject = c.subject === "meal" ? "" : ` for ${who}`;
+      switch (c.type) {
+        case "budget":
+          return op.remove ? ["lifted the budget"]
+            : [`kept it under ${formatPaise(Number(c.value) || 0)}${forSubject}`];
+        case "allergy": {
+          const value = typeof c.value === "string" && /^[a-z_ ]+$/.test(c.value) ? allergyLabel(c.value).toLowerCase() : "food";
+          return [op.remove ? `removed the ${value} allergy note${forSubject}` : `noted the ${value} allergy${forSubject}`];
+        }
+        case "heat": {
+          const level = ["none", "mild", "medium", "hot"].includes(String(c.value)) ? String(c.value) : null;
+          return [op.remove ? `lifted the heat limit for ${who}` : level ? `set the heat to ${level} for ${who}` : `set the heat for ${who}`];
+        }
+        case "diet": {
+          const rule = c.value === "jain" ? "Jain" : c.value === "vegan" || c.value === "veg" ? c.value : "diet";
+          return [op.remove ? `lifted the ${rule}-only note for ${who}` : `noted ${rule} only for ${who}`];
+        }
+        case "exclude": {
+          const v = c.value as { dishId?: string; ingredient?: string } | null;
+          const what = v?.dishId ? dishName(v.dishId) : foodTerm(v?.ingredient) || "that";
+          return [op.remove ? `dropped the no-${what} note${forSubject}` : `noted no ${what}${forSubject}`];
+        }
+      }
+      return [];
+    }
+    case "openTask": {
+      const taste = foodTerm(op.task.prefs.taste);
+      const ingredient = foodTerm(op.task.prefs.ingredient);
+      const what = [taste, ingredient, courseWord(op.task.course)].filter(Boolean).join(" ");
+      return [`looked for ${what} for ${audiencesLabel(m, op.task.audienceIds)}`];
+    }
+    case "browse":
+      return taskPhrase(op.taskId, "looked for different");
+    case "decline":
+      return taskPhrase(op.taskId, "left the").map((p) => `${p} for now`);
+    case "defer":
+      return taskPhrase(op.taskId, "left the").map((p) => `${p} for later`);
+    case "updatePrefs": {
+      const taste = foodTerm(op.prefs.taste);
+      const ingredient = foodTerm(op.prefs.ingredient);
+      const what = [taste, ingredient].filter(Boolean).join(" ");
+      if (!what) return [];
+      const t = m.tasks.find((y) => y.id === op.taskId);
+      return [`looked for ${what} ideas${t ? ` for ${audiencesLabel(m, t.audienceIds)}` : ""}`];
+    }
+    case "saveRound":
+      return ["saved your round"];
+    case "showServer":
+      // Shown, not confirmed: Send ends at "Confirmed by your server" only after the server confirms.
+      return ["shown your round to your server"];
+    case "serverConfirm":
+      return ["had your round confirmed by your server"];
+    case "releaseHold":
+      return ["had a hold lifted by your server"];
+    case "undo":
+      return ["put that back"];
+    default:
+      // askPending, resolvePending, editQuestion, showTask, restore, turn: no phrase.
+      return [];
+  }
+}
+
+/** A state phrase's subject: a later one for the same subject replaces the earlier, not repeats it. */
+function phraseKey(p: string): string | null {
+  if (/^(noted a table of|cleared the table size)/.test(p)) return "party";
+  const audience = p.match(/^noted (?:\d+ |the )?(Jain|vegan|veg|other|kids?)\b/);
+  if (audience) return `audience:${audience[1].replace(/s$/, "")}`;
+  if (/^(kept it under|lifted the budget)/.test(p)) return "budget";
+  const heat = p.match(/^(?:set the heat to \w+|lifted the heat limit) for (.+)$/);
+  if (heat) return `heat:${heat[1]}`;
+  const allergy = p.match(/^(?:noted|removed) the (.+) allergy(?: note)?(?: for .+)?$/);
+  if (allergy) return `allergy:${allergy[1]}`;
+  const avoid = p.match(/^(?:noted no|dropped the no-)(\S+?)(?: note)?(?: for .+)?$/);
+  if (avoid) return `avoid:${avoid[1]}`;
+  const made = p.match(/^made it \d+ × (.+)$/);
+  if (made) return `qty:${made[1]}`;
+  return null;
+}
+
+/**
+ * Accumulate a turn's did-phrases across its rewrites: exact repeats collapse, a state phrase replaces
+ * its earlier self (the table is six, then eight: say eight), repeated adds of one dish sum, and the
+ * list is capped at the most recent sixteen so a long tap sequence cannot grow the line without bound.
+ */
+export function mergeDidPhrases(prior: string[], next: string[], cap = 16): string[] {
+  let out = [...prior];
+  for (const p of next) {
+    const stage = p.match(/^added (?:(\d+) × |the )(.+)$/);
+    const more = p.match(/^added (one|\d+) more (.+)$/);
+    const away = p.match(/^took (one|\d+) (.+) away$/);
+    const sum = (re: RegExp, rest: string, n: number, write: (total: number) => string) => {
+      const i = out.findIndex((q) => { const mm = q.match(re); return mm && mm[2] === rest; });
+      if (i < 0) return false;
+      const was = out[i].match(re)!;
+      out[i] = write((was[1] === "one" || was[1] === undefined ? 1 : Number(was[1])) + n);
+      return true;
+    };
+    if (stage && sum(/^added (?:(\d+) × |the )(.+)$/, stage[2], stage[1] ? Number(stage[1]) : 1,
+      (total) => `added ${total} × ${stage[2]}`)) continue;
+    if (more && sum(/^added (one|\d+) more (.+)$/, more[2], more[1] === "one" ? 1 : Number(more[1]),
+      (total) => (total === 1 ? `added one more ${more[2]}` : `added ${total} more ${more[2]}`))) continue;
+    if (away && sum(/^took (one|\d+) (.+) away$/, away[2], away[1] === "one" ? 1 : Number(away[1]),
+      (total) => (total === 1 ? `took one ${away[2]} away` : `took ${total} ${away[2]} away`))) continue;
+    const key = phraseKey(p);
+    if (key) out = out.filter((q) => phraseKey(q) !== key);
+    if (!out.includes(p)) out.push(p);
+  }
+  // The party phrase already counts the kids; a separate kids-group phrase would say it twice.
+  if (out.some((p) => /^noted a table of \d+ with \d+ kids?$/.test(p)))
+    out = out.filter((p) => !/^noted \d+ kids?$/.test(p));
+  return out.slice(-cap);
 }
 
 /** "2 × Paneer Tikka for the table", for the heard list. Host text from the change itself, checked against the menu. */
