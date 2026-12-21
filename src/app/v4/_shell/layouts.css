@@ -1,0 +1,258 @@
+/* Layouts D1–D4 polish. Hooks and data-states come from LAYOUT-HANDOFF.md;
+   colours and type from BrandSheet / the TwoUp + D1Step canvas files.
+   Motion: d4-fold / d4-rise from D1StepD, sheet slide-up from TwoUpSheet.
+   Everything here is off under prefers-reduced-motion. */
+
+/* ---------- D1 · Stack: pinned header + green folded rows ---------- */
+
+/* Sits outside the scrolling feed, so it stays put while history scrolls. */
+.v4-shell .v4-pinned[data-state="pinned"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px var(--gutter, 16px);
+  background: var(--ts-chai, #fff7ef);
+  border-bottom: 1px solid var(--ts-line, #e5ceb4);
+  color: var(--ts-tamarind-soft, #5a3f30);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.v4-shell .v4-pinned[data-state="pinned"] > b {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #6b4a2e;
+}
+
+.v4-turn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Canvas D1StepB settled row: green tint, tick, summary, underlined Edit. */
+.v4-folded[data-state="folded"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 6px 4px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #e3f1e6;
+  color: var(--ts-tamarind, #2b1a12);
+  animation: ly-fold .38s cubic-bezier(.3, 1.2, .5, 1);
+}
+.v4-folded[data-state="folded"]::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%231e7a3c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.v4-folded[data-state="folded"] .v4-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.v4-folded[data-state="folded"] .link {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  color: var(--ts-tamarind, #2b1a12);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Editing a folded row: white card, 48px input, 44px actions. */
+.v4-folded[data-state="editing"] {
+  display: block;
+  padding: 12px;
+  border: 1.5px solid var(--ts-leaf, #1e7a3c);
+  border-radius: 16px;
+  background: #fff;
+  animation: ly-rise .3s ease-out;
+}
+.v4-edit-turn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.v4-edit-turn input {
+  flex: 1 1 100%;
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1.5px solid var(--ts-line, #e5ceb4);
+  border-radius: 12px;
+  background: var(--ts-chai, #fff7ef);
+  color: var(--ts-tamarind, #2b1a12);
+  font-size: 16px;
+}
+.v4-edit-turn button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+.v4-edit-turn button[type="submit"] {
+  border: 0;
+  background: var(--ts-leaf, #1e7a3c);
+  color: #fff;
+}
+.v4-edit-turn button[type="button"] {
+  border: 1.5px solid var(--ts-line, #e5ceb4);
+  background: #fff;
+  color: var(--ts-tamarind, #2b1a12);
+}
+.v4-edit-turn button:disabled { opacity: .45; }
+
+/* ---------- D2 · Docked tray ---------- */
+
+.ot-dock[data-state="empty"] { transition: grid-template-rows .35s ease-out; }
+.ot-dock[data-state="docked"] .ot-bar {
+  animation: ly-rise .35s cubic-bezier(.3, 1.2, .5, 1);
+}
+.ot-dock[data-state="expanded"] .ot-bar {
+  box-shadow: 0 4px 14px rgba(156, 42, 22, .18);
+}
+
+/* ---------- D3 · Bottom sheet ---------- */
+
+dialog.v4-bottom-sheet {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: transparent;
+  overflow: hidden;
+}
+dialog.v4-bottom-sheet::backdrop {
+  background: rgba(43, 26, 18, .42);
+  animation: ly-dim .3s ease-out;
+}
+/* The dialog backdrop dims; the inner wrapper only positions the panel. */
+.v4-bottom-sheet .sheet-backdrop {
+  background: transparent;
+  animation: none;
+}
+.v4-bottom-sheet .sheet.v4-sheet,
+.v4-bottom-sheet .sheet.ot-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92dvh;
+  margin: 0 auto;
+  padding-top: 8px;
+  background: var(--ts-chai, #fff7ef);
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -10px 30px rgba(43, 26, 18, .2);
+  animation: ly-sheet-up .38s cubic-bezier(.3, 1.15, .5, 1);
+}
+/* Drag handle (canvas TwoUpSheet). */
+.v4-bottom-sheet .sheet.v4-sheet::before,
+.v4-bottom-sheet .sheet.ot-sheet::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 10px;
+  border-radius: 3px;
+  background: #dcc4aa;
+}
+.v4-bottom-sheet .v4-sheet-head h2 {
+  font-family: var(--ts-varela), system-ui, sans-serif;
+  font-weight: 400;
+}
+.v4-bottom-sheet .v4-sheet-head button,
+.v4-bottom-sheet .ot-tools button,
+.v4-bottom-sheet .v4-menu .add-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* ---------- D4 · Interrupt and resume ---------- */
+
+/* The incoming decision rises in; the stepped-back task waits behind the chip. */
+.v4-active[data-state="interrupted"] {
+  animation: ly-rise .38s cubic-bezier(.3, 1.15, .5, 1);
+}
+.v4-active[data-state="active"] {
+  animation: ly-rise .3s ease-out;
+}
+.v4-open-tasks .v4-chip[data-state="resume"] {
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 2px solid var(--ts-saffron, #f6b23e);
+  background: var(--ts-tamarind, #2b1a12);
+  color: var(--ts-chai, #fff7ef);
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(43, 26, 18, .25);
+  animation: ly-resume-in .4s cubic-bezier(.3, 1.4, .5, 1);
+}
+.v4-open-tasks .v4-chip[data-state="resume"]::before {
+  content: "↩";
+  margin-right: 8px;
+  color: var(--ts-saffron, #f6b23e);
+}
+.v4-open-tasks .v4-chip[data-state="available"] {
+  min-height: 44px;
+  opacity: .85;
+}
+
+/* Focus stays visible on every layout control. */
+.v4-folded .link:focus-visible,
+.v4-edit-turn button:focus-visible,
+.v4-edit-turn input:focus-visible,
+.v4-bottom-sheet button:focus-visible,
+.v4-open-tasks .v4-chip:focus-visible {
+  outline: 2px solid var(--ts-tomato, #c0391f);
+  outline-offset: 2px;
+}
+
+/* ---------- Keyframes (canvas D1StepD d4-fold / d4-rise, toned for rows) ---------- */
+
+@keyframes ly-fold {
+  from { transform: translateY(14px) scaleY(.92); opacity: .35; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes ly-rise {
+  from { transform: translateY(28px) scale(.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes ly-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes ly-dim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ly-resume-in {
+  from { transform: translateY(10px) scale(.92); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v4-folded[data-state="folded"],
+  .v4-folded[data-state="editing"],
+  .ot-dock[data-state="docked"] .ot-bar,
+  dialog.v4-bottom-sheet::backdrop,
+  .v4-bottom-sheet .sheet.v4-sheet,
+  .v4-bottom-sheet .sheet.ot-sheet,
+  .v4-active[data-state="interrupted"],
+  .v4-active[data-state="active"],
+  .v4-open-tasks .v4-chip[data-state="resume"] {
+    animation: none;
+  }
+  .ot-dock { transition: none; }
+}
