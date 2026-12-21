@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatusNotice component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes sn-in{from{transform:translateY(-8px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@keyframes sn-pulse{0%{box-shadow:0 0 0 0 rgba(165,40,27,.45)}100%{box-shadow:0 0 0 12px rgba(165,40,27,0)}}
+@keyframes sn-bell{0%,100%{transform:rotate(0)}20%{transform:rotate(16deg)}40%{transform:rotate(-14deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}
+@keyframes sn-wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+@keyframes sn-pop{0%{transform:scale(.5)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes sn-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+.sn-in{animation:sn-in .35s cubic-bezier(.3,1.2,.5,1)}
+.sn-pulse{animation:sn-pulse 1.2s ease-out 3}
+.sn-bell{transform-origin:50% 15%;animation:sn-bell 1s ease-in-out 2}
+.sn-wobble{animation:sn-wobble .5s ease-in-out 2}
+.sn-pop{animation:sn-pop .4s cubic-bezier(.3,1.4,.5,1)}
+.sn-draw{stroke-dasharray:24;animation:sn-draw .4s ease-out .15s both}
+@media (prefers-reduced-motion: reduce){.sn-in,.sn-pulse,.sn-bell,.sn-wobble,.sn-pop,.sn-draw{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: 16px; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif">
+  <section role="{{ role }}" class="sn-in" style="background: {{ bg }}; border: 1.5px solid {{ bd }}; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 12px; align-items: flex-start">
+      <span aria-hidden="true" class="{{ iconCls }}" style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: {{ iconBg }}; color: {{ iconFg }}; display: flex; align-items: center; justify-content: center">
+        <sc-if value="{{ isAllergy }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 8v5M12 16.5v.5"/></svg></sc-if>
+        <sc-if value="{{ isSent }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="sn-draw" d="M5 12l5 5 9-10"/></svg></sc-if>
+        <sc-if value="{{ isWaiter }}" hint-placeholder-val="{{ false }}"><svg class="sn-bell" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 8V6M10 6h4"/></svg></sc-if>
+        <sc-if value="{{ isUnavailable }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/><path d="M5 4l14 18"/></svg></sc-if>
+        <sc-if value="{{ isInfo }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></sc-if>
+      </span>
+      <div style="flex: 1; min-width: 0">
+        <h3 style="margin: 0; font-size: 16px; line-height: 1.3">{{ title }}</h3>
+        <p style="margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: #4a3326">{{ body }}</p>
+      </div>
+    </div>
+    <sc-if value="{{ hasActions }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 8px">
+        <sc-for list="{{ actions }}" as="a" hint-placeholder-count="2">
+          <button onClick="{{ a.go }}" style="flex: 1; height: 44px; border-radius: 12px; border: 1.5px solid #2b1a12; background: {{ a.bg }}; color: {{ a.fg }}; font: 600 14px system-ui, sans-serif">{{ a.label }}</button>
+        </sc-for>
+      </div>
+    </sc-if>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["allergy","sent","waiter","unavailable","info"],"default":"allergy","tsType":"\"allergy\" | \"sent\" | \"waiter\" | \"unavailable\" | \"info\""},"title":{"editor":"text","default":"","tsType":"string  // empty uses the kind default"},"body":{"editor":"text","default":"","tsType":"string  // empty uses the kind default"},"actions":{"editor":null,"tsType":"{ id: string; label: string; primary?: boolean }[]"},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onAction":{"editor":null,"tsType":"(e: { id: string }) => void"},"$preview":{"width":390,"height":260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kind = this.props.kind ?? 'allergy';
+    const looks = {
+      allergy: { bg: '#fdeee2', bd: '#f2c3a5', iconBg: '#a5281b', iconFg: '#fff', role: 'alert', iconCls: 'sn-pulse',
+        title: 'Peanut check before we cook', body: 'I have flagged the peanut allergy. A staff member will confirm the Sev Puri is safe before it leaves the kitchen.',
+        actions: [{ id: 'ok', label: 'Okay, thanks', primary: true }, { id: 'swap', label: 'Swap the dish' }] },
+      sent: { bg: '#eef7f0', bd: '#b7dcc0', iconBg: '#1e7a3c', iconFg: '#fff', role: 'status', iconCls: 'sn-pop',
+        title: 'Your round is with the kitchen', body: 'Six plates for table 7. Shout if you want anything else.',
+        actions: [{ id: 'more', label: 'Add something' }] },
+      waiter: { bg: '#fdf0e0', bd: '#f3c776', iconBg: '#f6b23e', iconFg: '#2b1a12', role: 'status', iconCls: '',
+        title: 'A staff member is on the way', body: 'A real person is coming to your table to help with this. Give them a minute.',
+        actions: [] },
+      unavailable: { bg: '#f6ece0', bd: '#e5ceb4', iconBg: '#6b5446', iconFg: '#fff', role: 'status', iconCls: 'sn-wobble',
+        title: 'Sev Puri is sold out for today', body: 'Dahi Batata Puri is the closest thing: same crunch, a little milder.',
+        actions: [{ id: 'swap', label: 'Show me that', primary: true }, { id: 'skip', label: 'Skip it' }] },
+      info: { bg: '#fff', bd: '#e5ceb4', iconBg: '#2b1a12', iconFg: '#f6b23e', role: 'status', iconCls: 'sn-pop',
+        title: 'Taxes are added to the bill', body: 'Menu prices are before taxes. Your bill shows them separately.',
+        actions: [] }
+    };
+    const L = looks[kind] || looks.info;
+    const actions = (this.props.actions ?? L.actions).map((a) => ({
+      ...a, bg: a.primary ? '#c0391f' : '#fff', fg: a.primary ? '#fff' : '#2b1a12',
+      go: () => { this.props.onAction && this.props.onAction({ id: a.id }); }
+    }));
+    return {
+      ...L,
+      minH: (this.props.fit ?? false) ? '0' : '260px',
+      isAllergy: kind === 'allergy', isSent: kind === 'sent', isWaiter: kind === 'waiter', isUnavailable: kind === 'unavailable', isInfo: kind === 'info',
+      title: this.props.title || L.title,
+      body: this.props.body || L.body,
+      actions, hasActions: actions.length > 0
+    };
+  }
+}
+</script>
+</body>
+</html>

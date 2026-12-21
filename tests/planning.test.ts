@@ -130,11 +130,11 @@ test("mains: hunger and breads", () => {
   for (const id of prog.matchAll(/DishPick\("([^"]+)"/g)) assert.ok(["main", "bread"].includes(DISH_BY_ID[id[1]].course), id[1]);
 });
 
-test("Hinglish note: hum chhe hain, do veg, ₹2000 poora khana", () => {
-  const p = parseNote("Hum chhe hain, do veg. 2000 mein poora khana");
+test("English note: we are six, two veg, ₹2000 for the whole meal", () => {
+  const p = parseNote("We are six, two veg. Budget 2000 for the whole meal");
   assert.equal(p.total, 6);
   assert.equal(p.veg, 2);
   assert.equal(p.budget, 2000);
   assert.equal(p.budgetScope, "meal");
-  assert.equal(parseNote("kuch bhi chalega").kuchBhi, true);
+  assert.equal(parseNote("Anything works, you choose").surprise, true);
 });

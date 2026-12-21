@@ -15,19 +15,20 @@ import { draftStage, homeHint, returnContext, type HomeHint } from "@/lib/homeHi
 import { showToast } from "@/lib/toast";
 import { beginFlow } from "@/lib/telemetry";
 import type { VoiceIntent } from "@/lib/voiceIntent";
-import { Mic, Pencil } from "./icons";
+import { Arrow, Mic } from "./icons";
+import { Pad, type PadPhase } from "./Pad";
 import { money } from "./marks";
 
-const EXAMPLES = ["Kuch crispy hai?", "Tikka mein kitne pieces?", "Six of us, two Jain. Starters?"];
+const EXAMPLES = ["Two masala chaas, please.", "Anything crispy?", "Four of us. Two masala chaas and a mild, crispy starter?"];
 const clock = (s: number) => `0:${String(Math.min(s, 59)).padStart(2, "0")}`;
 
 /** Ask the menu to open and scroll to a section. The menu owns its own state; this only asks. */
 export const jumpToSection = (section: string) => window.dispatchEvent(new CustomEvent("menu:jump", { detail: section }));
 
-export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMains }: {
+export function HelpBand({ onType, onVoice, onSurprise, onSweets, onOrder, onMains }: {
   onType: (text?: string) => void;
   onVoice: (v: VoiceIntent, ms: number) => void;
-  onKuchBhi: () => void;
+  onSurprise: () => void;
   onSweets: () => void;
   onOrder: () => void;
   onMains?: () => void;
@@ -73,9 +74,12 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
     if (v.noisy) setSaid("It's loud here. Tap Done when you've finished.");
   }, [v.noisy]);
 
+  // Typing opens one field on demand; it never asks for the microphone.
+  const [typing, setTyping] = useState(false);
   const typeInstead = () => {
     v.cancel();
-    inputRef.current?.focus();
+    setTyping(true);
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
   const viewMenu = () => {
     const m = document.getElementById("menu");
@@ -102,13 +106,32 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
 
   const voiceIdle = v.phase === "ready";
 
+  const padPhase: PadPhase = v.phase === "recording" ? "listen" : v.phase === "sending" ? "exit" : "idle";
+  const showPad = !returning && (voiceIdle || v.phase === "starting" || v.phase === "recording" || v.phase === "sending");
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const s = text.trim();
+    if (!s) return;
+    setText("");
+    setTyping(false);
+    beginFlow("typed");
+    onType(s);
+  };
+  const typeForm = (
+    <form className="home-ask" onSubmit={submit}>
+      <label className={returning ? "sr-only" : "type-label"} htmlFor="home-ask">Type your request</label>
+      <div className="home-ask-row">
+        <input id="home-ask" ref={inputRef} className="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="A dish, a craving or a question…" maxLength={300} enterKeyHint="send" autoComplete="off" />
+        <button type="submit" className="send-btn" aria-label="Send" disabled={!text.trim()}><Arrow /></button>
+      </div>
+      {!returning && v.enabled && <button type="button" className="link small" onClick={() => setTyping(false)}>Cancel</button>}
+    </form>
+  );
+
   return (
-    <section className={returning ? "help help-compact" : "help"} aria-labelledby="help-title">
+    <section className={returning ? "help help-compact" : "help help-pad"} aria-labelledby="help-title">
       {!returning && (
-        <>
-          <h1 id="help-title">Kya mangaye?</h1>
-          <p>Tell us who&apos;s eating and what you like. We&apos;ll suggest dishes, portions and prices.</p>
-        </>
+        <h1 id="help-title" className="invite">{v.phase === "recording" ? "Listening…" : v.phase === "sending" ? "Got it…" : "What would you like?"}</h1>
       )}
 
       {returning && stale && (
@@ -131,13 +154,13 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
           {startersOnly && (
             <div className="return-next">
               <button type="button" className="btn-talk" onClick={() => (onMains ? onMains() : jumpToSection("Veg mains"))}>Explore mains</button>
-              <button type="button" className="kuch" onClick={() => jumpToSection("Starters")}>More starters</button>
+              <button type="button" className="quiet-link" onClick={() => jumpToSection("Starters")}>More starters</button>
             </div>
           )}
           {shown === "offer-dessert" && (
             <div className="return-next">
               <button type="button" className="btn-talk" onClick={onSweets}>Something sweet?</button>
-              <button type="button" className="kuch" onClick={onOrder}>Review order</button>
+              <button type="button" className="quiet-link" onClick={onOrder}>Review order</button>
             </div>
           )}
           {(shown === "review" || shown === "resolve-restriction") && (
@@ -145,61 +168,68 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
               <button type="button" className="btn-talk" onClick={onOrder}>{shown === "review" ? "Review order" : "Check your order"}</button>
             </div>
           )}
+          {(startersOnly || shown === "resume") && <button type="button" className="link small" onClick={onOrder}>Review</button>}
         </div>
       )}
 
+      {showPad && <Pad phase={padPhase} subscribe={v.subscribeLevel} onTap={v.enabled && voiceIdle ? () => void v.start() : undefined} />}
+
       {!stale && voiceIdle && (
         <>
-          {v.enabled && (
-            <button type="button" className={returning ? "btn-type talk-big compact" : "btn-talk talk-big"} onClick={() => void v.start()}>
+          {v.enabled && !typing && (
+            <button type="button" className={returning ? "btn-type talk-big compact" : "talk-pill"} onClick={() => void v.start()}>
               <Mic /> <span>{t.talk}</span>
             </button>
           )}
-          <form className="home-ask" onSubmit={(e) => { e.preventDefault(); const s = text.trim(); if (s) { setText(""); beginFlow("typed"); onType(s); } }}>
-            <label className="sr-only" htmlFor="home-ask">Type what you&apos;d like</label>
-            <input id="home-ask" ref={inputRef} className="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={v.enabled ? "Or type it here" : "Who's eating, and what do you like?"} maxLength={300} enterKeyHint="send" autoComplete="off" />
-            <button type="submit" className="btn-type btn-small" aria-label="Ask" disabled={!text.trim()}><Pencil /></button>
-          </form>
-          {v.enabled && !returning && <p className="help-fine">After you pause, we send the recording to Gemini for suggestions.</p>}
+          {(typing || returning || !v.enabled) ? typeForm : null}
+          {!returning && v.enabled && !typing && (
+            <p className="help-fine">
+              <span>After you pause or tap Done, we send audio to Gemini.</span>
+              <button type="button" className="link type-instead" onClick={typeInstead}>Type instead</button>
+            </p>
+          )}
           {!returning && (
-            // Three different ways to start. A tap runs the words through the same reader as typing:
+            // Three ways to start. A tap runs the words through the same reader as typing:
             // it never opens the mic and never adds a dish.
-            <ul className="home-examples" aria-label="Try asking">
-              {EXAMPLES.map((e) => (
-                <li key={e}><button type="button" className="link home-example" onClick={() => { beginFlow("example"); onType(e); }}>“{e}”</button></li>
-              ))}
-            </ul>
+            <div className="home-examples">
+              <p className="examples-head"><span>Try an example</span></p>
+              <ul aria-label="Try an example">
+                {EXAMPLES.map((e) => (
+                  <li key={e}>
+                    <button type="button" className="home-example" onClick={() => { beginFlow("example"); onType(e); }}>
+                      <span>“{e}”</span><Arrow />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </>
       )}
 
       {v.phase === "starting" && (
-        <div className="help-actions">
-          <span className="rec-state">Starting mic…</span>
-          <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
+        <div className="rec-controls">
+          <p className="rec-state" role="status">Starting mic…</p>
+          <button type="button" className="link" onClick={v.cancel}>Cancel</button>
         </div>
       )}
 
       {v.phase === "recording" && (
-        <>
-          <div className="help-actions">
-            <span className="rec-state">
-              <LevelMeter subscribe={v.subscribeLevel} />
-              {v.noisy ? "It's loud here. Tap Done" : v.listen === "waiting" ? "Listening…" : v.listen === "speaking" ? "Listening" : "Still listening…"}
-              <span className="rec-clock"> · {clock(v.seconds)}</span>
-              {v.seconds >= WARN_S && <span className="rec-left"> · {left}s left</span>}
-            </span>
-            <button type="button" ref={doneRef} className="btn-talk" onClick={v.done}>Done</button>
-            <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
-          </div>
-          <div className="pause-bar" aria-hidden="true"><span style={{ transform: `scaleX(${v.pause01})` }} /></div>
-        </>
+        <div className="rec-controls">
+          <button type="button" ref={doneRef} className="talk-pill" onClick={v.done}><span className="stop-mark" aria-hidden="true" /> Done</button>
+          <p className="rec-state">
+            {v.noisy ? "It's loud here. Tap Done when you've finished." : v.listen === "waiting" ? "Start whenever you're ready." : "Pause when you're done."}
+            {v.seconds >= WARN_S && <span className="rec-left"> {left}s left.</span>}
+            <span className="sr-only"> {clock(v.seconds)}</span>
+          </p>
+          <button type="button" className="link" onClick={v.cancel}>Cancel</button>
+        </div>
       )}
 
       {v.phase === "sending" && (
-        <div className="help-actions">
-          <span className="rec-state">Making sense of your order…</span>
-          <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>
+        <div className="rec-controls">
+          <p className="rec-state" role="status">Making sense of your order…</p>
+          <button type="button" className="link" onClick={v.cancel}>Cancel</button>
         </div>
       )}
 
@@ -235,23 +265,13 @@ export function HelpBand({ onType, onVoice, onKuchBhi, onSweets, onOrder, onMain
             <button type="button" className={canRetry(v.problem) ? "btn-type" : "btn-talk"} onClick={typeInstead}>Type instead</button>
             {canRetry(v.problem) && v.hasClip() && <button type="button" className="btn-type btn-small" onClick={v.cancel}>Cancel</button>}
           </div>
+          {typing && typeForm}
         </>
       )}
 
-      <div className="help-foot">
-        <span className="sr-only" aria-live="polite">{said}</span>
-        <button type="button" className="kuch" onClick={onKuchBhi}>Kuch bhi?</button>
-      </div>
-      <button type="button" className="view-menu" onClick={viewMenu}>View full menu →</button>
+      <span className="sr-only" aria-live="polite">{said}</span>
+      {returning && <button type="button" className="quiet-link" onClick={onSurprise}>Surprise me</button>}
+      <button type="button" className="menu-row" onClick={viewMenu}><span>View full menu</span><Arrow /></button>
     </section>
   );
-}
-
-/** A level bar driven by the mic. Visual only; it reads levels and never starts anything. */
-function LevelMeter({ subscribe }: { subscribe: (f: (rms01: number) => void) => () => void }) {
-  const bar = useRef<HTMLSpanElement>(null);
-  useEffect(() => subscribe((rms) => {
-    if (bar.current) bar.current.style.transform = `scaleY(${Math.max(0.15, Math.min(1, rms * 6))})`;
-  }), [subscribe]);
-  return <span className="level" aria-hidden="true"><span ref={bar} /></span>;
 }

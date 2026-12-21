@@ -16,7 +16,7 @@ export const SHAPES: Record<Decision["kind"], { leads: string[]; supports: strin
   compare: { leads: ["Compare"], supports: ["BudgetNote", "Refine"], generate: true },
   budget: { leads: ["BudgetNote", "Shortlist"], supports: ["Shortlist", "Refine"], generate: true },
   recover: { leads: ["Recovery"], supports: ["Shortlist"], generate: true },
-  kuchbhi: { leads: ["Choices"], supports: [], generate: false },
+  surprise: { leads: ["Choices"], supports: [], generate: false },
   goal: { leads: ["GoalPicker"], supports: [], generate: false },
   service: { leads: ["ServiceNote"], supports: [], generate: false },
   allergy: { leads: ["AllergyNote"], supports: [], generate: false },
@@ -49,8 +49,8 @@ export function localAsk(d: Decision): string {
       lines.push("lead = Recovery()");
       if (d.recover!.closest.length) { lines.push(`s = Shortlist(${ids(d.recover!.closest)}, "pick")`); support.push("s"); }
       break;
-    case "kuchbhi":
-      lines.push(`lead = Choices(${ids(d.kuchbhi!.choices)})`);
+    case "surprise":
+      lines.push(`lead = Choices(${ids(d.surprise!.choices)})`);
       break;
     case "goal":
       lines.push("lead = GoalPicker()");
@@ -109,7 +109,7 @@ export function validateAsk(src: string, d: Decision, schema: object): AskChecke
     } else if (n.typeName === "Answer") {
       if (p.fact !== d.answer?.fact) return { ok: false, category: "options" };
     } else if (n.typeName === "Choices") {
-      if (!Array.isArray(p.options) || !p.options.every((o) => d.kuchbhi?.choices.includes(o as "crispy"))) return { ok: false, category: "options" };
+      if (!Array.isArray(p.options) || !p.options.every((o) => d.surprise?.choices.includes(o as "crispy"))) return { ok: false, category: "options" };
     } else if (n.typeName === "BudgetNote") {
       if (d.kind !== "budget" && (d.kind !== "compare" || d.compare?.cap === null)) return { ok: false, category: "support" };
     }

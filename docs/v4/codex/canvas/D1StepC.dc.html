@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D1 → C · Suggested round</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes d1-shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes d1-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.d1-sk{background:linear-gradient(90deg,#f3e4d0 0%,#f3e4d0 40%,#fbf1e6 50%,#f3e4d0 60%,#f3e4d0 100%);background-size:300% 100%;animation:d1-shimmer 1.4s linear infinite}
+.d1-dot{animation:d1-dot 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.d1-sk,.d1-dot{animation:none !important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 10px 0 17px; background: #f6b23e; flex: none">
+    <h1 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; font-weight: 400">Tablesay</h1>
+    <span style="display: flex; align-items: center; gap: 8px">
+      <span style="height: 32px; padding: 0 10px; border-radius: 999px; background: #fff7ef; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">Table 7</span>
+      <button aria-label="Talk to Tablesay" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </span>
+  </header>
+  <div style="margin: 8px 16px 0; min-height: 52px; padding: 0 6px 0 14px; border-radius: 14px; background: #e3f1e6; display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e7a3c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span style="flex: 1; font-size: 14px; font-weight: 600">4 people · 1 kid · 3 veg, 1 of them Jain</span><button style="height: 44px; padding: 0 12px; border: 0; background: transparent; color: #2b1a12; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Edit</button></div>
+  <div style="display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 4px">
+    <span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #f6b23e; color: #2b1a12; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 9V7M10 7h4"/></svg></span>
+    <p style="margin: 0; padding-top: 5px; font-size: 15px; line-height: 1.4">Here's a first round for four. The Jain plate is marked for the kitchen, and the corn balls are mild for the little one.</p>
+  </div>
+  <dc-import name="OrderTray" title="Suggested first round" status="draft" party-size="{{ four }}" table="7" items="{{ items }}" fit="{{ yes }}" hint-size="390px,420px"></dc-import>
+  <div style="margin-top: auto; padding: 12px 16px 16px; border-top: 1px solid #e5ceb4; background: #fff">
+    <div style="font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b4a2e; margin-bottom: 8px">Change it</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff7ef; color: #2b1a12; font: 600 14px system-ui, sans-serif">Milder</button>
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff7ef; color: #2b1a12; font: 600 14px system-ui, sans-serif">Cheaper</button>
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #e5ceb4; background: #fff7ef; color: #2b1a12; font: 600 14px system-ui, sans-serif">Swap a dish</button>
+      <button aria-label="Say a change" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #c0391f; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      counts: { veg: 3, nonveg: 0, jain: 1 },
+      allergies: [],
+      four: 4, one: 1, yes: true,
+      items: [
+        { id: "jain-paneer-tikka", name: "Jain Paneer Tikka", qty: 1, price: 420, diet: "jain", note: "Made Jain-style" },
+        { id: "veg-spring-roll", name: "Veg Spring Roll", qty: 1, price: 275, diet: "veg" },
+        { id: "corn-cheese-balls", name: "Cheese Corn Balls", qty: 1, price: 325, diet: "veg", note: "Mild, good for the kid" },
+        { id: "chaas", name: "Masala Chaas", qty: 2, price: 95, diet: "veg" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

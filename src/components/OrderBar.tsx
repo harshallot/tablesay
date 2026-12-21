@@ -3,6 +3,7 @@ import { barTotal, foodTotal, plateCount, useTable } from "@/lib/table";
 import { useStrings } from "@/lib/useLang";
 import { hideToast, useToast } from "@/lib/toast";
 import { money } from "./marks";
+import { useAmountCue } from "@/lib/motion/feedback";
 
 export function OrderBar({ onOpen }: { onOpen: () => void }) {
   const table = useTable();
@@ -10,6 +11,7 @@ export function OrderBar({ onOpen }: { onOpen: () => void }) {
   const s = useStrings();
   const count = plateCount(table);
   const total = foodTotal(table) + barTotal(table);
+  const totalRef = useAmountCue<HTMLSpanElement>(total);
   return (
     <div className="order-bar">
       {toast && (
@@ -24,7 +26,7 @@ export function OrderBar({ onOpen }: { onOpen: () => void }) {
         <div className="order-bar-inner">
           <button className="order-btn" onClick={onOpen} aria-label={`${s.yourOrder}: ${s.items(count)}, ${money(total)}`}>
             <span>{s.yourOrder} <span className="sub">· {s.items(count)}</span></span>
-            <span className="num">{money(total)}</span>
+            <span className="num" ref={totalRef}>{money(total)}</span>
           </button>
         </div>
       )}

@@ -87,14 +87,14 @@ before(async () => {
 after(() => server.close());
 beforeEach(() => {
   __resetVoiceLimits();
-  process.env.MENU_SAGAR_VOICE_ENABLED = "1";
+  process.env.TABLESAY_VOICE_ENABLED = "1";
   process.env.GEMINI_API_KEY = "test-only";
   mode = "ok";
   reply = JSON.stringify({ ...base, transcript: "Six of us", people: 6 });
 });
 
 test("switch off: GET says disabled and POST is refused before reading audio", async () => {
-  process.env.MENU_SAGAR_VOICE_ENABLED = "0";
+  process.env.TABLESAY_VOICE_ENABLED = "0";
   assert.equal((await (await route.GET()).json()).enabled, false);
   const before = calls;
   assert.equal((await post(wavBody())).status, 403);

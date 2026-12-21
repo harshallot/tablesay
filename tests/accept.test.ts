@@ -11,7 +11,7 @@ import {
   __failWrites, __hydrateForTest, __raceBeforeWrite, __resetTable, addLines, addOne, foodTotal, getTable, lineCheck, lineRequest,
   markPlaced, refreshTable, setLineQty, setParty, setProposal, splitPlaced, startNewTable, stepLine, undo, undoRound,
 } from "../src/lib/table";
-import fixture from "./fixtures/menu-sagar-test-data.json" with { type: "json" };
+import fixture from "./fixtures/tablesay-test-data.json" with { type: "json" };
 
 beforeEach(() => {
   __resetTable();
@@ -33,7 +33,7 @@ const lineOf = (id: string, t = getTable()) => t.lines.find((l) => l.dishId === 
 
 // ---------- Fixture sanity: the app's catalogue matches the test data ----------
 
-test("fixture: the 33 Jain-menu ids and their prices match the app's catalogue", () => {
+test("fixture: the 45 Jain-menu ids and their prices match the app's catalogue", () => {
   assert.deepEqual(JAIN_MENU.map((d) => d.id).sort(), [...fixture.jainMenu.testSectionIds].sort());
   for (const i of fixture.itemsForTests) {
     const d = DISH_BY_ID[i.id];
@@ -141,13 +141,13 @@ test("A6: regular + Jain Pav Bhaji is ₹465; with the Jain one sold out it is h
 });
 
 test("A7: restoring older drafts moves only the unambiguous Jain line, keeps doubt and history, and a second read adds nothing", () => {
-  const key = `menu-sagar:table:${getTable().table}`;
+  const key = `tablesay:table:${getTable().table}`;
   const old = {
     v: 1, rev: 4, table: getTable().table, session: "oldmeal",
     lines: [
       { key: "a", dishId: "paneer-butter-masala", qty: 1, who: null, round: null, prep: "jain" },
       { key: "b", dishId: "kadai-paneer", qty: 2, who: null, round: null, prep: "jain" },
-      { key: "c", dishId: "kothimbir-vadi", qty: 1, who: null, round: null, prep: "jain" },
+      { key: "c", dishId: "bhindi-masala", qty: 1, who: null, round: null, prep: "jain" },
       { key: "d", dishId: "sev-puri", qty: 1, who: null, round: null, prep: "jain" },
     ],
     placed: { "sev-puri||jain|": 1 },
@@ -161,7 +161,7 @@ test("A7: restoring older drafts moves only the unambiguous Jain line, keeps dou
   assert.equal(lineOf("jain-paneer-butter-masala")!.qty, 1, "one plate under one request maps to the listed Jain dish");
   assert.equal(lineOf("kadai-paneer")!.prep, "jain", "two plates under one request stay as they were");
   assert.equal(lineCheck(lineOf("kadai-paneer")!)?.kind, "jain-split");
-  assert.equal(lineCheck(lineOf("kothimbir-vadi")!)?.kind, "jain-unlisted");
+  assert.equal(lineCheck(lineOf("bhindi-masala")!)?.kind, "jain-unlisted");
   assert.equal(lineOf("sev-puri")!.prep, "jain", "an already-ordered line is history");
   assert.equal(lineCheck(lineOf("sev-puri")!), null);
   const once = JSON.stringify(getTable().lines);
@@ -201,7 +201,7 @@ test("C2: rice − in A and naan + in B at the same moment: ₹1,580 becomes ₹
   // B has read the table; A's change lands before B writes. B's write replaces A's in storage.
   b.__raceBeforeWrite(() => assert.ok(stepLine(rice, -1).ok));
   assert.ok(b.stepLine(naan, 1).ok);
-  const stored = () => JSON.parse(localStorage.getItem(`menu-sagar:table:${getTable().table}`)!);
+  const stored = () => JSON.parse(localStorage.getItem(`tablesay:table:${getTable().table}`)!);
   assert.equal(stored().lines.find((l: { dishId: string }) => l.dishId === "jeera-rice").qty, 3, "the race happened: A's change was overwritten");
   refreshTable(); // A hears B's write, sees its own change missing, and applies it again on top
   b.refreshTable();
@@ -220,7 +220,7 @@ test("C3: rice + from both tabs at once makes three rice (₹1,265); replaying a
   const rice = lineOf("jeera-rice")!.key;
   b.__raceBeforeWrite(() => assert.ok(stepLine(rice, 1, { id: "a-plus" }).ok));
   assert.ok(b.stepLine(rice, 1, { id: "b-plus" }).ok);
-  assert.equal(JSON.parse(localStorage.getItem(`menu-sagar:table:${getTable().table}`)!).lines.find((l: { dishId: string }) => l.dishId === "jeera-rice").qty, 2, "the race happened");
+  assert.equal(JSON.parse(localStorage.getItem(`tablesay:table:${getTable().table}`)!).lines.find((l: { dishId: string }) => l.dishId === "jeera-rice").qty, 2, "the race happened");
   refreshTable();
   b.refreshTable();
   assert.equal(lineOf("jeera-rice")!.qty, 3);

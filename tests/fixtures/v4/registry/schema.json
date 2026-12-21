@@ -1,0 +1,455 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "properties": {
+  "Turn": {
+   "$ref": "#/$defs/Turn"
+  },
+  "StatusNotice": {
+   "$ref": "#/$defs/StatusNotice"
+  },
+  "WaiterVoice": {
+   "$ref": "#/$defs/WaiterVoice"
+  },
+  "ChoiceChips": {
+   "$ref": "#/$defs/ChoiceChips"
+  },
+  "PartySize": {
+   "$ref": "#/$defs/PartySize"
+  },
+  "SpiceLevel": {
+   "$ref": "#/$defs/SpiceLevel"
+  },
+  "BudgetPicker": {
+   "$ref": "#/$defs/BudgetPicker"
+  },
+  "OpenTasks": {
+   "$ref": "#/$defs/OpenTasks"
+  },
+  "DietMix": {
+   "$ref": "#/$defs/DietMix"
+  },
+  "DishCompare": {
+   "$ref": "#/$defs/DishCompare"
+  },
+  "DishExplainer": {
+   "$ref": "#/$defs/DishExplainer"
+  },
+  "OrderTray": {
+   "$ref": "#/$defs/OrderTray"
+  },
+  "DishCard": {
+   "$ref": "#/$defs/DishCard"
+  }
+ },
+ "required": [
+  "Turn",
+  "StatusNotice",
+  "WaiterVoice",
+  "ChoiceChips",
+  "PartySize",
+  "SpiceLevel",
+  "BudgetPicker",
+  "OpenTasks",
+  "DietMix",
+  "DishCompare",
+  "DishExplainer",
+  "OrderTray",
+  "DishCard"
+ ],
+ "additionalProperties": false,
+ "$defs": {
+  "Turn": {
+   "type": "object",
+   "properties": {
+    "line": {
+     "type": "string"
+    },
+    "sections": {
+     "type": "array",
+     "items": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/StatusNotice"
+       },
+       {
+        "$ref": "#/$defs/WaiterVoice"
+       },
+       {
+        "$ref": "#/$defs/ChoiceChips"
+       },
+       {
+        "$ref": "#/$defs/PartySize"
+       },
+       {
+        "$ref": "#/$defs/SpiceLevel"
+       },
+       {
+        "$ref": "#/$defs/BudgetPicker"
+       },
+       {
+        "$ref": "#/$defs/OpenTasks"
+       },
+       {
+        "$ref": "#/$defs/DietMix"
+       },
+       {
+        "$ref": "#/$defs/DishCompare"
+       },
+       {
+        "$ref": "#/$defs/DishExplainer"
+       },
+       {
+        "$ref": "#/$defs/OrderTray"
+       }
+      ]
+     }
+    }
+   },
+   "required": [
+    "line",
+    "sections"
+   ],
+   "additionalProperties": false,
+   "description": "One waiter turn: a line and its sections. Root component."
+  },
+  "StatusNotice": {
+   "type": "object",
+   "properties": {
+    "holdId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "holdId"
+   ],
+   "additionalProperties": false,
+   "description": "A hold on part of the order (an allergy or a conflict), with what happens next."
+  },
+  "WaiterVoice": {
+   "type": "object",
+   "properties": {
+    "noteId": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string",
+     "enum": [
+      "added",
+      "refused",
+      "missing",
+      "conflict",
+      "unclear",
+      "no_speech",
+      "error",
+      "ran_out",
+      "nothing",
+      "kept"
+     ]
+    }
+   },
+   "required": [
+    "noteId",
+    "reason"
+   ],
+   "additionalProperties": false,
+   "description": "A short note from the waiter: something left out, not found, or not caught."
+  },
+  "ChoiceChips": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "A single or multiple choice question or its confirmed answer."
+  },
+  "PartySize": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "Host controls for adult and child counts."
+  },
+  "SpiceLevel": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "Host heat levels for the named audience."
+  },
+  "BudgetPicker": {
+   "type": "object",
+   "properties": {
+    "questionId": {
+     "type": "string"
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "questionId",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "Host price tiers for the current table."
+  },
+  "OpenTasks": {
+   "type": "object",
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "actionId": {
+        "$ref": "#/$defs/ActionExpression"
+       }
+      },
+      "required": [
+       "label",
+       "actionId"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "items"
+   ],
+   "additionalProperties": false,
+   "description": "Summary chips for the remaining tasks and questions. Use only the host's labels and actions."
+  },
+  "ActionExpression": {
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "open_url"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type",
+      "url"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "continue_conversation"
+      },
+      "context": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "params": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "type"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "DietMix": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "cards": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/DishCard"
+     }
+    },
+    "optionIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "taskId",
+    "cards",
+    "optionIds"
+   ],
+   "additionalProperties": false,
+   "description": "One task's section: who it's for, its dish cards and its own options."
+  },
+  "DishCard": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "dishId": {
+     "type": "string"
+    },
+    "variant": {
+     "type": "string",
+     "enum": [
+      "full",
+      "compact"
+     ]
+    },
+    "choose": {
+     "$ref": "#/$defs/ActionExpression"
+    }
+   },
+   "required": [
+    "taskId",
+    "dishId",
+    "variant",
+    "choose"
+   ],
+   "additionalProperties": false,
+   "description": "One dish with its name, price, diet marks and an Add button."
+  },
+  "DishCompare": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "dishIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "chooseA": {
+     "$ref": "#/$defs/ActionExpression"
+    },
+    "chooseB": {
+     "$ref": "#/$defs/ActionExpression"
+    }
+   },
+   "required": [
+    "taskId",
+    "dishIds",
+    "chooseA",
+    "chooseB"
+   ],
+   "additionalProperties": false,
+   "description": "Two dishes side by side, each with its own Add."
+  },
+  "DishExplainer": {
+   "type": "object",
+   "properties": {
+    "dishId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "dishId"
+   ],
+   "additionalProperties": false,
+   "description": "What a dish is: description, portion, heat, diet marks and protein."
+  },
+  "OrderTray": {
+   "type": "object",
+   "properties": {
+    "roundId": {
+     "type": "string"
+    },
+    "optionId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "roundId",
+    "optionId"
+   ],
+   "additionalProperties": false,
+   "description": "The round so far, with a button to review it."
+  }
+ },
+ "actions": {
+  "Do": {
+   "description": "Runs one host option by its id.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "actionId": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "actionId"
+    ],
+    "additionalProperties": false
+   }
+  }
+ }
+}

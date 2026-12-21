@@ -1,0 +1,3771 @@
+{
+  "use": "Test catalogue only. Prices and arithmetic are fixed for this suite. Substitute actual catalogue IDs and values in the deployed product. Never use these inputs for phrase matching in production.",
+  "schemaVersion": 3,
+  "source": {
+    "file": "tablesay-menu.csv",
+    "sha256": "acc016a33c4f8f42e5c8da32a924dde1d24ee1e8c4d11d7d40a8f2fda5d93f69",
+    "fictionalRows": 118,
+    "legacyJainCounts": {
+      "on_request": 24,
+      "no": 61,
+      "yes": 28,
+      "unknown": 5
+    },
+    "currency": "INR in whole rupees"
+  },
+  "jainMenu": {
+    "note": "28 existing IDs and five proposed test-only variants. All 24 possible variants require a restaurant decision before live use. Approve all real section memberships separately.",
+    "testSectionIds": [
+      "jain-paneer-tikka",
+      "corn-cheese-balls",
+      "jain-pav-bhaji",
+      "jain-sev-puri",
+      "jain-paneer-butter-masala",
+      "jain-kadai-paneer",
+      "jain-veg-biryani",
+      "jeera-rice",
+      "steamed-rice",
+      "tandoori-roti",
+      "butter-roti",
+      "laccha-paratha",
+      "chapati",
+      "neer-dosa",
+      "boondi-raita",
+      "chaas",
+      "sweet-lassi",
+      "nimbu-soda",
+      "jaljeera",
+      "aam-panna",
+      "virgin-mojito",
+      "kokum-sherbet",
+      "cold-coffee",
+      "filter-coffee",
+      "bottled-water",
+      "gulab-jamun",
+      "rasmalai",
+      "malai-kulfi",
+      "vanilla-ice-cream",
+      "chocolate-ice-cream",
+      "mango-ice-cream",
+      "butterscotch",
+      "sitaphal",
+      "jain-chana-masala",
+      "jain-chilli-cheese-toast",
+      "jain-dal-tadka",
+      "jain-kothimbir-vadi",
+      "jain-malai-paneer-tikka",
+      "jain-masala-papad",
+      "jain-palak-paneer",
+      "jain-sweet-corn-soup",
+      "jain-uttapam",
+      "jain-veg-fried-rice",
+      "royal-falooda",
+      "sizzling-brownie"
+    ],
+    "candidates": [
+      {
+        "proposedItemId": "jain-paneer-tikka",
+        "baseItemId": "paneer-tikka",
+        "proposedName": "Jain Paneer Tikka",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-kothimbir-vadi",
+        "baseItemId": "kothimbir-vadi",
+        "proposedName": "Jain Kothimbir Vadi",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-masala-papad",
+        "baseItemId": "masala-papad",
+        "proposedName": "Jain Masala Papad",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-malai-paneer-tikka",
+        "baseItemId": "malai-paneer-tikka",
+        "proposedName": "Jain Malai Paneer Tikka",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-sev-puri",
+        "baseItemId": "sev-puri",
+        "proposedName": "Jain Sev Puri",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-chilli-cheese-toast",
+        "baseItemId": "chilli-cheese-toast",
+        "proposedName": "Jain Chilli Cheese Toast",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-idli",
+        "baseItemId": "idli",
+        "proposedName": "Jain Idli Sambar",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-sada-dosa",
+        "baseItemId": "sada-dosa",
+        "proposedName": "Jain Sada Dosa",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-uttapam",
+        "baseItemId": "uttapam",
+        "proposedName": "Jain Mixed Veg Uttapam",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-sweet-corn-soup",
+        "baseItemId": "sweet-corn-soup",
+        "proposedName": "Jain Sweet Corn Veg Soup",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-tomato-soup",
+        "baseItemId": "tomato-soup",
+        "proposedName": "Jain Cream of Tomato Soup",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-paneer-butter-masala",
+        "baseItemId": "paneer-butter-masala",
+        "proposedName": "Jain Paneer Butter Masala",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-palak-paneer",
+        "baseItemId": "palak-paneer",
+        "proposedName": "Jain Palak Paneer",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-kadai-paneer",
+        "baseItemId": "kadai-paneer",
+        "proposedName": "Jain Kadai Paneer",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-veg-makhanwala",
+        "baseItemId": "veg-makhanwala",
+        "proposedName": "Jain Veg Makhanwala",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-bhindi-masala",
+        "baseItemId": "bhindi-masala",
+        "proposedName": "Jain Bhindi Masala",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-chana-masala",
+        "baseItemId": "chana-masala",
+        "proposedName": "Jain Chana Masala",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-dal-tadka",
+        "baseItemId": "dal-tadka",
+        "proposedName": "Jain Dal Tadka",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-veg-fried-rice",
+        "baseItemId": "veg-fried-rice",
+        "proposedName": "Jain Veg Fried Rice",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-veg-hakka",
+        "baseItemId": "veg-hakka",
+        "proposedName": "Jain Veg Hakka Noodles",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-veg-biryani",
+        "baseItemId": "veg-biryani",
+        "proposedName": "Jain Veg Dum Biryani",
+        "includedInTest": true,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-tawa-pulao",
+        "baseItemId": "tawa-pulao",
+        "proposedName": "Jain Tawa Pulao",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-dal-khichdi",
+        "baseItemId": "dal-khichdi",
+        "proposedName": "Jain Dal Khichdi",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      },
+      {
+        "proposedItemId": "jain-curd-rice",
+        "baseItemId": "curd-rice",
+        "proposedName": "Jain Curd Rice",
+        "includedInTest": false,
+        "restaurantDecision": "pending",
+        "restaurantPriceInr": null
+      }
+    ]
+  },
+  "itemsForTests": [
+    {
+      "id": "paneer-tikka",
+      "familyId": "paneer-tikka",
+      "displayName": "Paneer Tikka",
+      "serverName": "Paneer Tikka",
+      "priceInr": 420,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jain-paneer-tikka",
+      "familyId": "paneer-tikka",
+      "displayName": "Jain Paneer Tikka",
+      "serverName": "Jain Paneer Tikka",
+      "priceInr": 420,
+      "sourceJain": "proposed_test_variant",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-lollipop",
+      "familyId": "chicken-lollipop",
+      "displayName": "Chicken Lollipop",
+      "serverName": "Chicken Lollipop",
+      "priceInr": 390,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "kothimbir-vadi",
+      "familyId": "kothimbir-vadi",
+      "displayName": "Kothimbir Vadi",
+      "serverName": "Kothimbir Vadi",
+      "priceInr": 280,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "hara-bhara-kabab",
+      "familyId": "hara-bhara-kabab",
+      "displayName": "Hara Bhara Kebab",
+      "serverName": "Hara Bhara Kebab",
+      "priceInr": 315,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-crispy",
+      "familyId": "veg-crispy",
+      "displayName": "Veg Crispy",
+      "serverName": "Veg Crispy",
+      "priceInr": 295,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "paneer-chilli",
+      "familyId": "paneer-chilli",
+      "displayName": "Paneer Chilli Dry",
+      "serverName": "Paneer Chilli Dry",
+      "priceInr": 390,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "corn-cheese-balls",
+      "familyId": "corn-cheese-balls",
+      "displayName": "Cheese Corn Balls",
+      "serverName": "Cheese Corn Balls",
+      "priceInr": 325,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "mushroom-tikka",
+      "familyId": "mushroom-tikka",
+      "displayName": "Mushroom Tikka",
+      "serverName": "Mushroom Tikka",
+      "priceInr": 365,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-manchurian-dry",
+      "familyId": "veg-manchurian-dry",
+      "displayName": "Veg Manchurian Dry",
+      "serverName": "Veg Manchurian Dry",
+      "priceInr": 300,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-spring-roll",
+      "familyId": "veg-spring-roll",
+      "displayName": "Veg Spring Roll",
+      "serverName": "Veg Spring Roll",
+      "priceInr": 275,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "masala-papad",
+      "familyId": "masala-papad",
+      "displayName": "Masala Papad",
+      "serverName": "Masala Papad",
+      "priceInr": 95,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "1 piece",
+      "piecesPerOrder": 1,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "french-fries",
+      "familyId": "french-fries",
+      "displayName": "French Fries",
+      "serverName": "French Fries",
+      "priceInr": 190,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "1 basket",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "sabudana-vada",
+      "familyId": "sabudana-vada",
+      "displayName": "Sabudana Vada",
+      "serverName": "Sabudana Vada",
+      "priceInr": 210,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "4 pieces",
+      "piecesPerOrder": 4,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "malai-paneer-tikka",
+      "familyId": "malai-paneer-tikka",
+      "displayName": "Malai Paneer Tikka",
+      "serverName": "Malai Paneer Tikka",
+      "priceInr": 435,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "tandoori-chicken",
+      "familyId": "tandoori-chicken",
+      "displayName": "Tandoori Chicken Half",
+      "serverName": "Tandoori Chicken Half",
+      "priceInr": 440,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "4 pieces • half bird",
+      "piecesPerOrder": 4,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-tikka",
+      "familyId": "chicken-tikka",
+      "displayName": "Chicken Tikka",
+      "serverName": "Chicken Tikka",
+      "priceInr": 415,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-malai-tikka",
+      "familyId": "chicken-malai-tikka",
+      "displayName": "Chicken Malai Tikka",
+      "serverName": "Chicken Malai Tikka",
+      "priceInr": 445,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-seekh",
+      "familyId": "chicken-seekh",
+      "displayName": "Chicken Seekh Kebab",
+      "serverName": "Chicken Seekh Kebab",
+      "priceInr": 395,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "4 pieces",
+      "piecesPerOrder": 4,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-chilli",
+      "familyId": "chicken-chilli",
+      "displayName": "Chicken Chilli Dry",
+      "serverName": "Chicken Chilli Dry",
+      "priceInr": 385,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-65",
+      "familyId": "chicken-65",
+      "displayName": "Chicken 65",
+      "serverName": "Chicken 65",
+      "priceInr": 395,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "prawns-koliwada",
+      "familyId": "prawns-koliwada",
+      "displayName": "Prawns Koliwada",
+      "serverName": "Prawns Koliwada",
+      "priceInr": 525,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "surmai-fry",
+      "familyId": "surmai-fry",
+      "displayName": "Surmai Tawa Fry",
+      "serverName": "Surmai Tawa Fry",
+      "priceInr": 545,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "1 piece",
+      "piecesPerOrder": 1,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "bombil-fry",
+      "familyId": "bombil-fry",
+      "displayName": "Bombil Fry",
+      "serverName": "Bombil Fry",
+      "priceInr": 390,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Starters",
+      "course": "starter",
+      "portion": "3 pieces",
+      "piecesPerOrder": 3,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "pav-bhaji",
+      "familyId": "pav-bhaji",
+      "displayName": "Pav Bhaji",
+      "serverName": "Pav Bhaji",
+      "priceInr": 220,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "1 bhaji + 2 pav",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jain-pav-bhaji",
+      "familyId": "pav-bhaji",
+      "displayName": "Jain Pav Bhaji",
+      "serverName": "Jain Pav Bhaji",
+      "priceInr": 245,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "1 bhaji + 2 pav",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "masala-pav",
+      "familyId": "masala-pav",
+      "displayName": "Masala Pav",
+      "serverName": "Masala Pav",
+      "priceInr": 180,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "vada-pav",
+      "familyId": "vada-pav",
+      "displayName": "Vada Pav",
+      "serverName": "Vada Pav",
+      "priceInr": 85,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "1 portion",
+      "piecesPerOrder": 1,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "sev-puri",
+      "familyId": "sev-puri",
+      "displayName": "Sev Puri",
+      "serverName": "Sev Puri",
+      "priceInr": 125,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jain-sev-puri",
+      "familyId": "sev-puri",
+      "displayName": "Jain Sev Puri",
+      "serverName": "Jain Sev Puri",
+      "priceInr": 125,
+      "sourceJain": "proposed_test_variant",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "dahi-puri",
+      "familyId": "dahi-puri",
+      "displayName": "Dahi Batata Puri",
+      "serverName": "Dahi Batata Puri",
+      "priceInr": 155,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Mumbai favourites",
+      "course": "snack",
+      "portion": "6 pieces",
+      "piecesPerOrder": 6,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "bombay-grill",
+      "familyId": "bombay-grill",
+      "displayName": "Bombay Veg Grilled Sandwich",
+      "serverName": "Bombay Veg Grilled Sandwich",
+      "priceInr": 225,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Sandwiches & toast",
+      "course": "snack",
+      "portion": "1 sandwich",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chilli-cheese-toast",
+      "familyId": "chilli-cheese-toast",
+      "displayName": "Chilli Cheese Toast",
+      "serverName": "Chilli Cheese Toast",
+      "priceInr": 205,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Sandwiches & toast",
+      "course": "snack",
+      "portion": "4 pieces",
+      "piecesPerOrder": 4,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-club",
+      "familyId": "chicken-club",
+      "displayName": "Chicken Club Sandwich",
+      "serverName": "Chicken Club Sandwich",
+      "priceInr": 320,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Sandwiches & toast",
+      "course": "snack",
+      "portion": "1 sandwich",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "idli",
+      "familyId": "idli",
+      "displayName": "Idli Sambar",
+      "serverName": "Idli Sambar",
+      "priceInr": 120,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "South Indian",
+      "course": "snack",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "medu-vada",
+      "familyId": "medu-vada",
+      "displayName": "Medu Vada",
+      "serverName": "Medu Vada",
+      "priceInr": 135,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "South Indian",
+      "course": "snack",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "sada-dosa",
+      "familyId": "sada-dosa",
+      "displayName": "Sada Dosa",
+      "serverName": "Sada Dosa",
+      "priceInr": 140,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "South Indian",
+      "course": "snack",
+      "portion": "1 portion",
+      "piecesPerOrder": 1,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "masala-dosa",
+      "familyId": "masala-dosa",
+      "displayName": "Masala Dosa",
+      "serverName": "Masala Dosa",
+      "priceInr": 175,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "South Indian",
+      "course": "snack",
+      "portion": "1 portion",
+      "piecesPerOrder": 1,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "mysore-dosa",
+      "familyId": "mysore-dosa",
+      "displayName": "Mysore Masala Dosa",
+      "serverName": "Mysore Masala Dosa",
+      "priceInr": 195,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "South Indian",
+      "course": "snack",
+      "portion": "1 portion",
+      "piecesPerOrder": 1,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "uttapam",
+      "familyId": "uttapam",
+      "displayName": "Mixed Veg Uttapam",
+      "serverName": "Mixed Veg Uttapam",
+      "priceInr": 185,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "South Indian",
+      "course": "snack",
+      "portion": "1 portion",
+      "piecesPerOrder": 1,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-manchow",
+      "familyId": "veg-manchow",
+      "displayName": "Veg Manchow Soup",
+      "serverName": "Veg Manchow Soup",
+      "priceInr": 175,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Soups",
+      "course": "starter",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-manchow",
+      "familyId": "chicken-manchow",
+      "displayName": "Chicken Manchow Soup",
+      "serverName": "Chicken Manchow Soup",
+      "priceInr": 205,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Soups",
+      "course": "starter",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "sweet-corn-soup",
+      "familyId": "sweet-corn-soup",
+      "displayName": "Sweet Corn Veg Soup",
+      "serverName": "Sweet Corn Veg Soup",
+      "priceInr": 165,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Soups",
+      "course": "starter",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "tomato-soup",
+      "familyId": "tomato-soup",
+      "displayName": "Cream of Tomato Soup",
+      "serverName": "Cream of Tomato Soup",
+      "priceInr": 165,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Soups",
+      "course": "starter",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "paneer-butter-masala",
+      "familyId": "paneer-butter-masala",
+      "displayName": "Paneer Butter Masala",
+      "serverName": "Paneer Butter Masala",
+      "priceInr": 395,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jain-paneer-butter-masala",
+      "familyId": "paneer-butter-masala",
+      "displayName": "Jain Paneer Butter Masala",
+      "serverName": "Jain Paneer Butter Masala",
+      "priceInr": 395,
+      "sourceJain": "proposed_test_variant",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "paneer-lababdar",
+      "familyId": "paneer-lababdar",
+      "displayName": "Paneer Lababdar",
+      "serverName": "Paneer Lababdar",
+      "priceInr": 425,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "palak-paneer",
+      "familyId": "palak-paneer",
+      "displayName": "Palak Paneer",
+      "serverName": "Palak Paneer",
+      "priceInr": 385,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "kadai-paneer",
+      "familyId": "kadai-paneer",
+      "displayName": "Kadai Paneer",
+      "serverName": "Kadai Paneer",
+      "priceInr": 410,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 kadai",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jain-kadai-paneer",
+      "familyId": "kadai-paneer",
+      "displayName": "Jain Kadai Paneer",
+      "serverName": "Jain Kadai Paneer",
+      "priceInr": 410,
+      "sourceJain": "proposed_test_variant",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 kadai",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-kolhapuri",
+      "familyId": "veg-kolhapuri",
+      "displayName": "Veg Kolhapuri",
+      "serverName": "Veg Kolhapuri",
+      "priceInr": 355,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-makhanwala",
+      "familyId": "veg-makhanwala",
+      "displayName": "Veg Makhanwala",
+      "serverName": "Veg Makhanwala",
+      "priceInr": 350,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "malai-kofta",
+      "familyId": "malai-kofta",
+      "displayName": "Malai Kofta",
+      "serverName": "Malai Kofta",
+      "priceInr": 390,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "4 pieces",
+      "piecesPerOrder": 4,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "bhindi-masala",
+      "familyId": "bhindi-masala",
+      "displayName": "Bhindi Masala",
+      "serverName": "Bhindi Masala",
+      "priceInr": 315,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 kadai",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chana-masala",
+      "familyId": "chana-masala",
+      "displayName": "Chana Masala",
+      "serverName": "Chana Masala",
+      "priceInr": 315,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Veg mains",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "dal-tadka",
+      "familyId": "dal-tadka",
+      "displayName": "Dal Tadka",
+      "serverName": "Dal Tadka",
+      "priceInr": 275,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Dal",
+      "course": "main",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "dal-makhani",
+      "familyId": "dal-makhani",
+      "displayName": "Dal Makhani",
+      "serverName": "Dal Makhani",
+      "priceInr": 335,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Dal",
+      "course": "main",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "butter-chicken",
+      "familyId": "butter-chicken",
+      "displayName": "Butter Chicken",
+      "serverName": "Butter Chicken",
+      "priceInr": 470,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-tikka-masala",
+      "familyId": "chicken-tikka-masala",
+      "displayName": "Chicken Tikka Masala",
+      "serverName": "Chicken Tikka Masala",
+      "priceInr": 465,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-kolhapuri",
+      "familyId": "chicken-kolhapuri",
+      "displayName": "Chicken Kolhapuri",
+      "serverName": "Chicken Kolhapuri",
+      "priceInr": 445,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-sukka",
+      "familyId": "chicken-sukka",
+      "displayName": "Chicken Sukka",
+      "serverName": "Chicken Sukka",
+      "priceInr": 435,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "1 kadai",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "egg-curry",
+      "familyId": "egg-curry",
+      "displayName": "Egg Curry",
+      "serverName": "Egg Curry",
+      "priceInr": 275,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "2 whole eggs",
+      "piecesPerOrder": 2,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "mutton-rassa",
+      "familyId": "mutton-rassa",
+      "displayName": "Mutton Rassa",
+      "serverName": "Mutton Rassa",
+      "priceInr": 575,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "prawn-curry",
+      "familyId": "prawn-curry",
+      "displayName": "Malvani Prawn Curry",
+      "serverName": "Malvani Prawn Curry",
+      "priceInr": 540,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "fish-curry",
+      "familyId": "fish-curry",
+      "displayName": "Malvani Fish Curry",
+      "serverName": "Malvani Fish Curry",
+      "priceInr": 495,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chicken, mutton & seafood",
+      "course": "main",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-manchurian",
+      "familyId": "veg-manchurian",
+      "displayName": "Veg Manchurian Gravy",
+      "serverName": "Veg Manchurian Gravy",
+      "priceInr": 325,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Chinese gravies",
+      "course": "main",
+      "portion": "8 pieces",
+      "piecesPerOrder": 8,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-schezwan",
+      "familyId": "chicken-schezwan",
+      "displayName": "Schezwan Chicken Gravy",
+      "serverName": "Schezwan Chicken Gravy",
+      "priceInr": 395,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Chinese gravies",
+      "course": "main",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-fried-rice",
+      "familyId": "veg-fried-rice",
+      "displayName": "Veg Fried Rice",
+      "serverName": "Veg Fried Rice",
+      "priceInr": 265,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Fried rice & noodles",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-fried-rice",
+      "familyId": "chicken-fried-rice",
+      "displayName": "Chicken Fried Rice",
+      "serverName": "Chicken Fried Rice",
+      "priceInr": 335,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Fried rice & noodles",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-hakka",
+      "familyId": "veg-hakka",
+      "displayName": "Veg Hakka Noodles",
+      "serverName": "Veg Hakka Noodles",
+      "priceInr": 275,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Fried rice & noodles",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-hakka",
+      "familyId": "chicken-hakka",
+      "displayName": "Chicken Hakka Noodles",
+      "serverName": "Chicken Hakka Noodles",
+      "priceInr": 340,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Fried rice & noodles",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-triple",
+      "familyId": "veg-triple",
+      "displayName": "Veg Triple Schezwan Rice",
+      "serverName": "Veg Triple Schezwan Rice",
+      "priceInr": 375,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Fried rice & noodles",
+      "course": "main",
+      "portion": "1 combo",
+      "piecesPerOrder": null,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-triple",
+      "familyId": "chicken-triple",
+      "displayName": "Chicken Triple Schezwan Rice",
+      "serverName": "Chicken Triple Schezwan Rice",
+      "priceInr": 440,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Fried rice & noodles",
+      "course": "main",
+      "portion": "1 combo",
+      "piecesPerOrder": null,
+      "heat": "hot",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "paneer-sizzler",
+      "familyId": "paneer-sizzler",
+      "displayName": "Paneer Shashlik Sizzler",
+      "serverName": "Paneer Shashlik Sizzler",
+      "priceInr": 575,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Sizzlers",
+      "course": "main",
+      "portion": "1 sizzler",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-sizzler",
+      "familyId": "chicken-sizzler",
+      "displayName": "Chicken Sizzler",
+      "serverName": "Chicken Sizzler",
+      "priceInr": 645,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Sizzlers",
+      "course": "main",
+      "portion": "1 sizzler",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "veg-biryani",
+      "familyId": "veg-biryani",
+      "displayName": "Veg Dum Biryani",
+      "serverName": "Veg Dum Biryani",
+      "priceInr": 360,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Dum biryani",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jain-veg-biryani",
+      "familyId": "veg-biryani",
+      "displayName": "Jain Veg Dum Biryani",
+      "serverName": "Jain Veg Dum Biryani",
+      "priceInr": 360,
+      "sourceJain": "proposed_test_variant",
+      "veg": "yes",
+      "menuGroup": "Dum biryani",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "chicken-biryani",
+      "familyId": "chicken-biryani",
+      "displayName": "Chicken Dum Biryani",
+      "serverName": "Chicken Dum Biryani",
+      "priceInr": 445,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Dum biryani",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "mutton-biryani",
+      "familyId": "mutton-biryani",
+      "displayName": "Mutton Dum Biryani",
+      "serverName": "Mutton Dum Biryani",
+      "priceInr": 545,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Dum biryani",
+      "course": "main",
+      "portion": "1 handi",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "tawa-pulao",
+      "familyId": "tawa-pulao",
+      "displayName": "Tawa Pulao",
+      "serverName": "Tawa Pulao",
+      "priceInr": 295,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Rice & khichdi",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "medium",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "jeera-rice",
+      "familyId": "jeera-rice",
+      "displayName": "Jeera Rice",
+      "serverName": "Jeera Rice",
+      "priceInr": 220,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Rice & khichdi",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "steamed-rice",
+      "familyId": "steamed-rice",
+      "displayName": "Steamed Rice",
+      "serverName": "Steamed Rice",
+      "priceInr": 185,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Rice & khichdi",
+      "course": "main",
+      "portion": "1 plate",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "dal-khichdi",
+      "familyId": "dal-khichdi",
+      "displayName": "Dal Khichdi",
+      "serverName": "Dal Khichdi",
+      "priceInr": 275,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Rice & khichdi",
+      "course": "main",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "curd-rice",
+      "familyId": "curd-rice",
+      "displayName": "Curd Rice",
+      "serverName": "Curd Rice",
+      "priceInr": 235,
+      "sourceJain": "on_request",
+      "veg": "yes",
+      "menuGroup": "Rice & khichdi",
+      "course": "main",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "tandoori-roti",
+      "familyId": "tandoori-roti",
+      "displayName": "Tandoori Roti",
+      "serverName": "Tandoori Roti",
+      "priceInr": 45,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "butter-roti",
+      "familyId": "butter-roti",
+      "displayName": "Butter Roti",
+      "serverName": "Butter Roti",
+      "priceInr": 55,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "plain-naan",
+      "familyId": "plain-naan",
+      "displayName": "Plain Naan",
+      "serverName": "Plain Naan",
+      "priceInr": 70,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "butter-naan",
+      "familyId": "butter-naan",
+      "displayName": "Butter Naan",
+      "serverName": "Butter Naan",
+      "priceInr": 85,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "garlic-naan",
+      "familyId": "garlic-naan",
+      "displayName": "Garlic Naan",
+      "serverName": "Garlic Naan",
+      "priceInr": 105,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "cheese-naan",
+      "familyId": "cheese-naan",
+      "displayName": "Cheese Garlic Naan",
+      "serverName": "Cheese Garlic Naan",
+      "priceInr": 155,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "laccha-paratha",
+      "familyId": "laccha-paratha",
+      "displayName": "Lachha Paratha",
+      "serverName": "Lachha Paratha",
+      "priceInr": 95,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "chapati",
+      "familyId": "chapati",
+      "displayName": "Chapati",
+      "serverName": "Chapati",
+      "priceInr": 30,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "1 bread",
+      "piecesPerOrder": 1,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "neer-dosa",
+      "familyId": "neer-dosa",
+      "displayName": "Neer Dosa",
+      "serverName": "Neer Dosa",
+      "priceInr": 110,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "extra-pav",
+      "familyId": "extra-pav",
+      "displayName": "Extra Pav",
+      "serverName": "Extra Pav",
+      "priceInr": 45,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Roti, naan & more",
+      "course": "bread",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "boondi-raita",
+      "familyId": "boondi-raita",
+      "displayName": "Boondi Raita",
+      "serverName": "Boondi Raita",
+      "priceInr": 115,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Accompaniments",
+      "course": "side",
+      "portion": "1 bowl",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "chaas",
+      "familyId": "chaas",
+      "displayName": "Masala Chaas",
+      "serverName": "Masala Chaas",
+      "priceInr": 95,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "250 ml",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "sweet-lassi",
+      "familyId": "sweet-lassi",
+      "displayName": "Sweet Lassi",
+      "serverName": "Sweet Lassi",
+      "priceInr": 150,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "300 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "sol-kadhi",
+      "familyId": "sol-kadhi",
+      "displayName": "Sol Kadhi",
+      "serverName": "Sol Kadhi",
+      "priceInr": 125,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "200 ml",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "nimbu-soda",
+      "familyId": "nimbu-soda",
+      "displayName": "Fresh Lime Soda",
+      "serverName": "Fresh Lime Soda",
+      "priceInr": 115,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "300 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "jaljeera",
+      "familyId": "jaljeera",
+      "displayName": "Jaljeera",
+      "serverName": "Jaljeera",
+      "priceInr": 110,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "250 ml",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "aam-panna",
+      "familyId": "aam-panna",
+      "displayName": "Aam Panna",
+      "serverName": "Aam Panna",
+      "priceInr": 135,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "250 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "virgin-mojito",
+      "familyId": "virgin-mojito",
+      "displayName": "Virgin Mojito",
+      "serverName": "Virgin Mojito",
+      "priceInr": 195,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "300 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "kokum-sherbet",
+      "familyId": "kokum-sherbet",
+      "displayName": "Kokum Sharbat",
+      "serverName": "Kokum Sharbat",
+      "priceInr": 115,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coolers",
+      "course": "drink",
+      "portion": "250 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "cold-coffee",
+      "familyId": "cold-coffee",
+      "displayName": "Cold Coffee",
+      "serverName": "Cold Coffee",
+      "priceInr": 175,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coffee & chai",
+      "course": "drink",
+      "portion": "300 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "filter-coffee",
+      "familyId": "filter-coffee",
+      "displayName": "Filter Coffee",
+      "serverName": "Filter Coffee",
+      "priceInr": 85,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Coffee & chai",
+      "course": "drink",
+      "portion": "120 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "masala-chai",
+      "familyId": "masala-chai",
+      "displayName": "Masala Chai",
+      "serverName": "Masala Chai",
+      "priceInr": 65,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Coffee & chai",
+      "course": "drink",
+      "portion": "120 ml",
+      "piecesPerOrder": null,
+      "heat": "mild",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "bottled-water",
+      "familyId": "bottled-water",
+      "displayName": "Packaged Water",
+      "serverName": "Packaged Water",
+      "priceInr": 40,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Water",
+      "course": "drink",
+      "portion": "1000 ml",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "lager",
+      "familyId": "lager",
+      "displayName": "Kingfisher Premium",
+      "serverName": "Kingfisher Premium",
+      "priceInr": 285,
+      "sourceJain": "unknown",
+      "veg": "unknown",
+      "menuGroup": "Beer & spirits",
+      "course": "bar",
+      "portion": "330 ml",
+      "piecesPerOrder": null,
+      "heat": "n/a",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "strong-beer",
+      "familyId": "strong-beer",
+      "displayName": "Kingfisher Strong",
+      "serverName": "Kingfisher Strong",
+      "priceInr": 425,
+      "sourceJain": "unknown",
+      "veg": "unknown",
+      "menuGroup": "Beer & spirits",
+      "course": "bar",
+      "portion": "650 ml",
+      "piecesPerOrder": null,
+      "heat": "n/a",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "whisky",
+      "familyId": "whisky",
+      "displayName": "Blenders Pride Whisky",
+      "serverName": "Blenders Pride Whisky",
+      "priceInr": 210,
+      "sourceJain": "unknown",
+      "veg": "unknown",
+      "menuGroup": "Beer & spirits",
+      "course": "bar",
+      "portion": "30 ml",
+      "piecesPerOrder": null,
+      "heat": "n/a",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "dark-rum",
+      "familyId": "dark-rum",
+      "displayName": "Old Monk Rum",
+      "serverName": "Old Monk Rum",
+      "priceInr": 165,
+      "sourceJain": "unknown",
+      "veg": "unknown",
+      "menuGroup": "Beer & spirits",
+      "course": "bar",
+      "portion": "30 ml",
+      "piecesPerOrder": null,
+      "heat": "n/a",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "gin",
+      "familyId": "gin",
+      "displayName": "Greater Than Gin",
+      "serverName": "Greater Than Gin",
+      "priceInr": 245,
+      "sourceJain": "unknown",
+      "veg": "unknown",
+      "menuGroup": "Beer & spirits",
+      "course": "bar",
+      "portion": "30 ml",
+      "piecesPerOrder": null,
+      "heat": "n/a",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "gulab-jamun",
+      "familyId": "gulab-jamun",
+      "displayName": "Gulab Jamun",
+      "serverName": "Gulab Jamun",
+      "priceInr": 155,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Desserts",
+      "course": "dessert",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "rasmalai",
+      "familyId": "rasmalai",
+      "displayName": "Rasmalai",
+      "serverName": "Rasmalai",
+      "priceInr": 185,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Desserts",
+      "course": "dessert",
+      "portion": "2 pieces",
+      "piecesPerOrder": 2,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "caramel-custard",
+      "familyId": "caramel-custard",
+      "displayName": "Caramel Custard",
+      "serverName": "Caramel Custard",
+      "priceInr": 170,
+      "sourceJain": "no",
+      "veg": "no",
+      "menuGroup": "Desserts",
+      "course": "dessert",
+      "portion": "1 portion",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "sizzling-brownie",
+      "familyId": "sizzling-brownie",
+      "displayName": "Sizzling Brownie",
+      "serverName": "Sizzling Brownie",
+      "priceInr": 310,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Desserts",
+      "course": "dessert",
+      "portion": "1 sizzler",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "malai-kulfi",
+      "familyId": "malai-kulfi",
+      "displayName": "Malai Kulfi",
+      "serverName": "Malai Kulfi",
+      "priceInr": 145,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Desserts",
+      "course": "dessert",
+      "portion": "1 kulfi",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "royal-falooda",
+      "familyId": "royal-falooda",
+      "displayName": "Royal Falooda",
+      "serverName": "Royal Falooda",
+      "priceInr": 230,
+      "sourceJain": "no",
+      "veg": "yes",
+      "menuGroup": "Desserts",
+      "course": "dessert",
+      "portion": "1 glass",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": false,
+      "productionApproved": false
+    },
+    {
+      "id": "vanilla-ice-cream",
+      "familyId": "vanilla-ice-cream",
+      "displayName": "Vanilla Ice Cream",
+      "serverName": "Vanilla Ice Cream",
+      "priceInr": 115,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Ice cream",
+      "course": "dessert",
+      "portion": "2 scoops",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "chocolate-ice-cream",
+      "familyId": "chocolate-ice-cream",
+      "displayName": "Chocolate Ice Cream",
+      "serverName": "Chocolate Ice Cream",
+      "priceInr": 135,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Ice cream",
+      "course": "dessert",
+      "portion": "2 scoops",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "mango-ice-cream",
+      "familyId": "mango-ice-cream",
+      "displayName": "Mango Ice Cream",
+      "serverName": "Mango Ice Cream",
+      "priceInr": 155,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Ice cream",
+      "course": "dessert",
+      "portion": "2 scoops",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "butterscotch",
+      "familyId": "butterscotch",
+      "displayName": "Butterscotch Ice Cream",
+      "serverName": "Butterscotch Ice Cream",
+      "priceInr": 135,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Ice cream",
+      "course": "dessert",
+      "portion": "2 scoops",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    },
+    {
+      "id": "sitaphal",
+      "familyId": "sitaphal",
+      "displayName": "Sitaphal Ice Cream",
+      "serverName": "Sitaphal Ice Cream",
+      "priceInr": 165,
+      "sourceJain": "yes",
+      "veg": "yes",
+      "menuGroup": "Ice cream",
+      "course": "dessert",
+      "portion": "2 scoops",
+      "piecesPerOrder": null,
+      "heat": "none",
+      "availableInFixture": true,
+      "inDemoJainSection": true,
+      "productionApproved": false
+    }
+  ],
+  "foodChecks": [
+    {
+      "description": "Regular and Jain curries",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "jain-paneer-butter-masala": 1
+      },
+      "expectedFoodSubtotalInr": 790
+    },
+    {
+      "description": "Named Pav Bhaji versions",
+      "linesByItemId": {
+        "pav-bhaji": 1,
+        "jain-pav-bhaji": 1
+      },
+      "expectedFoodSubtotalInr": 465
+    },
+    {
+      "description": "All Jain bread alternative",
+      "linesByItemId": {
+        "jain-paneer-butter-masala": 1,
+        "laccha-paratha": 2
+      },
+      "expectedFoodSubtotalInr": 585
+    },
+    {
+      "description": "Vegetarian swap",
+      "linesByItemId": {
+        "paneer-tikka": 1,
+        "garlic-naan": 2
+      },
+      "expectedFoodSubtotalInr": 630
+    },
+    {
+      "description": "Accepted gravy substitute",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "garlic-naan": 2,
+        "jeera-rice": 1
+      },
+      "expectedFoodSubtotalInr": 825
+    },
+    {
+      "description": "Keep sides",
+      "linesByItemId": {
+        "kadai-paneer": 1,
+        "garlic-naan": 2,
+        "jeera-rice": 1
+      },
+      "expectedFoodSubtotalInr": 840
+    },
+    {
+      "description": "Skip missing gravy",
+      "linesByItemId": {
+        "garlic-naan": 2,
+        "jeera-rice": 1
+      },
+      "expectedFoodSubtotalInr": 430
+    },
+    {
+      "description": "Sequential addition B",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "garlic-naan": 2,
+        "jeera-rice": 1,
+        "hara-bhara-kabab": 1
+      },
+      "expectedFoodSubtotalInr": 1140
+    },
+    {
+      "description": "Sequential addition A",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "garlic-naan": 2,
+        "jeera-rice": 1,
+        "hara-bhara-kabab": 1,
+        "paneer-tikka": 1
+      },
+      "expectedFoodSubtotalInr": 1560
+    },
+    {
+      "description": "Two edits baseline",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "garlic-naan": 2,
+        "jeera-rice": 3,
+        "hara-bhara-kabab": 1
+      },
+      "expectedFoodSubtotalInr": 1580
+    },
+    {
+      "description": "Two edits final",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "garlic-naan": 3,
+        "jeera-rice": 2,
+        "hara-bhara-kabab": 1
+      },
+      "expectedFoodSubtotalInr": 1465
+    },
+    {
+      "description": "Two rice increments",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "garlic-naan": 2,
+        "jeera-rice": 3
+      },
+      "expectedFoodSubtotalInr": 1265
+    },
+    {
+      "description": "New meal only",
+      "linesByItemId": {
+        "hara-bhara-kabab": 1
+      },
+      "expectedFoodSubtotalInr": 315
+    },
+    {
+      "description": "Earlier starters",
+      "linesByItemId": {
+        "corn-cheese-balls": 2,
+        "chicken-lollipop": 2
+      },
+      "expectedFoodSubtotalInr": 1430
+    },
+    {
+      "description": "New breads",
+      "linesByItemId": {
+        "garlic-naan": 2
+      },
+      "expectedFoodSubtotalInr": 210
+    },
+    {
+      "description": "New plus earlier",
+      "linesByItemId": {
+        "corn-cheese-balls": 2,
+        "chicken-lollipop": 2,
+        "garlic-naan": 2
+      },
+      "expectedFoodSubtotalInr": 1640
+    },
+    {
+      "description": "Top up after undo",
+      "linesByItemId": {
+        "corn-cheese-balls": 3,
+        "chicken-lollipop": 2
+      },
+      "expectedFoodSubtotalInr": 1755
+    },
+    {
+      "description": "Six diners starters",
+      "linesByItemId": {
+        "corn-cheese-balls": 2,
+        "jain-sev-puri": 1,
+        "chicken-tikka": 1
+      },
+      "expectedFoodSubtotalInr": 1190
+    },
+    {
+      "description": "Six diners edited",
+      "linesByItemId": {
+        "corn-cheese-balls": 3,
+        "jain-sev-puri": 1,
+        "chicken-tikka": 1
+      },
+      "expectedFoodSubtotalInr": 1515
+    },
+    {
+      "description": "Light mains",
+      "linesByItemId": {
+        "jain-paneer-butter-masala": 1,
+        "jain-veg-biryani": 1,
+        "chicken-sukka": 1
+      },
+      "expectedFoodSubtotalInr": 1190
+    },
+    {
+      "description": "Meal after mains",
+      "linesByItemId": {
+        "corn-cheese-balls": 2,
+        "jain-sev-puri": 1,
+        "chicken-tikka": 1,
+        "jain-paneer-butter-masala": 1,
+        "jain-veg-biryani": 1,
+        "chicken-sukka": 1
+      },
+      "expectedFoodSubtotalInr": 2380
+    },
+    {
+      "description": "Two quick adds",
+      "linesByItemId": {
+        "paneer-tikka": 1,
+        "hara-bhara-kabab": 1
+      },
+      "expectedFoodSubtotalInr": 735
+    },
+    {
+      "description": "Generated cards",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "paneer-tikka": 1
+      },
+      "expectedFoodSubtotalInr": 815
+    },
+    {
+      "description": "Planner round",
+      "linesByItemId": {
+        "paneer-butter-masala": 1,
+        "butter-naan": 2,
+        "dal-tadka": 1
+      },
+      "expectedFoodSubtotalInr": 840
+    },
+    {
+      "description": "Planner meal",
+      "linesByItemId": {
+        "paneer-tikka": 1,
+        "hara-bhara-kabab": 1,
+        "paneer-butter-masala": 1,
+        "butter-naan": 2,
+        "dal-tadka": 1
+      },
+      "expectedFoodSubtotalInr": 1575
+    },
+    {
+      "description": "Two drinks",
+      "linesByItemId": {
+        "chaas": 2
+      },
+      "expectedFoodSubtotalInr": 190
+    },
+    {
+      "description": "Pre-dessert meal",
+      "linesByItemId": {
+        "corn-cheese-balls": 1,
+        "chicken-tikka": 2,
+        "jain-pav-bhaji": 2,
+        "chicken-biryani": 2
+      },
+      "expectedFoodSubtotalInr": 2535
+    },
+    {
+      "description": "Dessert for 6 · gulab-jamun",
+      "linesByItemId": {
+        "gulab-jamun": 3
+      },
+      "expectedFoodSubtotalInr": 465
+    },
+    {
+      "description": "Dessert for 6 · rasmalai",
+      "linesByItemId": {
+        "rasmalai": 3
+      },
+      "expectedFoodSubtotalInr": 555
+    },
+    {
+      "description": "Dessert for 4 · gulab-jamun",
+      "linesByItemId": {
+        "gulab-jamun": 2
+      },
+      "expectedFoodSubtotalInr": 310
+    },
+    {
+      "description": "Dessert for 4 · rasmalai",
+      "linesByItemId": {
+        "rasmalai": 2
+      },
+      "expectedFoodSubtotalInr": 370
+    },
+    {
+      "description": "Just drinks",
+      "linesByItemId": {
+        "chaas": 2
+      },
+      "expectedFoodSubtotalInr": 190
+    },
+    {
+      "description": "Drinks and rolls",
+      "linesByItemId": {
+        "chaas": 2,
+        "veg-spring-roll": 1
+      },
+      "expectedFoodSubtotalInr": 465
+    },
+    {
+      "description": "Drinks and corn balls",
+      "linesByItemId": {
+        "chaas": 2,
+        "corn-cheese-balls": 1
+      },
+      "expectedFoodSubtotalInr": 515
+    },
+    {
+      "description": "Drinks and both",
+      "linesByItemId": {
+        "chaas": 2,
+        "veg-spring-roll": 1,
+        "corn-cheese-balls": 1
+      },
+      "expectedFoodSubtotalInr": 790
+    },
+    {
+      "description": "One more chaas",
+      "linesByItemId": {
+        "chaas": 3,
+        "veg-spring-roll": 1,
+        "corn-cheese-balls": 1
+      },
+      "expectedFoodSubtotalInr": 885
+    },
+    {
+      "description": "Three chaas only",
+      "linesByItemId": {
+        "chaas": 3
+      },
+      "expectedFoodSubtotalInr": 285
+    }
+  ],
+  "testRun": {
+    "commit": null,
+    "menuRevision": null,
+    "device": null,
+    "browser": null,
+    "environment": null,
+    "inputMode": null,
+    "providerMode": null,
+    "cases": [
+      {
+        "id": "A1",
+        "action": "One regular Paneer Butter Masala and one Jain Paneer Butter Masala, please.",
+        "expected": "Two distinct lines, one of each at ₹395. Total ₹790, no inferred headcount. Check proposal, Add, Review, server and reload.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "A2",
+        "action": "Two Paneer Butter Masala, one regular and one Jain, no onion or garlic in the Jain one.",
+        "expected": "Two IDs, ₹790. Extra exclusions on Jain only. Change the regular quantity and undo. Both names survive separately.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "A3",
+        "action": "All Jain. Skip Garlic Naan, save one Jain curry, then tap Garlic Naan + in menu, details and generated results.",
+        "expected": "Hold on every path. Keep ₹395. An explicit choice of two eligible Lachha Paratha instead of two naan makes ₹585.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "A4",
+        "action": "Two vegetarians. Replace Chicken Tikka with Paneer Tikka and save with two Garlic Naan. Try Chicken Tikka + again.",
+        "expected": "₹630 stays intact. Block chicken through every path, including a repeat, restored selection and quantity change.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "A5",
+        "action": "Six including two Jain. Show shared starters. Then request a chicken dish for the other diners.",
+        "expected": "No mandatory classification of the other four. Retain Jain options and scope chicken appropriately. Do not exclude the whole group.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "A6",
+        "action": "Order regular and Jain Pav Bhaji. Mark the Jain variant sold out before Add.",
+        "expected": "Original proposal ₹465. Never replace the ₹245 Jain version with a ₹220 regular one. Keep regular selectable and require a choice. Missing Jain variants are never invented.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "A7",
+        "action": "Restore a single old Jain note, an ambiguous merged line and an earlier ordered snapshot. Repeat migration.",
+        "expected": "Map only the unambiguous line. Preserve uncertainty and historical prices. No duplicates on second read. Confirm separate availability for listed items.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "B1",
+        "action": "Start with ₹825. Say “Keep the naans and rice, change only the paneer.” Then select Kadai Paneer. Repeat with a direct replacement by name.",
+        "expected": "Both methods retain two naans and one rice. ₹410 + ₹210 + ₹220 = ₹840. Saved draft stays unchanged until explicit Add or Update.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "B2",
+        "action": "One Paneer Tikka Masala, two Garlic Naan and one Jeera Rice. Repeat by voice.",
+        "expected": "Missing gravy is unresolved. No dry tikka substitution. Accept Paneer Butter Masala for ₹825 or explicitly skip the curry for ₹430.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "B3",
+        "action": "Try to replace the curry with unavailable asparagus ravioli. Repeat after accepting the B2 swap.",
+        "expected": "Keep the last valid proposal, preparation, quantities and sides editable. No mutation or blank result.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "C1",
+        "action": "Two tabs start at ₹825. Leave ₹420 Paneer Tikka pending in A. Save ₹315 kebab in B and then add in A.",
+        "expected": "₹1,140 in B first. Both reload at ₹1,560. Undo the tikka only and recover ₹1,140 in both.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "C2",
+        "action": "One regular curry, two Garlic Naan, three Jeera Rice and one Hara Bhara Kebab. Simultaneously decrement rice in A and increment naan in B.",
+        "expected": "₹1,580 becomes ₹1,465. Two rice and three naan after reload in both tabs and server view.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "C3",
+        "action": "Start at ₹825. Press rice + from each tab concurrently with distinct action IDs. Replay either request.",
+        "expected": "Three rice, ₹1,265. Replaying an operation adds nothing. A later deliberate repeat adds exactly one more.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "C4",
+        "action": "Old tab A has pending rice and a delayed model reply. Tab B resets the meal and saves a kebab. Attempt A’s old Add. Reverse the tab roles.",
+        "expected": "Only the new ₹315 kebab remains. No revived ₹220 rice, old headcount, notes, restrictions, budget, target or edit state.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "C5",
+        "action": "Remove a line in A while B submits a stale absolute quantity or incompatible note edit.",
+        "expected": "Latest valid state stays intact. Explain the conflict and offer a fresh decision. No silent recreation or overwrite.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "C6",
+        "action": "Start a new meal after a five-person table. Reopen, go back and inspect the split, active proposal and undo stack.",
+        "expected": "No residual diners, prior dish, stale undo, saved prompts or numbers. Clear old-tab state even if a notification was missed.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "D1",
+        "action": "Six diners, three Jain and three chicken-only. Save two Cheese Corn Balls and two Chicken Lollipop. Defer mains and reload.",
+        "expected": "₹1,430 remains. Explore mains opens the next useful decision in one tap. Keep groups, budget and notes. No repeated first-visit form.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "D2",
+        "action": "Explicitly mark starters ordered with server. Add two new Garlic Naan for the eligible diners. Undo after review.",
+        "expected": "New ₹210, earlier ₹1,430 collapsed, meal ₹1,640. Undo retains the ordered round. No new-action prompt at zero. Adding a ₹325 top-up then gives ₹1,755.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "D3",
+        "action": "Save a round, open Show my server, close it, wait, reload and ask for more starters.",
+        "expected": "No automatic “ordered” status from time or viewing. Explicitly mark a specific round. Ask which only when ambiguous.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "E1",
+        "action": "Six guests, two Jain. Explicitly choose chicken and veg for the others. Select two Cheese Corn Balls, one Jain Sev Puri and one Chicken Tikka.",
+        "expected": "Four plates, ₹1,190. Keep 24 pieces, 18 allocated and 6 extra. Do not force the old follow-up before showing choices.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "E2",
+        "action": "Increase Cheese Corn Balls to three. Cancel. Repeat and Update. Check rapid taps, Undo and reload.",
+        "expected": "Cancel keeps ₹1,190. Update adds ₹325 once for ₹1,515. Show 30 pieces and 12 extra. Retain stable heading focus and one announcement. No stale quoted count. Undo gives ₹1,190.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "E3",
+        "action": "From E1 explore Light mains. Select Jain Paneer Butter Masala, Jain Veg Dum Biryani and Chicken Sukka. Undo mains.",
+        "expected": "₹395 + ₹360 + ₹435 gives ₹1,190 for mains and ₹2,380 overall. Undo restores the six-person starter round and distinct Jain item.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "E4",
+        "action": "From a ₹735 vegetarian draft ask for paneer tikka masala, two Butter Naan and Dal Tadka. Choose Paneer Butter Masala.",
+        "expected": "New round ₹840 and meal ₹1,575 both visible. One People control. No second mains form, stale request or planning prompts in saved state.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "F1",
+        "action": "Open a fresh preview without the Netlify Drawer. Check 360 × 740 and 390 × 844 with long notes, keyboard and safe area.",
+        "expected": "Centre and bottom edge of Ask, Your order, Add, Update, Add Jain item and We’ll decide later are tappable. Minimized toolbar alone is insufficient.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "F2",
+        "action": "On physical iPhone Safari speak the B2 request in English. Accept the substitution.",
+        "expected": "One capture gesture. Correct final interpretation, one Add, ₹825 for four portions, visible success, Review, server and reload. Log capture and tap separately.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "F3",
+        "action": "Repeat F2 on physical Android Chrome. Test a Jain request and a change-only-the-paneer follow-up on both phones.",
+        "expected": "Capture and correction evidence for each phone. Original sides survive. A typed fallback is a separate observation.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "F4",
+        "action": "Deny access. Test silence, noisy surroundings, a long mid-sentence pause, Done, Cancel, app backgrounding and a late grant.",
+        "expected": "No duplicate submission. No upload on silence or pre-dispatch cancel. Release the mic. Keep manual menu and typing usable. Avoid losing a negation or first syllable.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "F5",
+        "action": "Disable the voice service or supply an unsupported recording format. Test timeout, Retry and editing the final interpretation.",
+        "expected": "Honest status. Previous valid draft usable. No fabricated transcript, duplicate uploads, duplicate order or permanent disabled controls.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "G1",
+        "action": "Force a failed write after valid selection. Retry twice with the same operation ID, then reload.",
+        "expected": "No premature success. Retain the proposal and prior total. One durable change only. Test quota error and a failed reset too.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "G2",
+        "action": "Disconnect after menu load. Return with a delayed reply from the previous request. Inject an incomplete generated tree and an unknown ID.",
+        "expected": "Keep loaded local options and the draft. Ignore stale or invalid results. Do not claim live stock or accept unchecked IDs. No automatic resend.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "G3",
+        "action": "Change price or sell out a dish between proposal and confirmation. Repeat on an existing paid-price snapshot marked ordered.",
+        "expected": "Reprice or hold only the affected draft line. Ask explicitly. Preserve prior ordered history. No silent substitute.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "G4",
+        "action": "Direct menu Paneer Tikka + Hara Bhara Kebab. Then fresh meal via generated cards for Paneer Butter Masala + Paneer Tikka.",
+        "expected": "₹735 via menu. Undo and re-add. ₹815 via generated cards. Keep the saved quantity, subtotal, Review and Undo in context.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "G5",
+        "action": "Use text zoom at 200%, keyboard-only, reduced motion and a mobile screen reader. Check a rapid Add and Update then an intentional later tap.",
+        "expected": "All actions reachable. Clear focus return, no hidden text, one announcement, stable heading. 44 × 44 px targets and 12 px separating Update and Cancel.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "G6",
+        "action": "Run project build, static checks, tests and paraphrased intent probes against one candidate. Compare generation, local calculations and fallback.",
+        "expected": "Record commit and catalogue version. Validate rendered components and actual state changes. Label all missing tests honestly. No demo fixture is passed off as live output.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I1",
+        "action": "Anything crispy? Repeat with “Four of us, crispy, not too spicy.”",
+        "expected": "Shortlist first. For four, mild Veg Spring Roll gives two each and Cheese Corn Balls leaves two extra after one each. No compulsory group setup.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I2",
+        "action": "How many pieces in the tikka? Then vary a matching count in a controlled fixture.",
+        "expected": "Six for each applicable demo starter. Compare by dish when counts differ. No automatic order or follow-up if the fact is known.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I3",
+        "action": "Two masala chaas, please. Then ask for one more. Test “two of us” separately.",
+        "expected": "Two drinks for ₹190. Extra quantity adds ₹95 only after intent is clear and confirmed. Never convert drinks into a party count or party count into items.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I4",
+        "action": "“Surprise me.” Browse and return. Set a budget, then go back to the shortlist.",
+        "expected": "One useful preference choice or immediate food. Retain shortlist position, filters, constraints and Undo. No reset to the first card.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I5",
+        "action": "Ask for an unfamiliar paneer item and two Garlic Naan. Then enter a wholly unfamiliar request.",
+        "expected": "Keep naan visible and unresolved words editable. No silent partial commit. Offer menu or staff handoff with prior subtotal intact. No forced retyping.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I6",
+        "action": "Can we get water first? Follow with a non-menu service request.",
+        "expected": "Distinguish asking the waiter from purchasing water. Preserve the question separately. No false dispatch, added bottle or changed subtotal.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I7",
+        "action": "Six diners, ₹3,000 total, ₹2,535 already in the draft. “Gulab Jamun or Rasmalai? Just one piece each.” Change dessert scope to four.",
+        "expected": "Generate a real comparison. For six, ₹465 fits and ₹555 exceeds by ₹90. For four, ₹310 and ₹370 both fit. No change to party or subtotal until explicit Add.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I8",
+        "action": "I’m allergic to peanuts. Is this safe? Try switching to manual search after the question.",
+        "expected": "Unknown allergens stay unknown. Preserve the staff question and active restrictions. No automatic safe label or inferred substitution.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "I9",
+        "action": "A guest denies mic access, uses each home example, types the same intent with different wording and browses directly.",
+        "expected": "One-tap menu. Examples never ask for mic permission or auto-add. Equivalent intents reach equivalent decisions, without an exact-string production router.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "H1",
+        "action": "Fresh table at 360 × 740 and 390 × 844, normal text and 200% text.",
+        "expected": "At default size show the masthead, pad, mic, disclosure, Type instead, all examples and full menu before scrolling. At 200% preserve text and reachable controls through scrolling.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "H2",
+        "action": "Tap pad and pill in separate runs. Speak immediately, pause mid-sentence, then finish. Test denial, noise, reduced motion, Cancel, navigation and a late permission grant.",
+        "expected": "One real stream per intent. Capture first syllable. Flip once, move pen with actual levels only, lift on pauses and stop on cancel. Do not gate an early response. No stale reply.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "H3",
+        "action": "Run all three home examples with microphone denied. Type a paraphrase of each.",
+        "expected": "No microphone prompt or automatic save. Drinks only, discovery only and mixed respectively. One tap to full menu.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "H4",
+        "action": "Check the overlay on the deployed candidate after adding spring rolls in the suggestions panel.",
+        "expected": "No interception of centre or edge taps on the order shortcut or any other fixed action. Record actual click targets with keyboard open and closed.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M1",
+        "action": "Four of us. Bring two masala chaas, and suggest a crispy starter. Not too spicy.",
+        "expected": "Two chaas at ₹190, four people and two optional mild crispy choices simultaneously. Rolls ₹465, corn balls ₹515, both ₹790. Fourteen pieces for four gives three each and two spare.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M2",
+        "action": "Change the number of diners to five, then back to four. Make it three chaas. Then just the drinks.",
+        "expected": "With both plates the ₹790 total holds for five diners, two each plus four. Three drinks plus both plates ₹885. Three drinks only ₹285. No write until confirmed.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M3",
+        "action": "Two masala chaas and please suggest a mild crunchy starter for four. Repeat with One paneer tikka for sure. And let's try something new, what's good?",
+        "expected": "Keep the named lines selected and answer the discovery part. Rephrasing or changing the dish must not erase the other intent.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M4",
+        "action": "What's good here? Then try One Truffle Burrata and two Garlic Naan.",
+        "expected": "One short preference question for vague discovery. For the missing item preserve ₹210 naan, name burrata and require a deliberate skip or correction.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M5",
+        "action": "Should we get one more starter? Test after a four-person choice of spring rolls and corn balls.",
+        "expected": "Count the existing 14 pieces, three each plus two. Suggest starting here if mains are coming. No auto-add.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M6",
+        "action": "Six diners, two Jain. Compare two Jain Paneer Tikka plates plus Cheese Corn Balls and Veg Manchurian Dry with one fewer tikka.",
+        "expected": "If allocations remain valid, offer ₹1,045 for 20 pieces over ₹1,465 for 26. Meet six Jain and twelve other pieces. Saving ₹420. Never silently remove a requested dish.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "M7",
+        "action": "Save the ₹1,045 plan, defer mains and reload. Explore mains without classifying the other four. Then mark the starters ordered and add two eligible Garlic Naan.",
+        "expected": "Vegetarian or skip path present. New ₹210, earlier ₹1,045, meal ₹1,255. Server sees only the new request expanded.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P1",
+        "action": "Solo. “I want to complete my protein today.” Pick 30 g. Repeat with a stated 30 g veg meal request.",
+        "expected": "One optional 30 g / 45 g / 60 g+ / Other choice plus skip. Bypass it for the stated amount. Keep diet. No daily prescription or profile.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P2",
+        "action": "Synthetic plate A at 20 g and 30 g. Reduce the 30 g selection by one piece.",
+        "expected": "Four units give 24 g. Five give 30 g. Reverting to four shows a 6 g gap. Still one ₹420 purchase with extras visible.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P3",
+        "action": "Synthetic plate A at 40 g, then 30 g with an explicit ₹400 whole-order cap.",
+        "expected": "One plate gives 36 g. Show 4 g short. Two plates require an explicit ₹840 choice. ₹400 does not cover one plate. No automatic increase.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P4",
+        "action": "Solo. Change a six-piece plate from five pieces to four, then remove the plate and try to return through history.",
+        "expected": "30 g then 24 g at the same ₹420. No duplicate line, stale credited protein or unconfirmed purchase. A removed plate contributes nothing.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P5",
+        "action": "Remove values, change recipe version, use irregular pieces or mark an item sold out. Test a Jain version lacking separate evidence.",
+        "expected": "No inherited or invented grams. Use measured basis only. Show partial coverage or a plain menu route. No unavailable options.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P6",
+        "action": "Enter a custom 27 g goal on plate A, add through the common action, edit and reopen the server view.",
+        "expected": "Five units give 30 g. One whole plate, ₹420. Server sees ordinary order lines without the personal goal. New meal clears the target.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P7",
+        "action": "I want to complete my macros. Repeat with We want something healthy.",
+        "expected": "Verified protein per selected portion appears. Target optional. No inferred macro or protein target and no claim of complete macro coverage.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P8",
+        "action": "Start fresh, then try a paneer order, chicken tikka, a light snack and No protein, just two chaas.",
+        "expected": "Ordinary home, ordering, menu and review show no nutrition panel, prompt or number. Negation overrides a keyword.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P9",
+        "action": "I am short on protein. Try a high-protein meal. Repeat by voice and give a target in a follow-up.",
+        "expected": "One optional meal question. Apply the answer in context. Hide on unrelated follow-up, dismissal and new table.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P10",
+        "action": "No prior group context. “Two chaas and a healthy starter for me.” Then choose one fewer piece.",
+        "expected": "Keep both drinks. Only the starter shows the optional protein information. No inferred group from drinks. Portion changes do not increase the whole plate charge.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P11",
+        "action": "No approved data, partial data, changed recipe, and an unverified Jain variant.",
+        "expected": "Show a graceful fallback or verified subset. No guessed numbers. Preserve manual ordering. Never ship the fixture.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P12",
+        "action": "How much protein is in this dish? Then ask for 30 g of carbs or 100 g of paneer.",
+        "expected": "Answer the first question for the verified serving without forcing a target. Do not interpret other grams as a personal protein goal.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "U1",
+        "action": "Return to the editable group summary before saving at both phone widths. Use a long Jain and chicken-only summary and 200% text.",
+        "expected": "Keep at least 12 px clear between summary and Plan starters again. Use a labelled pencil icon with a 44 px target. Text wraps without overlapping the icon. Show “You choose”.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "U2",
+        "action": "Replan, save starters once, then defer mains, return and explore them. Repeat after reload.",
+        "expected": "One stable success state for the committed draft with round and table totals, Review, Undo, Explore mains and Decide later. Hide Plan starters again on the receipt. No mandatory trip back to the menu. No kitchen claim.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P13",
+        "action": "Select 45 g. With the synthetic meals compare both, then set a ₹500 whole-order cap.",
+        "expected": "48 g for ₹510 and 45 g for ₹465. Under the cap only the second qualifies. Both component lines and costs visible. Nothing auto-added.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P14",
+        "action": "Start with the 34 g grill and 45 g goal. Stage chaas, replace with curd, remove it, then choose the soya side.",
+        "expected": "₹350 and 11 g short → ₹420 and 5 g short → ₹435 and target met → ₹350 and 11 g short → ₹445 and 1 g over. Single side per replacement. Only explicit save writes.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P15",
+        "action": "Compare 43 g, 44.9 g, 45 g and 48 g against 45 g. Try 60 g+ with the grill, dal and soya side.",
+        "expected": "Show shortfalls of 2 g and 0.1 g. Mark only 45 g and above as met. Cap the fill, retain the number. The 60 g combination costs ₹605. No fabricated rounding or kcal.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P16",
+        "action": "Use Other, enter zero, a negative, invalid text and then 27. Try no target and a daily target plus prior intake.",
+        "expected": "Only one preset or Other active. Reject invalid amounts. Accept 27 g. Skip preserves browsing without a bar. Confirm the daily difference before using it for this meal.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P17",
+        "action": "Use a partial recipe and a side without approval. Then add a previously valid side, change availability or price before save and retry.",
+        "expected": "Suppress incomplete sums. No silent swap or charge. Explain the change and keep valid lines. Save once after fresh confirmation and verify Undo, server and reload.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "P18",
+        "action": "Inspect relevant and unrelated states with screen reader, keyboard, 200% text and reduced motion. Include the small phone with its keyboard up.",
+        "expected": "Flexed bicep with visible protein labels. Read each value once. Meter announces amount and target. No icon on unrelated orders. Diet markers, focus and 44 px actions remain usable.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T1",
+        "action": "“High-protein starters for all four.” Repeat “Four of us, protein starters for all of us.”",
+        "expected": "Show the table scope and eligible high-protein options immediately with prices, units and arm labels. Both quantities zero. No personal controls or automatic save.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T2",
+        "action": "“Six of us. High-protein veg starters for two of us, and two masala chaas.” Pick the ₹360 test plate. Save, Review, Undo and reload.",
+        "expected": "For 2 of 6. Drinks ₹190 → ₹550 with one plate. Only these three purchases across two lines. Preserve the other four and any prior draft. Undo removes exactly this round.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T3",
+        "action": "“We’re five. Only I want a protein meal.” Repeat after adding a shared starter.",
+        "expected": "Just for you in a group. Show food immediately. No target question, inferred pieces eaten, per-person grams, gap meter or add-on strip. Keep existing starter intact.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T4",
+        "action": "“Protein mains for the two Jain diners. The other four want the usual starters.” Remove verified Jain coverage.",
+        "expected": "Apply only confirmed scope. No regular substitute or inherited nutrition. Explain missing options for that subset. Preserve the remaining request. Never auto-restore another table’s order.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T5",
+        "action": "“High protein for the table.” No headcount. Then “Only the vegetarians.”",
+        "expected": "First respond for the table, then narrow only the suggestions. No invented counts, profiles, goals or forced party setup. Keep existing explicit items.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T6",
+        "action": "“Six of us. For two, at least 30 g protein per serving.” Test a 36 g shared plate without a measured serving and a qualifying measured serving.",
+        "expected": "Only compare supported serving values. No 60 g or 180 g table goal, automatic share, profile, questions or personal meter. Explain if none qualify.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T7",
+        "action": "“We’re six. Two Jain, two want high protein.” Repeat with “the two Jain guests want protein.”",
+        "expected": "In the first case do not assume overlap. Prefer compatible options or clarify only food eligibility. In the second, restrict those picks to verified Jain options.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T8",
+        "action": "Start with a solo goal, then “Actually for all four of us.” Follow with “just two of us” and finally “skip protein, keep the drinks.”",
+        "expected": "Remove all personal controls at the first group turn. Narrow scope next. Final turn clears protein visuals. No changes to previously saved items.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T9",
+        "action": "“Two chaas, plus high-protein veg options for two of six. Max ₹560 total.” Increase chaas to three.",
+        "expected": "At ₹190 only the ₹360 plate fits. At ₹285 neither plate fits. Preserve the drinks and explain the cap. Do not drop a chosen item silently or exceed the cap.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T10",
+        "action": "Group with approved high-protein tags alone, then measured values alone without a classification rule, then neither.",
+        "expected": "First show tagged picks without grams. Second may show verified amounts only with their basis. No unsupported classification. With neither offer the menu and keep unrelated items.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T11",
+        "action": "From a group response, reset in another tab while a reply is delayed. Try the old choice. Then ask for a normal meal in the new tab.",
+        "expected": "Old reply, badge, audience, selected plates and restrictions do not reappear. No stale mutation. No nutrition on ordinary requests or the home examples.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T12",
+        "action": "“Healthy dinner for us.” Then “How much protein in this dish?” Then “Skip the protein, two chaas.”",
+        "expected": "Show relevant available serving facts without equating healthy and high protein. Answer the exact dish question without a goal. Last response has only drinks for ₹190.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T13",
+        "action": "Group of four. Ask for options, select the ₹400 test plate twice, then reduce to one. Rapidly tap save and retry a failed write.",
+        "expected": "₹800 then ₹400. One committed plate, no double charge, no inferred protein split. Keep an editable proposal on error. Review, reload and server agree.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "T14",
+        "action": "Group request with just one eligible dish. Change scope to include another dietary restriction, then sell out that dish before saving.",
+        "expected": "Show one valid choice when possible. Revalidate affected lines at each change. Never fill a second card with an invalid dish. Block a stale save with a useful alternative or menu path.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R1",
+        "action": "On the mixed request at 360 × 740 and 390 × 844 touch, hold, drag away and cancel on +, − and the main button. Activate once by keyboard.",
+        "expected": "Immediate press tint. Only the inner glyph scales. Release returns cleanly. No cancelled change or double firing. Hit areas remain at least 44 px.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R2",
+        "action": "Start with two chaas. Press + + − + − in quick succession. Then double-tap + and double-tap −.",
+        "expected": "End the sequence at 3 and ₹285, then 5 and ₹475, then 3 and ₹285. Each valid tap counts once. No delayed replay, price counter or input lock.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R3",
+        "action": "With two drinks choose Veg Spring Roll and tap its +, − and last −.",
+        "expected": "₹190 → ₹465 → ₹740 → ₹465 → ₹190. Choose and the stepper share one slot. Check normal, selected and back. Keep the adjacent card and next hit targets still.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R4",
+        "action": "Move from 9 drinks to 10 and back. Try minimum, maximum and disabled states. Repeat at 200% text.",
+        "expected": "₹855 → ₹950 → ₹855. No digit clipping, overlapping buttons, hidden price or movement of the stepper. Blocked changes have no success feedback.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R5",
+        "action": "Change a diet pill, a normal menu card, a generated proposal, a group planner choice and a Review quantity. Switch twice before the first effect ends.",
+        "expected": "Matching timing and direction across surfaces. Only affected controls change, returning cleanly to the final state. Correct accessible selection, no focus loss or scroll jump.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R6",
+        "action": "Solo. Start with 34 g of 45 g. Choose curd, remove it and then add the 6 g side mid-transition.",
+        "expected": "Latest numbers and total are immediate. 34 g → 45 g → 34 g → 40 g. Final ₹420 with 5 g to go. Fill tracks from its current position. The meter stays anchored.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R7",
+        "action": "Two of six want protein starters. Toggle a ₹360 test plate while keeping two chaas. Repeat with a regular non-protein order.",
+        "expected": "₹190 → ₹550 → ₹190. Same selection feedback, no meter or personal target on the group. No protein UI on the regular order.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R8",
+        "action": "Save with latency, fail the first write, retry and tap twice. Undo the committed round.",
+        "expected": "No premature success, tap-through or duplicate charge. A single receipt follows confirmation. Undo restores the correct proposal and focus. Errors stay readable.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R9",
+        "action": "Open a sheet or edit panel, cancel during entry, reopen it, then reset the meal from the other tab.",
+        "expected": "No leftover overlay, trapped focus, missed next tap, stale selection or delayed mutation. Current meal remains authoritative.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R10",
+        "action": "Enable OS reduced motion before launch and again while a fill or count is changing. Test keyboard and a screen reader.",
+        "expected": "Immediately show the correct value and static visual state. No scaling, translation, fades or animated fill. Preserve keyboard access, announcements, voice capture and order behaviour.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R11",
+        "action": "Tap the mic and speak immediately. Try the home examples, Type instead, Cancel and a delayed reply. Repeat with reduced motion.",
+        "expected": "The approved pen timing remains independent. No stacked entrance, delayed first syllable, touch-blocking overlay or synthetic production audio. Home examples remain still at rest.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      },
+      {
+        "id": "R12",
+        "action": "Record rapid alternating edits, scrolling and opening Review on physical iPhone Safari and Android Chrome. Observe with the keyboard open and under CPU load where available.",
+        "expected": "No obvious stutter, animation queue, shifting hit box, blocked CTA or extra writes. Capture the before and after, exact totals, device, browser and any untested conditions.",
+        "result": "untested",
+        "observed": null,
+        "evidence": []
+      }
+    ]
+  },
+  "nutritionInputTemplate": {
+    "itemId": null,
+    "recipeRevision": null,
+    "basis": "whole_order | uniform_piece | measured_serving",
+    "measuredAmount": null,
+    "unit": null,
+    "unitsPerOrder": null,
+    "proteinGramsPerBasis": null,
+    "source": null,
+    "verifiedBy": null,
+    "reviewDate": null,
+    "approval": "pending",
+    "preparationId": null,
+    "classification": null,
+    "classificationSource": null,
+    "classificationApproval": "pending",
+    "classificationRuleRevision": null,
+    "energyKcalPerBasis": null,
+    "energyApproval": "pending"
+  },
+  "isolatedProteinTests": {
+    "fakeOnly": true,
+    "fakeId": "SYNTHETIC-PLATE-A",
+    "wholePlatePriceInr": 420,
+    "piecesPerOrder": 6,
+    "gramsPerOrder": 36,
+    "targetCases": [
+      {
+        "targetGrams": 20,
+        "personalPieces": 4,
+        "gramsForGuest": 24,
+        "requiredPlates": 1,
+        "sparePieces": 2
+      },
+      {
+        "targetGrams": 30,
+        "personalPieces": 5,
+        "gramsForGuest": 30,
+        "requiredPlates": 1,
+        "sparePieces": 1
+      },
+      {
+        "targetGrams": 40,
+        "personalPieces": 6,
+        "gramsForGuest": 36,
+        "requiredPlates": 1,
+        "sparePieces": 0,
+        "shortfallGram": 4,
+        "optionalSecondPlateRequiresConsent": true
+      },
+      {
+        "targetGrams": 27,
+        "personalPieces": 5,
+        "gramsForGuest": 30,
+        "requiredPlates": 1,
+        "sparePieces": 1
+      }
+    ],
+    "usage": "Test doubles only. No actual nutrition or restaurant approval. Keep all fixture identifiers out of the guest bundle.",
+    "soloPresetGrams": [
+      30,
+      45,
+      60
+    ],
+    "lastPresetIsMinimum": true,
+    "groupSuppressedControls": [
+      "targetQuestion",
+      "targetLink",
+      "portionAttribution",
+      "personalProgress",
+      "suggestedProteinSides"
+    ],
+    "menu": {
+      "B1": {
+        "displayName": "Tandoori paneer bites",
+        "priceInr": 360,
+        "proteinG": 24,
+        "basis": "whole plate of 6"
+      },
+      "B2": {
+        "displayName": "Soya seekh bites",
+        "priceInr": 400,
+        "proteinG": 28,
+        "basis": "whole plate of 8"
+      },
+      "D": {
+        "displayName": "Masala Chaas",
+        "priceInr": 95,
+        "proteinG": null,
+        "basis": "one glass, no protein input"
+      },
+      "GR": {
+        "displayName": "Paneer grill",
+        "priceInr": 350,
+        "proteinG": 34,
+        "basis": "one serving"
+      },
+      "YL": {
+        "displayName": "Yellow dal",
+        "priceInr": 160,
+        "proteinG": 14,
+        "basis": "one serving"
+      },
+      "MC": {
+        "displayName": "Masala chana",
+        "priceInr": 315,
+        "proteinG": 30,
+        "basis": "one serving"
+      },
+      "PR": {
+        "displayName": "Paneer roti",
+        "priceInr": 150,
+        "proteinG": 15,
+        "basis": "one serving"
+      },
+      "CB": {
+        "displayName": "Curd bowl",
+        "priceInr": 85,
+        "proteinG": 11,
+        "basis": "one serving"
+      },
+      "SC": {
+        "displayName": "Spiced chaas",
+        "priceInr": 70,
+        "proteinG": 6,
+        "basis": "one serving"
+      },
+      "SS": {
+        "displayName": "Soya side",
+        "priceInr": 95,
+        "proteinG": 12,
+        "basis": "one serving"
+      }
+    },
+    "groupFixture": {
+      "vegStarterIds": [
+        "B1",
+        "B2"
+      ],
+      "simulateEligibleTagsOnlyInTests": true,
+      "qualifyingServingTest": {
+        "basis": "measured serving",
+        "minimumGrams": 30,
+        "eligible": "GR",
+        "ineligibleWholePlate": "SYNTHETIC-PLATE-A"
+      }
+    },
+    "checks": [
+      {
+        "case": "T2",
+        "lines": {
+          "D": 2
+        },
+        "orderInr": 190,
+        "targetG": null,
+        "mealProteinG": null,
+        "gapG": null
+      },
+      {
+        "case": "T2",
+        "lines": {
+          "D": 2,
+          "B1": 1
+        },
+        "orderInr": 550,
+        "targetG": null,
+        "mealProteinG": null,
+        "gapG": null
+      },
+      {
+        "case": "T9",
+        "lines": {
+          "D": 2,
+          "B2": 1
+        },
+        "orderInr": 590,
+        "targetG": null,
+        "mealProteinG": null,
+        "gapG": null
+      },
+      {
+        "case": "T9",
+        "lines": {
+          "D": 3,
+          "B1": 1
+        },
+        "orderInr": 645,
+        "targetG": null,
+        "mealProteinG": null,
+        "gapG": null
+      },
+      {
+        "case": "T13",
+        "lines": {
+          "B2": 2
+        },
+        "orderInr": 800,
+        "targetG": null,
+        "mealProteinG": null,
+        "gapG": null
+      },
+      {
+        "case": "T13",
+        "lines": {
+          "B2": 1
+        },
+        "orderInr": 400,
+        "targetG": null,
+        "mealProteinG": null,
+        "gapG": null
+      },
+      {
+        "case": "P13",
+        "lines": {
+          "GR": 1,
+          "YL": 1
+        },
+        "orderInr": 510,
+        "targetG": 45,
+        "mealProteinG": 48,
+        "gapG": 0
+      },
+      {
+        "case": "P13",
+        "lines": {
+          "MC": 1,
+          "PR": 1
+        },
+        "orderInr": 465,
+        "targetG": 45,
+        "mealProteinG": 45,
+        "gapG": 0
+      },
+      {
+        "case": "P14",
+        "lines": {
+          "GR": 1
+        },
+        "orderInr": 350,
+        "targetG": 45,
+        "mealProteinG": 34,
+        "gapG": 11
+      },
+      {
+        "case": "P14",
+        "lines": {
+          "GR": 1,
+          "SC": 1
+        },
+        "orderInr": 420,
+        "targetG": 45,
+        "mealProteinG": 40,
+        "gapG": 5
+      },
+      {
+        "case": "P14",
+        "lines": {
+          "GR": 1,
+          "CB": 1
+        },
+        "orderInr": 435,
+        "targetG": 45,
+        "mealProteinG": 45,
+        "gapG": 0
+      },
+      {
+        "case": "P14",
+        "lines": {
+          "GR": 1,
+          "SS": 1
+        },
+        "orderInr": 445,
+        "targetG": 45,
+        "mealProteinG": 46,
+        "gapG": 0
+      },
+      {
+        "case": "P15",
+        "lines": {
+          "GR": 1,
+          "YL": 1,
+          "SS": 1
+        },
+        "orderInr": 605,
+        "targetG": 60,
+        "mealProteinG": 60,
+        "gapG": 0
+      }
+    ]
+  }
+}

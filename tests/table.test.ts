@@ -41,11 +41,11 @@ test("a reviewed round adds once, however many taps, and keeps earlier rounds", 
 });
 
 test("breads by name: 2 Butter Roti + 1 extra Garlic Naan = ₹215", () => {
-  const asks = parseBreads("Harshal ko ek garlic naan, Rahul ko do butter roti");
+  const asks = parseBreads("One garlic naan for Harshal, two butter roti for Rahul");
   assert.deepEqual(asks, [{ who: "Harshal", dishId: "garlic-naan", qty: 1 }, { who: "Rahul", dishId: "butter-roti", qty: 2 }]);
   for (const a of asks) addDish(a.dishId, a.qty, a.who);
   assert.equal(foodTotal(), 105 + 110);
-  const more = parseBreads("Ek naan aur", ["garlic-naan", "butter-roti"]);
+  const more = parseBreads("One more naan", ["garlic-naan", "butter-roti"]);
   assert.deepEqual(more, [{ who: null, dishId: "garlic-naan", qty: 1 }]);
   addDish(more[0].dishId, more[0].qty, more[0].who);
   assert.equal(foodTotal(), 215 + 105);
@@ -62,7 +62,7 @@ test("bar tally: one ₹285 lager, assigned to one person only, never in food or
   assert.equal(foodTotal(), 420);
   assert.equal(addRound("r", "x", "starters", [{ dishId: "lager", qty: 1 }]), false); // a plan can't add alcohol
   saveUsual();
-  const saved = JSON.parse(localStorage.getItem("menu-sagar:usual")!);
+  const saved = JSON.parse(localStorage.getItem("tablesay:usual")!);
   assert.deepEqual(saved.lines, [{ dishId: "paneer-tikka", qty: 1 }]);
 });
 

@@ -1,7 +1,7 @@
 // Lifecycle timings for the test build: which stage a request reached and how long it took. Anonymous flow
 // ids and stage names only: never audio, words, dishes, diner details or personal goals. Kept in this tab's
 // session storage (the last 100 marks) for the device checks; nothing is sent anywhere.
-const KEY = "menu-sagar:lifecycle";
+const KEY = "tablesay:lifecycle";
 let flow = "";
 let t0 = 0;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());

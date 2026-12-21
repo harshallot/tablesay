@@ -14,7 +14,7 @@ export interface Party {
   others: Others | null; // what everyone who isn't veg eats; null until someone says
   eatsChicken: boolean; // the rest eat chicken, but nobody said yet whether they share veg plates
   mixedBoth: number; // with others "mixed": how many of them share veg plates too
-  allVeg: boolean; // "sab veg hain": no meat for anyone, even before anyone is counted
+  allVeg: boolean; // "we're all veg": no meat for anyone, even before anyone is counted
   kids: number; // part of the count, never extra
   budget: number | null; // rupees
   budgetScope: "round" | "meal" | null;
@@ -22,10 +22,10 @@ export interface Party {
   allergies: { allergen: Allergen; count: number }[];
   course: CourseAsk | null;
   hunger: "light" | "regular" | "hungry" | null;
-  riceLater: boolean; // "rice baad mein": keep rice out of this round
+  riceLater: boolean; // "rice later": keep rice out of this round
   craving: "crispy" | "tandoor" | "mild" | "spicy" | null;
   piecesEach: number; // editable starter heuristic for comparable bites
-  kuchBhi: boolean;
+  surprise: boolean;
   overlapAsk: boolean; // Jain/vegan and veg both given; need to know if they overlap
   note: string;
 }
@@ -33,7 +33,7 @@ export interface Party {
 export const EMPTY_PARTY: Party = {
   total: null, veg: 0, jain: 0, vegan: 0, rest: null, others: null, eatsChicken: false, mixedBoth: 0, allVeg: false, kids: 0,
   budget: null, budgetScope: null, spice: "any", allergies: [], course: null, hunger: null, riceLater: false, craving: null,
-  piecesEach: 3, kuchBhi: false, overlapAsk: false, note: "",
+  piecesEach: 3, surprise: false, overlapAsk: false, note: "",
 };
 
 export const headcount = (p: Party) => Math.max(p.total ?? 0, p.veg + (p.allVeg ? 0 : p.rest ?? 0));
@@ -41,7 +41,7 @@ export const headcount = (p: Party) => Math.max(p.total ?? 0, p.veg + (p.allVeg 
 export const restCount = (p: Party) => (p.allVeg ? 0 : Math.max(0, headcount(p) - p.veg));
 /**
  * Rules that hold for every plate this table adds, from what the table said about everyone: "both Jain" on a
- * table of two, or "sab veg". A table where only some are Jain or veg has no table-wide rule: those diners'
+ * table of two, or "all veg". A table where only some are Jain or veg has no table-wide rule: those diners'
  * needs are shown, never imposed on the others. Unknown preferences are not prohibitions.
  */
 export function tableRules(p: Party | null): { jain: boolean; veg: boolean } {
@@ -175,14 +175,11 @@ export function conflicts(d: Dish, p: Party): string[] {
 
 const WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, a: 1, an: 1,
-  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6, chah: 6, che: 6, cheh: 6, saat: 7, aath: 8, nau: 9, das: 10,
-  gyarah: 11, gyaarah: 11, barah: 12, baarah: 12, terah: 13, chaudah: 14, pandrah: 15, solah: 16, satrah: 17, athaarah: 18, atharah: 18,
-  unnees: 19, bees: 20, dedh: 1.5, dhai: 2.5, dhaai: 2.5,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
 };
-const NUM = "(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|an?|ek|do|teen|chaa?r|paa?nch|chhe|chhah|chah|cheh|che|saat|aath|nau|das|gyaa?rah|baa?rah|terah|chaudah|pandrah|solah|satrah|athaa?rah|unnees|bees)";
-const MONEY_NUM = "(\\d+(?:\\.\\d+)?|ek|do|teen|chaa?r|paa?nch|chhe|saat|aath|nau|das|gyaa?rah|baa?rah|terah|chaudah|pandrah|solah|satrah|athaa?rah|unnees|bees|dedh|dhaa?i|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen)";
-const EN: Record<string, number> = { fifteen: 15 };
-const num = (s: string) => (/^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : WORDS[s] ?? EN[s] ?? NaN);
+const NUM = "(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|an?)";
+const MONEY_NUM = "(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)";
+const num = (s: string) => (/^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : WORDS[s] ?? NaN);
 /** The last match wins, so "six, sorry, seven people" means seven. */
 const grab = (t: string, re: RegExp) => {
   const all = [...t.matchAll(new RegExp(re.source, "g"))];
@@ -192,43 +189,60 @@ const grab = (t: string, re: RegExp) => {
 };
 
 function moneyIn(t: string): number | null {
-  const sym = [...t.matchAll(/(?:₹|rs\.?|inr|rupees?)\s*([\d,]+(?:\.\d+)?\s*k?)\b|\b([\d,]{3,}|\d+(?:\.\d+)?\s*k)\s*(?:₹|rs\b|rupees?|bucks|mein\b|me\b|budget|ka budget|tak\b|ke andar|max\b)|\b(?:budget|under|within|upto|up to)\s*(?:of\s*|hai\s*)?([\d,]{3,}|\d+(?:\.\d+)?\s*k)\b/g)].at(-1);
+  const sym = [...t.matchAll(/(?:₹|rs\.?|inr|rupees?)\s*([\d,]+(?:\.\d+)?\s*k?)\b|\b([\d,]{3,}|\d+(?:\.\d+)?\s*k)\s*(?:₹|rs\b|rupees?|bucks|budget|max\b)|\b(?:budget|under|within|upto|up to)\s*(?:of\s*|is\s*)?([\d,]{3,}|\d+(?:\.\d+)?\s*k)\b/g)].at(-1);
   if (sym) {
     const raw = (sym[1] ?? sym[2] ?? sym[3]).replace(/[,\s]/g, "");
     const n = raw.endsWith("k") ? parseFloat(raw) * 1000 : parseFloat(raw);
     if (n >= 50) return Math.round(n);
   }
-  const spoken = [...t.matchAll(new RegExp(`\\b${MONEY_NUM}\\s+(sau|hundred|hazaa?r|thousand)\\b`, "g"))].at(-1);
+  const spoken = [...t.matchAll(new RegExp(`\\b${MONEY_NUM}\\s+(hundred|thousand)\\b`, "g"))].at(-1);
   if (spoken) {
-    const n = num(spoken[1]) * (/sau|hundred/.test(spoken[2]) ? 100 : 1000);
+    const n = num(spoken[1]) * (spoken[2] === "hundred" ? 100 : 1000);
     if (n >= 50) return Math.round(n);
   }
   return null;
 }
 
+/**
+ * The table's head count. A later count wins when it corrects the total ("six, sorry, seven people"), but a
+ * smaller "N of us" after a total is a part of the table ("Six of us. Two of us are Jain"), never a new total.
+ */
+function tableTotal(t: string): number {
+  const re = new RegExp(`\\b${NUM}\\s*(?:,\\s*)?(of us|people|persons|pax|guests|friends|adults)\\b|\\bwe(?:'re| are)\\s+${NUM}\\b|\\btable (?:for|of)\\s+${NUM}\\b`, "g");
+  let total = NaN;
+  for (const m of t.matchAll(re)) {
+    const n = num(m[1] ?? m[3] ?? m[4]);
+    if (isNaN(n)) continue;
+    const subset = m[2] === "of us" || /\bfor\s*$/.test(t.slice(0, m.index));
+    if (!isNaN(total) && subset && n < total) continue;
+    total = n;
+  }
+  return total;
+}
+
 const NEW_TABLE: (keyof Party)[] = ["total", "veg", "jain", "vegan", "rest", "others", "eatsChicken", "mixedBoth", "allVeg", "kids", "allergies", "overlapAsk"];
 
 /**
- * Reads "Six of us, two veg. Starters first." or "Hum chhe hain, do veg" into taps. Best effort; every field stays
+ * Reads "Six of us, two veg. Starters first." into taps. Best effort; every field stays
  * editable. A note that gives a new head count describes a new table, so earlier answers about who eats what are
  * dropped; a note without one only changes what it mentions.
  */
 export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
   const t = " " + text.toLowerCase().replace(/[’']/g, "'").replace(/[.!?]+(?=\s|$)/g, " , ") + " ";
-  const p: Party = { ...base, allergies: [...base.allergies], note: text.trim(), kuchBhi: false, craving: null };
+  const p: Party = { ...base, allergies: [...base.allergies], note: text.trim(), surprise: false, craving: null };
 
-  const totalN = grab(t, new RegExp(`\\b${NUM}\\s*(?:,\\s*)?(?:of us|people|persons|pax|guests|log|jan|jane|friends|adults)\\b|\\bhum\\s+${NUM}\\s+(?:hain|he|log)|\\bwe(?:'re| are)\\s+${NUM}\\b|\\btable (?:for|of)\\s+${NUM}\\b`));
+  const totalN = tableTotal(t);
   if (!isNaN(totalN)) {
     for (const k of NEW_TABLE) (p as unknown as Record<string, unknown>)[k] = (EMPTY_PARTY as unknown as Record<string, unknown>)[k];
     p.total = totalN;
   }
-  const ofThem = "(?:of (?:them|those|these)|un (?:dono |teeno |sab )?(?:mein|me) se|unmein se|unme se|in (?:dono |teeno )?(?:mein|me) se|dono (?:mein|me) se)";
+  const ofThem = `(?:of (?:them|those|these|us)(?:\\s+${NUM})?)`;
   const veg = grab(t, new RegExp(`\\b${NUM}\\s+(?:pure\\s+)?(?:veg(?:etarians?|gies|s)?|vegetarian)\\b(?!an)`));
-  const jain = grab(t, new RegExp(`\\b${NUM}\\s+(?:${ofThem}\\s+)?(?:is |are |hai |hain )?jains?\\b|\\b${ofThem}\\s+${NUM}\\s+jains?\\b`));
-  const vegan = grab(t, new RegExp(`\\b${NUM}\\s+(?:${ofThem}\\s+)?(?:is |are |hai |hain )?vegans?\\b|\\b${ofThem}\\s+${NUM}\\s+vegans?\\b`));
-  const kids = grab(t, new RegExp(`\\b${NUM}\\s+(?:kids?|child(?:ren)?|toddlers?|bach?che?|bacchas?)\\b`));
-  const nonveg = grab(t, new RegExp(`\\b${NUM}\\s+(?:non[- ]?veg(?:etarians?)?|meat[- ]eaters?|chicken[- ]?(?:eaters?|khaate|khate|waale|wale|eat))\\b|\\bbaa?ki\\s+(?:ke\\s+)?${NUM}\\b|\\b(?:the )?other\\s+${NUM}\\b`));
-  const included = new RegExp(ofThem).test(t) || /\b(in total|total|in all|including|altogether|mila ?ke)\b/.test(t);
+  const jain = grab(t, new RegExp(`\\b${NUM}\\s+(?:${ofThem}\\s+)?(?:is |are )?jains?\\b|\\b${ofThem}\\s+${NUM}\\s+jains?\\b`));
+  const vegan = grab(t, new RegExp(`\\b${NUM}\\s+(?:${ofThem}\\s+)?(?:is |are )?vegans?\\b|\\b${ofThem}\\s+${NUM}\\s+vegans?\\b`));
+  const kids = grab(t, new RegExp(`\\b${NUM}\\s+(?:kids?|child(?:ren)?|toddlers?)\\b`));
+  const nonveg = grab(t, new RegExp(`\\b${NUM}\\s+(?:non[- ]?veg(?:etarians?)?|meat[- ]eaters?|chicken[- ]?(?:eaters?|eat))\\b|\\b${NUM}\\s+(?:of (?:us|them)\\s+)?eats?\\s+(?:chicken|meat|non[- ]?veg)\\b|\\b(?:the )?(?:other|rest of us|remaining)\\s+${NUM}\\b`));
+  const included = new RegExp(ofThem).test(t) || /\b(in total|total|in all|including|altogether)\b/.test(t);
 
   if (!isNaN(veg)) p.veg = veg;
   if (!isNaN(jain)) p.jain = jain;
@@ -241,7 +255,7 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
   if (isNaN(veg) && (!isNaN(jain) || !isNaN(vegan))) p.veg = Math.max(p.veg, p.jain + p.vegan);
 
   // "Two of us, both Jain": everyone at the table is Jain, so everyone is veg too. "Both" here is not "eats both".
-  if (/\b(?:both|all|sab|sabhi|everyone(?: is)?|we'?re all|we are all|all of us)(?: are| hain| hai)? jains?\b/.test(t)) {
+  if (/\b(?:both|all|everyone(?: is)?|we'?re all|we are all|all of us)(?: are)? jains?\b/.test(t)) {
     const n = Math.max(p.total ?? 0, p.veg, p.jain, 1);
     p.jain = n;
     p.veg = n;
@@ -252,8 +266,8 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
     p.overlapAsk = false;
   }
 
-  const noChicken = /\b(?:chicken|meat|non[- ]?veg) (?:nahi|nahin|mat|not)\b|\bno (?:chicken|meat|non[- ]?veg)\b/.test(t);
-  if (/\b(all|sab|sabhi|pure|everyone(?: is)?|we're all|we are all) ?veg(?:etarian)?\b|\bno meat\b|\bvegetarian table\b/.test(t) || (noChicken && /\bveg\b/.test(t) && isNaN(nonveg))) {
+  const noChicken = /\b(?:chicken|meat|non[- ]?veg),? not\b|\bno (?:chicken|meat|non[- ]?veg)\b/.test(t);
+  if (/\b(all|pure|everyone(?: is)?|we're all|we are all) ?veg(?:etarian)?\b|\bno meat\b|\bvegetarian table\b/.test(t) || (noChicken && /\bveg\b/.test(t) && isNaN(nonveg))) {
     p.allVeg = true;
     p.rest = null;
     p.others = null;
@@ -263,13 +277,13 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
 
   // What the rest eat, only when someone said it.
   if (!p.allVeg) {
-    if (/\b(?:only|sirf|just) (?:chicken|non[- ]?veg)\b|\bchicken only\b|\bpaneer nahi\b|\bveg nahi khaate\b|\bsirf chicken\b/.test(t)) {
+    if (/\b(?:only|just) (?:chicken|non[- ]?veg)\b|\bchicken only\b|\bno paneer\b/.test(t)) {
       p.others = "chicken";
       p.eatsChicken = true;
-    } else if (/\bchicken (?:and|&|aur) veg|veg (?:and|&|aur) chicken|\bboth\b|\beat (?:everything|anything)\b|\bsab kuch kha|\bsab khate|\b(?:paneer|veg) bhi (?:chalega|chalta|khaa?yenge|kha lenge|kha lete|khaate|khate|ok)\b|\bhaan,? dono\b/.test(t)) {
+    } else if (/\bchicken (?:and|&) veg|veg (?:and|&) chicken|\bboth\b|\beat (?:everything|anything)\b|\b(?:paneer|veg) is (?:fine|ok) too\b|\byes,? both\b/.test(t)) {
       p.others = "both";
       p.eatsChicken = true;
-    } else if (!noChicken && /\bchicken (?:khaa?te|khaa?ta|kha lete|eaters?)\b|\beats? chicken\b|\bnon[- ]?veg\b|\bbaa?ki chicken\b/.test(t)) {
+    } else if (!noChicken && /\bchicken eaters?\b|\beats? chicken\b|\bnon[- ]?veg\b/.test(t)) {
       p.eatsChicken = true;
       if (p.others === null || !isNaN(totalN)) p.others = null;
     }
@@ -277,31 +291,31 @@ export function parseNote(text: string, base: Party = EMPTY_PARTY): Party {
 
   const budget = moneyIn(t);
   if (budget !== null) p.budget = budget;
-  // Negated "whole dinner" ("pura dinner nahi") means this round only.
-  if (/\b(?:whole|full|poora|pura|entire) (?:meal|dinner|khana|bill) (?:nahi|nahin|not)\b|\bnot (?:for )?the (?:whole|full) (?:meal|dinner)\b|\bthis round\b|\bstarters? (?:ke liye|only|tak)\b|\bfor (?:the )?starters\b/.test(t)) p.budgetScope = budget !== null || base.budget ? "round" : p.budgetScope;
-  else if (/\b(?:whole|full|poora|pura|entire) (?:meal|dinner|khana|bill)\b|\bsab mila ?ke\b|\bfor (?:the )?(?:whole )?meal\b/.test(t)) p.budgetScope = "meal";
+  // "Not the whole dinner" means this round only.
+  if (/\bnot (?:for )?the (?:whole|full|entire) (?:meal|dinner|bill)\b|\bthis round\b|\bstarters? only\b|\bfor (?:the )?starters\b/.test(t)) p.budgetScope = budget !== null || base.budget ? "round" : p.budgetScope;
+  else if (/\b(?:whole|full|entire) (?:meal|dinner|bill)\b|\bfor (?:the )?(?:whole )?meal\b/.test(t)) p.budgetScope = "meal";
 
-  if (/\bmains?\b|\bmain course\b|\bgravy\b|\bsabzi\b/.test(t) && !/\bstarters? (?:first|pehle|pahle)\b/.test(t)) p.course = "mains";
-  else if (/\bstarters?\b|\bsnacks? first\b|\bappetizers?\b|\bchakhna\b/.test(t)) p.course = "starters";
-  else if (/\b(full|whole|poora|pura) (meal|khana|dinner)\b(?! nahi)|\bdinner for\b/.test(t)) p.course = "meal";
+  if (/\bmains?\b|\bmain course\b|\bgravy\b|\bsabzi\b/.test(t) && !/\bstarters? first\b/.test(t)) p.course = "mains";
+  else if (/\bstarters?\b|\bsnacks? first\b|\bappetizers?\b/.test(t)) p.course = "starters";
+  else if (/\b(full|whole) (meal|dinner)\b|\bdinner for\b/.test(t)) p.course = "meal";
 
-  if (/\brice (?:baad (?:mein|me)|later|after)\b|\bno rice\b|\brice nahi\b/.test(t)) p.riceLater = true;
-  const crave = t.match(/\b(?:kuch|something|anything) (crispy|crunchy|tandoori|grilled|smoky|mild|halka|spicy|teekha|tikha)\b/);
+  if (/\brice (?:later|after)\b|\bno rice\b/.test(t)) p.riceLater = true;
+  const crave = t.match(/\b(?:something|anything) (crispy|crunchy|tandoori|grilled|smoky|mild|light|spicy)\b/);
   if (crave) {
     const w = crave[1];
-    p.craving = /crispy|crunchy/.test(w) ? "crispy" : /tandoori|grilled|smoky/.test(w) ? "tandoor" : /mild|halka/.test(w) ? "mild" : "spicy";
-    p.kuchBhi = true;
+    p.craving = /crispy|crunchy/.test(w) ? "crispy" : /tandoori|grilled|smoky/.test(w) ? "tandoor" : /mild|light/.test(w) ? "mild" : "spicy";
+    p.surprise = true;
   }
-  if (/\bkuch ?h?bhi\b|\byou decide\b|\b(?:tum|aap) (?:hi )?decide\b|\bsurprise (?:us|me)\b|\bsab chalega\b|\banything (?:is fine|works|goes)\b/.test(t)) p.kuchBhi = true;
-  if (/\b(?:zyada |too |very |bahut )?(?:spicy|teekha|tikha) (?:nahi|nahin|mat|not)\b|\bnot (?:too |very )?spicy\b|\bmild\b|\bless spicy\b|\bno spice\b|\bkam (?:teekha|tikha|mirchi|spicy)\b/.test(t)) p.spice = "mild";
-  else if (/\bspicy\b|\bteekha\b|\btikha\b|\bextra hot\b/.test(t)) p.spice = "hot";
-  if (/\blight\b|\bhalka\b|\bthoda\b/.test(t)) p.hunger = "light";
-  else if (/\bvery hungry\b|\bhungry\b|\bbhook(?:h)? lagi\b|\bzyada bhook\b/.test(t)) p.hunger = "hungry";
+  if (/\byou (?:decide|choose)\b|\bsurprise (?:us|me)\b|\banything (?:is fine|works|goes)\b/.test(t)) p.surprise = true;
+  if (/\bnot (?:too |very )?spicy\b|\bmild\b|\bless spicy\b|\bno spice\b/.test(t)) p.spice = "mild";
+  else if (/\bspicy\b|\bextra hot\b/.test(t)) p.spice = "hot";
+  if (/\blight\b/.test(t)) p.hunger = "light";
+  else if (/\bvery hungry\b|\bhungry\b/.test(t)) p.hunger = "hungry";
 
-  if (/allerg|can't have|cannot have|\bno\s|avoid|nahi kha/.test(t)) {
+  if (/allerg|can't have|cannot have|\bno\s|avoid/.test(t)) {
     for (const [re, a] of ALLERGEN_WORDS) {
       if (re.test(t) && !p.allergies.some((x) => x.allergen === a)) {
-        const c = grab(t, new RegExp(`\\b${NUM}\\s+(?:of us|people|log)?\\s*(?:are |is )?allergic`));
+        const c = grab(t, new RegExp(`\\b${NUM}\\s+(?:of us|people)?\\s*(?:are |is )?allergic`));
         p.allergies.push({ allergen: a, count: isNaN(c) ? 1 : c });
       }
     }
@@ -324,7 +338,7 @@ export function summary(p: Party): string {
     p.riceLater ? "Rice later" : "",
     p.budget ? `₹${p.budget.toLocaleString("en-IN")}${p.budgetScope === "round" ? " this round" : p.budgetScope === "meal" ? " whole meal" : ""}` : "",
     p.spice === "mild" ? "Not spicy" : p.spice === "hot" ? "Spicy" : "",
-    p.craving ? `Kuch ${p.craving === "tandoor" ? "tandoori" : p.craving}` : p.kuchBhi ? "Kuch bhi" : "",
+    p.craving ? `Something ${p.craving === "tandoor" ? "tandoori" : p.craving}` : p.surprise ? "Surprise me" : "",
     p.allergies.length ? `Avoiding ${p.allergies.map((a) => a.allergen.replace("_", " ")).join(", ")}` : "",
   ];
   return bits.filter(Boolean).join(" · ");
@@ -344,7 +358,7 @@ export function describeParty(p: Party): string {
   ].filter(Boolean).join("; ") + (p.note ? `\nThey said: "${p.note.slice(0, 200)}"` : "");
 }
 
-// ---------- Breads: "Harshal ko ek garlic naan, Rahul ko do butter roti", "ek naan aur" ----------
+// ---------- Breads: "One garlic naan for Harshal, two butter roti for Rahul", "one more naan" ----------
 
 export const BREAD_NAMES: [RegExp, string][] = [
   [/garlic naan/, "garlic-naan"], [/butter naan/, "butter-naan"], [/cheese naan/, "cheese-naan"], [/plain naan/, "plain-naan"],
@@ -357,15 +371,15 @@ export interface BreadAsk { who: string | null; dishId: string; qty: number }
 /** Additive bread asks. A bare "naan" or "roti" repeats the last naan or roti asked for, else the plain one. */
 export function parseBreads(text: string, recent: string[] = []): BreadAsk[] {
   const out: BreadAsk[] = [];
-  const clauses = text.toLowerCase().replace(/[’']/g, "'").split(/[,;.]|\baur\b(?=\s+\w+\s+ko\b)|\band\b(?=\s+\w+\s+(?:gets|wants|ko)\b)/);
+  const clauses = text.toLowerCase().replace(/[’']/g, "'").split(/[,;.]|\band\b(?=\s+(?:\w+\s+(?:gets|wants)\b|(?:a|an|one|two|three|four|\d+)\b))/);
   for (const c of clauses) {
     let dishId = BREAD_NAMES.find(([re]) => re.test(c))?.[1];
     if (!dishId && /\bnaan\b/.test(c)) dishId = [...recent].reverse().find((id) => id.endsWith("naan")) ?? "plain-naan";
     if (!dishId && /\broti\b/.test(c)) dishId = [...recent].reverse().find((id) => id.endsWith("roti")) ?? "tandoori-roti";
     if (!dishId || !DISH_BY_ID[dishId]) continue;
     const q = grab(" " + c + " ", new RegExp(`\\b${NUM}\\s+(?:more\\s+)?(?:\\w+\\s+)?(?:naan|roti|paratha|chapati|pav|dosa|bread)`));
-    const who = c.match(/\b([a-z][a-z]+)\s+ko\b/)?.[1] ?? c.match(/\bfor\s+([a-z][a-z]+)\b/)?.[1] ?? null;
-    const name = who && !["sab", "sabko", "us", "me", "mujhe", "the", "table", "everyone"].includes(who) ? who[0].toUpperCase() + who.slice(1) : null;
+    const who = c.match(/\bfor\s+([a-z][a-z]+)\b/)?.[1] ?? c.match(/^\s*([a-z][a-z]+)\s+(?:gets|wants)\b/)?.[1] ?? null;
+    const name = who && !["us", "me", "the", "table", "everyone", "all", "him", "her", "them"].includes(who) ? who[0].toUpperCase() + who.slice(1) : null;
     out.push({ who: name, dishId, qty: isNaN(q) ? 1 : q });
   }
   return out;

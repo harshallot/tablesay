@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DietMix component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes dm-popA{0%{transform:scale(.6)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes dm-popB{0%{transform:scale(.6)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes dm-leaf{0%,100%{transform:rotate(0)}30%{transform:rotate(-18deg)}70%{transform:rotate(12deg)}}
+@keyframes dm-cheer{0%{transform:scale(.4) rotate(-20deg)}60%{transform:scale(1.15) rotate(6deg)}100%{transform:none}}
+@keyframes ms-pop{0%{transform:scale(.6)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes ms-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes dm-sub{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ms-rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.dm-popA{animation:dm-popA .35s cubic-bezier(.3,1.4,.5,1)}
+.dm-popB{animation:dm-popB .35s cubic-bezier(.3,1.4,.5,1)}
+.dm-leaf{animation:dm-leaf .6s ease-in-out}
+.dm-cheer{animation:dm-cheer .45s cubic-bezier(.3,1.4,.5,1)}
+.ms-pop{animation:ms-pop .38s cubic-bezier(.3,1.4,.5,1)}
+.ms-draw{stroke-dasharray:24;animation:ms-draw .35s ease-out .1s both}
+.ms-rise{animation:ms-rise .35s ease-out}
+.dm-sub{animation:dm-sub .3s ease-out}
+@media (prefers-reduced-motion: reduce){.dm-popA,.dm-popB,.dm-leaf,.dm-cheer,.ms-pop,.ms-draw,.ms-rise,.dm-sub{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: {{ pad }}; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 12px">
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+    <div class="ms-rise" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 6px 8px 12px; background: #fff; border: 1px solid #e5ceb4; border-radius: 16px">
+      <span aria-hidden="true" class="ms-pop" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1e7a3c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ms-draw" d="M5 12l5 5 9-10"/></svg></span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; color: #5a3f30">Who eats what</span><strong style="font-size: 15px; line-height: 1.3">{{ summary }}</strong><sc-if value="{{ hasAllergy }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: #a5281b; font-weight: 600">{{ allergySummary }}</span></sc-if></span>
+      <button onClick="{{ edit }}" style="flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2b1a12; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Change</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isActive }}" hint-placeholder-val="{{ true }}">
+    <div>
+      <h2 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; line-height: 1.3; font-weight: 400">{{ question }}</h2>
+      <div role="status" style="margin-top: 4px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: {{ statusColor }}; font-weight: 600">
+        <sc-if value="{{ allSet }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" class="dm-cheer" style="width: 18px; height: 18px; border-radius: 50%; background: #1e7a3c; color: #fff; display: inline-flex; align-items: center; justify-content: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ms-draw" d="M5 12l5 5 9-10"/></svg></span></sc-if>
+        {{ statusText }}
+      </div>
+    </div>
+    <div style="background: #fff; border: 1px solid #e5ceb4; border-radius: 16px; overflow: hidden">
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+        <div class="{{ r.rowCls }}" style="display: flex; align-items: center; gap: 12px; min-height: {{ r.minH }}; padding: 6px 8px 6px {{ r.padL }}; border-top: {{ r.divider }}; background: {{ r.rowBg }}; transition: background .25s">
+          <span aria-hidden="true" class="{{ r.markCls }}" style="flex: none; width: 18px; height: 18px; border: 1.5px solid {{ r.c }}; border-radius: 3px; display: flex; align-items: center; justify-content: center; color: {{ r.c }}">
+            <sc-if value="{{ r.dot }}" hint-placeholder-val="{{ true }}"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ r.c }}"></span></sc-if>
+            <sc-if value="{{ r.tri }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 8H1z" fill="currentColor"/></svg></sc-if>
+            <sc-if value="{{ r.leaf }}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 20c0-9 5-15 15-16-1 10-7 15-15 16zM5 20l8-8"/></svg></sc-if>
+          </span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span style="font-size: {{ r.fs }}; font-weight: 600; display: flex; align-items: center; gap: 6px">{{ r.label }}<sc-if value="{{ r.isSub }}" hint-placeholder-val="{{ false }}"><span style="height: 20px; padding: 0 7px; border-radius: 999px; background: #f3e4d0; color: #5a3f30; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">of the {{ r.parent }}</span></sc-if></span>
+            <span style="font-size: 12px; color: #5a3f30">{{ r.sub }}</span>
+          </span>
+          <span style="display: flex; align-items: center; gap: 8px">
+            <button aria-label="{{ r.decLabel }}" onClick="{{ r.dec }}" style="width: {{ r.btn }}; height: {{ r.btn }}; border-radius: 50%; border: 1.5px solid #2b1a12; background: #fff; color: #2b1a12; font-size: 20px">−</button>
+            <span style="min-width: 16px; text-align: center; font-size: 17px; font-weight: 600">{{ r.n }}</span>
+            <button aria-label="{{ r.incLabel }}" onClick="{{ r.inc }}" disabled="{{ r.atCap }}" style="opacity: {{ r.incOp }}; width: {{ r.btn }}; height: {{ r.btn }}; border-radius: 50%; border: 1.5px solid #2b1a12; background: #fff; color: #2b1a12; font-size: 20px">+</button>
+          </span>
+        </div>
+      </sc-for>
+    </div>
+    <sc-if value="{{ showAllergies }}" hint-placeholder-val="{{ true }}">
+      <div>
+        <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px">Any allergies?</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{ allergyChips }}" as="a" hint-placeholder-count="6">
+            <button onClick="{{ a.pick }}" aria-pressed="{{ a.on }}" class="{{ a.cls }}" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ a.bd }}; background: {{ a.bg }}; color: {{ a.fg }}; font: 600 13px system-ui, sans-serif; display: flex; align-items: center; gap: 5px">
+              <sc-if value="{{ a.on }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg></sc-if>
+              {{ a.label }}
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <button onClick="{{ confirm }}" style="margin-top: auto; height: 52px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">Done</button>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"question":{"editor":"text","default":"Who eats what?","tsType":"string"},"partySize":{"editor":"int","min":1,"max":30,"default":4,"tsType":"number"},"counts":{"editor":null,"tsType":"{ veg: number; nonveg: number; jain?: number; vegan?: number; egg?: number }"},"mentioned":{"editor":null,"tsType":"(\"jain\" | \"vegan\" | \"egg\")[]"},"allergies":{"editor":null,"tsType":"string[]"},"allergyOptions":{"editor":null,"tsType":"string[]"},"showAllergies":{"editor":"boolean","default":true,"tsType":"boolean"},"status":{"editor":"enum","options":["active","confirmed"],"default":"active","tsType":"\"active\" | \"confirmed\""},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onConfirm":{"editor":null,"tsType":"(e: { counts: { veg: number; nonveg: number; jain?: number; vegan?: number; egg?: number }; allergies: string[] }) => void"},"onEdit":{"editor":null,"tsType":"() => void"},"$preview":{"width":390,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const party = this.props.partySize ?? 4;
+    const counts = this.state.counts ?? this.props.counts ?? { veg: 3, nonveg: 1, jain: 1, vegan: 0, egg: 0 };
+    const mentioned = this.props.mentioned ?? ['jain'];
+    const allergies = this.state.al ?? this.props.allergies ?? ['Peanut'];
+    const opts = this.props.allergyOptions ?? ['Peanut', 'Tree nuts', 'Dairy', 'Gluten', 'Mushroom', 'Shellfish'];
+    const status = this.state.status ?? this.props.status ?? 'active';
+    const done = status === 'confirmed';
+    const last = this.state.last;
+    // Only veg and non-veg show by default. Jain, vegan or egg-only appear as a
+    // subset row only when a guest mentions them (or a count arrives pre-filled).
+    const subs = {
+      jain: { label: 'Jain', sub: 'No onion, garlic or root veg', parent: 'veg', c: '#1e7a3c', leaf: true },
+      vegan: { label: 'Vegan', sub: 'No dairy, ghee or honey', parent: 'veg', c: '#1e7a3c', leaf: true },
+      egg: { label: 'Egg only', sub: 'Eggs, but no meat or fish', parent: 'non-veg', c: '#9a5a00', dot: true }
+    };
+    const show = (k) => mentioned.includes(k) || (counts[k] || 0) > 0;
+    const defs = [{ key: 'veg', label: 'Veg', sub: 'No meat, fish or egg', c: '#1e7a3c', dot: true }];
+    ['jain', 'vegan'].forEach((k) => { if (show(k)) defs.push({ key: k, isSub: true, capKey: 'veg', ...subs[k] }); });
+    defs.push({ key: 'nonveg', label: 'Non-veg', sub: 'Chicken, mutton, fish, egg', c: '#a5281b', tri: true });
+    if (show('egg')) defs.push({ key: 'egg', isSub: true, capKey: 'nonveg', ...subs.egg });
+    const subOf = (cap) => defs.filter((d) => d.isSub && d.capKey === cap).reduce((t, d) => t + (counts[d.key] || 0), 0);
+    const sum = (counts.veg || 0) + (counts.nonveg || 0);
+    const put = (key, v) => {
+      const next = { ...counts, [key]: Math.max(0, v) };
+      // shrinking a parent never leaves a subset bigger than it
+      ['veg', 'nonveg'].forEach((cap) => {
+        let over = defs.filter((d) => d.isSub && d.capKey === cap).reduce((t, d) => t + (next[d.key] || 0), 0) - (next[cap] || 0);
+        defs.filter((d) => d.isSub && d.capKey === cap).reverse().forEach((d) => { const cut = Math.min(over, next[d.key] || 0); if (cut > 0) { next[d.key] -= cut; over -= cut; } });
+      });
+      this.setState({ counts: next, last: key, tick: (this.state.tick || 0) + 1 });
+    };
+    const flip = (this.state.tick || 0) % 2 ? 'A' : 'B';
+    const rows = defs.map((d, i) => {
+      const n = counts[d.key] || 0;
+      const hit = last === d.key;
+      const atCap = d.isSub ? subOf(d.capKey) >= (counts[d.capKey] || 0) : false;
+      return {
+        ...d, dot: !!d.dot, tri: !!d.tri, leaf: !!d.leaf, n, isSub: !!d.isSub, parent: d.parent || '',
+        markCls: hit ? (d.leaf ? 'dm-leaf' : 'dm-pop' + flip) : '',
+        rowCls: d.isSub ? 'dm-sub' : '',
+        minH: d.isSub ? '52px' : '60px',
+        padL: d.isSub ? '42px' : '14px',
+        fs: d.isSub ? '14px' : '15px',
+        btn: d.isSub ? '36px' : '40px',
+        atCap, incOp: atCap ? 0.35 : 1,
+        rowBg: d.isSub ? '#fffaf4' : (n > 0 ? '#fffcf8' : '#fff'),
+        divider: i ? (d.isSub ? '1px dashed #f3e4d0' : '1px solid #f3e4d0') : '0',
+        decLabel: 'One fewer ' + d.label, incLabel: 'One more ' + d.label,
+        dec: () => put(d.key, n - 1),
+        inc: () => { if (!atCap) put(d.key, n + 1); }
+      };
+    });
+    const allergyChips = opts.map((label) => {
+      const on = allergies.includes(label);
+      return {
+        label, on, cls: on ? 'ms-pop' : '',
+        bg: on ? '#a5281b' : '#fff', fg: on ? '#fff' : '#2b1a12', bd: on ? '#a5281b' : '#e5ceb4',
+        pick: () => this.setState({ al: on ? allergies.filter((x) => x !== label) : [...allergies, label] })
+      };
+    });
+    let statusText = 'Everyone is sorted';
+    let statusColor = '#1e7a3c';
+    if (sum < party) { statusText = sum + ' of ' + party + ' set, ' + (party - sum) + ' to go'; statusColor = '#8a4b00'; }
+    if (sum > party) { statusText = sum + ' set, but the table is ' + party; statusColor = '#a5281b'; }
+    const part = (cap, name) => {
+      const n = counts[cap] || 0; if (!n) return '';
+      const inner = defs.filter((d) => d.isSub && d.capKey === cap && counts[d.key]).map((d) => counts[d.key] + ' ' + d.label).join(', ');
+      return n + ' ' + name + (inner ? ' (' + inner + ')' : '');
+    };
+    const summary = [part('veg', 'veg'), part('nonveg', 'non-veg')].filter(Boolean).join(' · ') || 'No preference';
+    return {
+      isDone: done, isActive: !done,
+      minH: done || (this.props.fit ?? false) ? '0' : '600px',
+      pad: done ? '8px 16px' : '16px',
+      summary,
+      hasAllergy: allergies.length > 0,
+      allergySummary: 'Allergy: ' + allergies.join(', '),
+      edit: () => { this.setState({ status: 'active' }); this.props.onEdit && this.props.onEdit(); },
+      question: this.props.question ?? 'Who eats what?',
+      rows, allergyChips, statusText, statusColor, allSet: sum === party,
+      showAllergies: this.props.showAllergies ?? true,
+      confirm: () => { this.setState({ status: 'confirmed' }); this.props.onConfirm && this.props.onConfirm({ counts, allergies }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

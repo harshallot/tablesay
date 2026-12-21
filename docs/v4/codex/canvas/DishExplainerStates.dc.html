@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C31 states · DishExplainer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 852px; height: 772px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Mild and tangy</div><div style="font-size: 12px; color: #5a3f30">Ingredients pop in, taste bars grow, steps slide in</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishExplainer"  hint-size="390px,680px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Spicy one</div><div style="font-size: 12px; color: #5a3f30">Same card for a hot dish, alt ask changes</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishExplainer" dish="{{ v80_1.dish }}" ingredients="{{ v80_1.ingredients }}" taste="{{ v80_1.taste }}" portion="{{ v80_1.portion }}" how-to="{{ v80_1.how_to }}" alt-label="Make it less spicy?" hint-size="390px,680px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 852, "height": 772}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"v80_1": {"dish": {"id": "vada", "name": "Vada Pav", "price": 85, "diet": "veg"}, "ingredients": [{"name": "Pav", "color": "#f1cf8e"}, {"name": "Potato vada", "color": "#e8a33a"}, {"name": "Dry garlic chutney", "color": "#c0391f"}, {"name": "Green chutney", "color": "#4e9a3b"}, {"name": "Fried chilli", "color": "#3f6d1e"}], "taste": {"tangy": 1, "sweet": 0, "spicy": 4, "crunchy": 3}, "portion": {"count": 1, "unit": "pav", "size": "About the size of a burger"}, "how_to": ["Hold it like a burger and go for it.", "Bite the fried chilli on the side only if you are brave.", "Two is normal. Nobody is judging."]}};
+  }
+}
+</script>
+</body>
+</html>

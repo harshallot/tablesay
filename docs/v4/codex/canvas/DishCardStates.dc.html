@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C7 states · DishCard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 2094px; height: 692px; padding: 24px; background: #f6eadb; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; gap: 24px; align-items: flex-start">
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Recommended</div><div style="font-size: 12px; color: #5a3f30">Badge gets a quick shine</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishCard"  hint-size="390px,600px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Added</div><div style="font-size: 12px; color: #5a3f30">+1 floats up, card wiggles, label cheers</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishCard" qty="{{ v6_1.qty }}" hint-size="390px,600px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Sold out</div><div style="font-size: 12px; color: #5a3f30">Greyed photo, offers something similar</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishCard" dish="{{ v6_2.dish }}" available="{{ v6_2.available }}" reason="" hint-size="390px,600px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Compact</div><div style="font-size: 12px; color: #5a3f30">For lists of 2–4</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishCard" variant="compact" dish="{{ v6_3.dish }}" hint-size="390px,140px"></dc-import>
+    </div>
+  </div>
+  <div style="width: 390px; flex: none; display: flex; flex-direction: column; gap: 8px">
+    <div style="height: 36px"><div style="font-size: 14px; font-weight: 700">Compact, added</div><div style="font-size: 12px; color: #5a3f30">Stepper pops in</div></div>
+    <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e5ceb4">
+      <dc-import name="DishCard" variant="compact" dish="{{ v6_4.dish }}" qty="{{ v6_4.qty }}" hint-size="390px,140px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 2094, "height": 692}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"v6_1": {"qty": 2}, "v6_2": {"dish": {"id": "sev", "name": "Sev Puri", "price": 125, "diet": "veg", "spice": 1, "temp": "room", "portion": "6 puris", "tags": ["Crunchy", "Jain on request"]}, "available": false}, "v6_3": {"dish": {"id": "dbp", "name": "Dahi Batata Puri", "price": 155, "diet": "veg", "spice": 0, "temp": "cold", "portion": "6 puris", "tags": ["Cooling curd", "Jain on request"], "badge": "Mild pick"}}, "v6_4": {"dish": {"id": "sev", "name": "Sev Puri", "price": 125, "diet": "veg", "spice": 1, "temp": "room", "portion": "6 puris", "tags": ["Crunchy", "Jain on request"]}, "qty": 1}};
+  }
+}
+</script>
+</body>
+</html>

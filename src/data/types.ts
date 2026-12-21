@@ -6,6 +6,12 @@ export type Spice = "none" | "mild" | "medium" | "hot" | "n/a";
 export type Sharing = "shared" | "individual" | "drinkers_only";
 export type Allergen = "milk" | "wheat" | "soy" | "egg" | "tree_nut" | "mustard" | "sesame" | "peanut" | "fish" | "crustacean" | "barley" | "gluten" | "mollusc" | "celery" | "sulphite";
 
+/**
+ * Energy and macronutrients for one order as sold (the portion_label), never per person. "estimated" values come
+ * from standard recipes and food-composition tables, not lab tests: say "about" and mark them as estimates.
+ */
+export interface Macros { kcal: number; protein: number; carbs: number; fat: number; status: "estimated" | "verified" }
+
 export interface Dish {
   id: string;
   name: string;
@@ -35,6 +41,7 @@ export interface Dish {
   available: boolean;
   allergens: string[]; // unverified hints, only ever used to block
   hasPhoto: boolean;
+  macros: Macros;
   /** Links a regular dish and its separately listed Jain version. Never merged: each has its own id, price and stock. */
   familyId?: string;
 }

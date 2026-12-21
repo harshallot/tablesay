@@ -16,6 +16,7 @@ import { startFresh } from "@/lib/stores";
 import { showToast } from "@/lib/toast";
 import { useStrings } from "@/lib/useLang";
 import { DietMark, money } from "./marks";
+import { useAmountCue } from "@/lib/motion/feedback";
 import { ServerView } from "./StaffView";
 
 const GROUPS: [string, (c: string) => boolean][] = [
@@ -89,7 +90,7 @@ export default function OrderSheet({ onClose, onPlanMains, startOnServer = false
   const addBreads = () => {
     const asks = parseBreads(breadText, lastBreads);
     if (!asks.length) {
-      showToast("Try “Harshal ko ek garlic naan” or “Ek naan aur”.");
+      showToast("Try “One garlic naan for Harshal” or “One more naan”.");
       return;
     }
     for (const a of asks) {
@@ -188,14 +189,14 @@ export default function OrderSheet({ onClose, onPlanMains, startOnServer = false
           <div className="field">
             <label htmlFor="bread-ask">Breads by name</label>
             <div style={{ display: "flex", gap: 8 }}>
-              <input id="bread-ask" className="text" value={breadText} onChange={(e) => setBreadText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addBreads()} placeholder="Harshal ko ek garlic naan, Rahul ko do butter roti" />
+              <input id="bread-ask" className="text" value={breadText} onChange={(e) => setBreadText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addBreads()} placeholder="One garlic naan for Harshal, two butter roti for Rahul" />
               <button className="secondary" onClick={addBreads} disabled={!breadText.trim() || !looksLikeBreadAsk(breadText)}>Add</button>
             </div>
           </div>
         )}
 
         {hasStarters && !hasMains && (
-          <button className="secondary wide" onClick={onPlanMains} style={{ marginTop: 8 }}>Aur kitni bhook hai? Plan mains</button>
+          <button className="secondary wide" onClick={onPlanMains} style={{ marginTop: 8 }}>How hungry are you? Plan mains</button>
         )}
 
         {t.bar.length > 0 && (
@@ -230,7 +231,7 @@ export default function OrderSheet({ onClose, onPlanMains, startOnServer = false
         <div className="totals" aria-live="polite">
           {split.earlier.length > 0 && <div className="bill-row"><span>New request</span><strong>{money(newTotal)}</strong></div>}
           {split.earlier.length > 0 && <div className="bill-row"><span>Already ordered with server</span><strong>{money(food - newTotal)}</strong></div>}
-          <div className="bill-row"><span>{split.earlier.length > 0 ? "Meal subtotal" : "Food"}</span><strong>{money(food)}</strong></div>
+          <div className="bill-row"><span>{split.earlier.length > 0 ? "Meal subtotal" : "Food"}</span><FoodTotal value={food} /></div>
           <div className="bill-row">
             <span>
               Food split evenly (estimate) between{" "}
@@ -279,4 +280,10 @@ export default function OrderSheet({ onClose, onPlanMains, startOnServer = false
       {staff && <div onClick={(e) => e.stopPropagation()}><ServerView onClose={() => setStaff(false)} /></div>}
     </div>
   );
+}
+
+/** The food total: exact at once, with a light cue on the changed figure only. */
+function FoodTotal({ value }: { value: number }) {
+  const ref = useAmountCue<HTMLElement>(value);
+  return <strong ref={ref}>{money(value)}</strong>;
 }

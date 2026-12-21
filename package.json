@@ -1,8 +1,8 @@
 {
-  "name": "kesar-lantern-table",
+  "name": "tablesay",
   "version": "0.1.0",
   "private": true,
-  "description": "Menu Sagar: a table menu that helps a group order, built with OpenUI for Burn the Chat.",
+  "description": "Tablesay: a table menu that helps a group order, built with OpenUI for Burn the Chat.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -27,7 +27,7 @@ export const APPROVED: Record<string, NutritionRecord> = {};
 /** The recipe each dish is made to today. A value measured for another revision is not used. */
 export const RECIPE_REVISION: Record<string, string> = {};
 /** Guest-facing protein results, off until approved values exist. */
-export const PROTEIN_ENABLED = process.env.NEXT_PUBLIC_MENU_SAGAR_PROTEIN === "1";
+export const PROTEIN_ENABLED = process.env.NEXT_PUBLIC_TABLESAY_PROTEIN === "1";
 
 export interface PlateInfo { id: string; pieces: number | null; price: number; available: boolean }
 

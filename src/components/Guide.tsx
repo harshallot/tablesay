@@ -23,7 +23,7 @@ const CLIENT_TIMEOUT_MS = 12000;
 // The guide remembers the table's context (people, limits) while the page is open, for this meal only:
 // "Start a new table" (here or in another tab) clears it at once.
 let remembered: { meal: string; state: GuideState } | null = null;
-const PIECE_EACH = /\b(ek[- ]ek|one each|a piece each|one piece each|piece each|ek piece|one piece)\b/;
+const PIECE_EACH = /\b(one each|a piece each|one piece each|piece each|one piece)\b/;
 const SWEET_IDS = new Set(MENU.filter((d) => d.course === "dessert" && typeof d.pieces === "number" && d.pieces > 0).map((d) => d.id));
 
 type View = { program: string | null; source: "generated" | "local" | "fallback" | null; loading: boolean };
@@ -132,7 +132,7 @@ export default function Guide({ initialText, onClose, onOpenDish, onPlan, onSwee
       setView({ program: null, source: null, loading: false });
       return;
     }
-    // "Gulab Jamun ya Rasmalai? Bas ek-ek piece." Named desserts sold by the piece, one each: the same
+    // "Gulab Jamun or Rasmalai? Just one piece each." Named desserts sold by the piece, one each: the same
     // dessert decision the tap path opens, scoped to the dishes they named. Computed on this phone.
     if (onSweets && PIECE_EACH.test(said.toLowerCase())) {
       const named = next.focus.filter((id) => SWEET_IDS.has(id));

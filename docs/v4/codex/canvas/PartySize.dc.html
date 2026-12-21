@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PartySize component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b1a12}a:hover{color:#5a3f30}
+@keyframes ps-bumpA{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes ps-bumpB{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes ps-hopA{0%{transform:translateY(10px) scale(.4)}60%{transform:translateY(-4px) scale(1.1)}100%{transform:none}}
+@keyframes ps-hopB{0%{transform:translateY(10px) scale(.4)}60%{transform:translateY(-4px) scale(1.1)}100%{transform:none}}
+@keyframes ps-quipA{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ps-quipB{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ms-pop{0%{transform:scale(.6)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes ms-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes ms-rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.ps-bumpA{animation:ps-bumpA .35s cubic-bezier(.3,1.4,.5,1)}
+.ps-bumpB{animation:ps-bumpB .35s cubic-bezier(.3,1.4,.5,1)}
+.ps-hopA{transform-origin:50% 100%;animation:ps-hopA .4s cubic-bezier(.3,1.4,.5,1)}
+.ps-hopB{transform-origin:50% 100%;animation:ps-hopB .4s cubic-bezier(.3,1.4,.5,1)}
+.ps-quipA{animation:ps-quipA .3s ease-out}
+.ps-quipB{animation:ps-quipB .3s ease-out}
+.ms-pop{animation:ms-pop .38s cubic-bezier(.3,1.4,.5,1)}
+.ms-draw{stroke-dasharray:24;animation:ms-draw .35s ease-out .1s both}
+.ms-rise{animation:ms-rise .35s ease-out}
+@media (prefers-reduced-motion: reduce){.ps-bumpA,.ps-bumpB,.ps-hopA,.ps-hopB,.ps-quipA,.ps-quipB,.ms-pop,.ms-draw,.ms-rise{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: {{ minH }}; box-sizing: border-box; padding: {{ pad }}; background: #fff7ef; color: #2b1a12; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 12px">
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+    <div class="ms-rise" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 6px 8px 12px; background: #fff; border: 1px solid #e5ceb4; border-radius: 16px">
+      <span aria-hidden="true" class="ms-pop" style="flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1e7a3c; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ms-draw" d="M5 12l5 5 9-10"/></svg></span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; color: #5a3f30">At the table</span><strong style="font-size: 15px; line-height: 1.3">{{ summary }}</strong></span>
+      <button onClick="{{ edit }}" style="flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2b1a12; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px">Change</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isActive }}" hint-placeholder-val="{{ true }}">
+    <h2 style="margin: 0; font-family: 'Varela Round', sans-serif; font-size: 20px; line-height: 1.3; font-weight: 400">{{ question }}</h2>
+    <div style="background: #fff; border: 1px solid #e5ceb4; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 28px">
+        <button aria-label="One fewer person" onClick="{{ decA }}" style="width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid #2b1a12; background: #fff; color: #2b1a12; font-size: 26px; line-height: 1">−</button>
+        <div style="text-align: center; min-width: 72px">
+          <div class="{{ bumpCls }}" style="font-family: 'Varela Round', sans-serif; font-size: 48px; line-height: 1">{{ adults }}</div>
+          <div style="font-size: 13px; color: #5a3f30; margin-top: 2px">{{ adultWord }}</div>
+        </div>
+        <button aria-label="One more person" onClick="{{ incA }}" style="width: 52px; height: 52px; border-radius: 50%; border: 0; background: #2b1a12; color: #fff7ef; font-size: 26px; line-height: 1">+</button>
+      </div>
+      <div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 4px; height: 26px">
+        <sc-for list="{{ people }}" as="p" hint-placeholder-count="4">
+          <span class="{{ p.cls }}" style="display: inline-flex"><svg width="{{ p.s }}" height="{{ p.s }}" viewBox="0 0 24 24" fill="{{ p.c }}" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></span>
+        </sc-for>
+        <sc-if value="{{ hasMore }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; font-weight: 600; margin-left: 4px">+{{ more }}</span></sc-if>
+      </div>
+      <div role="status" class="{{ quipCls }}" style="min-height: 20px; font-size: 14px; color: #5a3f30; text-align: center">{{ quip }}</div>
+    </div>
+    <sc-if value="{{ showKids }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 8px 0 16px; background: #fff; border: 1px solid #e5ceb4; border-radius: 14px">
+        <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Kids among them</span><span style="font-size: 13px; color: #5a3f30">Under 10, smaller portions</span></span>
+        <span style="display: flex; align-items: center; gap: 10px">
+          <button aria-label="One fewer kid" onClick="{{ decK }}" style="width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #2b1a12; background: #fff; color: #2b1a12; font-size: 20px">−</button>
+          <span style="min-width: 16px; text-align: center; font-size: 17px; font-weight: 600">{{ kids }}</span>
+          <button aria-label="One more kid" onClick="{{ incK }}" style="width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #2b1a12; background: #fff; color: #2b1a12; font-size: 20px">+</button>
+        </span>
+      </div>
+    </sc-if>
+    <button onClick="{{ confirm }}" style="margin-top: auto; height: 52px; border: 0; border-radius: 14px; background: #c0391f; color: #fff; font: 600 15px system-ui, sans-serif">{{ ctaLabel }}</button>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"question":{"editor":"text","default":"How many at the table?","tsType":"string"},"count":{"editor":"int","min":1,"max":30,"default":4,"tsType":"number"},"kids":{"editor":"int","min":0,"max":20,"default":1,"tsType":"number"},"showKids":{"editor":"boolean","default":true,"tsType":"boolean"},"max":{"editor":"int","min":2,"max":60,"default":20,"tsType":"number"},"status":{"editor":"enum","options":["active","confirmed"],"default":"active","tsType":"\"active\" | \"confirmed\""},"fit":{"editor":"boolean","default":false,"tsType":"boolean"},"onConfirm":{"editor":null,"tsType":"(e: { count: number; kids: number }) => void"},"onEdit":{"editor":null,"tsType":"() => void"},"$preview":{"width":390,"height":400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const max = this.props.max ?? 20;
+    const n = this.state.n ?? this.props.count ?? 4;
+    const kids = Math.min(this.state.k ?? this.props.kids ?? 1, n);
+    const status = this.state.status ?? this.props.status ?? 'active';
+    const done = status === 'confirmed';
+    const touched = this.state.touched;
+    const flip = n % 2 ? 'A' : 'B';
+    const shown = Math.min(n, 12);
+    const people = Array.from({ length: shown }, (_, i) => {
+      const isKid = i >= shown - Math.min(kids, shown);
+      return { s: isKid ? 18 : 24, c: isKid ? '#d98d1c' : '#2b1a12', cls: touched && i === shown - 1 ? 'ps-hop' + flip : '' };
+    });
+    let quip = 'Perfect for sharing plates.';
+    if (n === 1) quip = 'A table for one. Treat yourself.';
+    else if (n === 2) quip = 'A table for two. Lovely.';
+    else if (n >= 10) quip = 'Big table! I will ask them to join two.';
+    else if (n >= 6) quip = 'A proper gang. Sharing platters it is.';
+    if (kids > 0 && n < 10) quip += ' Small portions noted.';
+    const word = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+    const set = (patch) => this.setState({ touched: true, ...patch });
+    return {
+      isDone: done, isActive: !done,
+      minH: done || (this.props.fit ?? false) ? '0' : '400px',
+      pad: done ? '8px 16px' : '16px',
+      summary: word(n, 'person', 'people') + (kids ? ', ' + word(kids, 'kid', 'kids') : ''),
+      edit: () => { this.setState({ status: 'active' }); this.props.onEdit && this.props.onEdit(); },
+      question: this.props.question ?? 'How many at the table?',
+      adults: n,
+      adultWord: n === 1 ? 'person' : 'people',
+      bumpCls: touched ? 'ps-bump' + flip : '',
+      quipCls: touched ? 'ps-quip' + flip : '',
+      quip,
+      kids,
+      people,
+      hasMore: n > 12, more: n - 12,
+      showKids: this.props.showKids ?? true,
+      decA: () => set({ n: Math.max(1, n - 1), k: Math.min(kids, Math.max(1, n - 1)) }),
+      incA: () => set({ n: Math.min(max, n + 1) }),
+      decK: () => set({ k: Math.max(0, kids - 1) }),
+      incK: () => set({ k: Math.min(n, kids + 1) }),
+      ctaLabel: 'That is ' + word(n, 'person', 'people') + (kids ? ', ' + word(kids, 'kid', 'kids') : ''),
+      confirm: () => { this.setState({ status: 'confirmed' }); this.props.onConfirm && this.props.onConfirm({ count: n, kids }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

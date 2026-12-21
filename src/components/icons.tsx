@@ -68,3 +68,17 @@ export const Minus = () => (
     <path d="M5 12h14" />
   </svg>
 );
+
+/** Lucide "BicepsFlexed" (ISC licence, see LICENSE-lucide.txt). Decorative: always paired with visible words. */
+export const Biceps = ({ size = 18 }: { size?: number }) => (
+  <svg className="bicep" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1" />
+    <path d="M15 14a5 5 0 0 0-7.584 2" />
+    <path d="M9.964 6.825C8.019 7.977 9.5 13 8 15" />
+  </svg>
+);
+export const Arrow = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
