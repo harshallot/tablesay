@@ -1,6 +1,6 @@
 # Tablesay
 
-[Try Tablesay](https://kesar-lantern-table.vercel.app/)
+[Try Tablesay](https://tablesay.vercel.app/)
 
 Tablesay is a restaurant ordering app for a group sharing one phone. Guests can browse the menu, type a request or speak to the waiter. Tablesay remembers who each dish is for, suggests options that fit the group’s preferences and keeps a running total. Guests can edit the round before sending it to their server for confirmation.
 
