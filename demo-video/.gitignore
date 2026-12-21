@@ -1,0 +1,6 @@
+# Phone recordings and renders stay on your machine: they are large, and git keeps them forever.
+*.mp4
+*.mov
+*.wav
+out/
+node_modules/
