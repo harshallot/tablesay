@@ -52,6 +52,7 @@ const Context = z.object({
       }),
     )
     .max(20),
+  hasPending: z.boolean().optional(),
   askingParty: z.boolean().optional(),
   pendingOrders: z.array(z.object({ id, dishId: id })).default([]),
   lastView: z.array(id).max(30),
@@ -318,9 +319,8 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   const push = (c: Change) => out.changes.push(c);
 
   // ---------- DietMix elicitation ----------
-  // Who eats what, asked only when a diet or allergy is mentioned (or the guest taps Plan a
-  // round, which is a host control in dispatch). Headcount, category, budget and spice alone
-  // never open it: "we're six, something spicy under 300 each" asks only SpiceLevel.
+  // Handle explicit dietary needs first. A group size on its own can start planning
+  // once the rest of the turn has been checked for requests and questions.
   // The host decides from the transcript and the checked reply; stage B never invents counts.
   const rootAud = audiences.find((a) => a.id === root);
   const countByRule = (rule: string, exclude: string[] = []) =>
@@ -875,6 +875,15 @@ function project(env: TurnEnvelope, reply: StageAReply, transcript: string, out:
   if (cov.uncovered.length) {
     out.hold = { terms: cov.uncovered };
     ask({ kind: "coverage", terms: cov.uncovered });
+    intents.add("clarify");
+  }
+  // A bare group size starts the same tap-through flow as Plan a round. Never
+  // interrupt an existing decision or turn a correction into a new request.
+  const only = out.changes.length === 1 ? out.changes[0].op : null;
+  if (only?.kind === "party" && (only.total ?? 0) > 1 && ctx.partyTotal === null &&
+      !ctx.hasPending && !ctx.tasks.length && !ctx.lines.length && !ctx.dietMix && !dietKnown &&
+      planning && !reply.changes.length && !reply.unresolved.length && !out.questions.length && !out.conflict) {
+    ask({ kind: "diet_mix", rows: [], next: { suggest: true, course: null, spice: null } });
     intents.add("clarify");
   }
   // The bridge displays this while the next set of cards is being composed.

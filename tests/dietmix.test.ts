@@ -1,5 +1,4 @@
-// DietMix elicitation: who eats what, asked only when a diet/allergy is mentioned or Plan a round is tapped.
-// Typed turns go through the real stage A projection with the model's reply written here.
+// DietMix elicitation: typed and spoken turns use the real stage A projection with fixture replies.
 import "./setup";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -62,17 +61,17 @@ const change = (c: Partial<StageAChange>): StageAChange => ({
 const aud = (ref: string, count: number, rules: string[], relation = "partition", of = ["aud_table"]) =>
   ({ ref, count, rules, relation, of, evidence: ref }) as StageAReply["audiences"][number];
 
-async function say(text: string, extra: Partial<StageAReply> = {}): Promise<TurnResponse> {
-  __setPost(async ({ json }) => {
+async function say(text: string, extra: Partial<StageAReply> = {}, voice = false): Promise<TurnResponse> {
+  __setPost(async ({ json, audio }) => {
     const reply: StageAReply = {
       status: "ok", transcript: text, ack: null, partyTotal: null, audiences: [], changes: [],
       intents: [], unresolved: [], conflict: null, next: { focus: null, decision: null }, ...extra,
     };
-    const served = await serveTurn(json, null, { model: "test", callA: async () => ({ ok: true, raw: JSON.stringify(reply), ms: 1 }) });
+    const served = await serveTurn(json, audio ? new Uint8Array(64) : null, { model: "test", callA: async () => ({ ok: true, raw: JSON.stringify(reply), ms: 1 }) });
     return "body" in served ? served.body : { error: served.error };
   });
   try {
-    const { response } = await sendTurn({ text });
+    const { response } = await sendTurn(voice ? { audio: new Blob(["voice"]) } : { text });
     assert.ok(response, "no response");
     return response;
   } finally {
@@ -83,14 +82,67 @@ const suggest = (c: Partial<StageAChange> = {}) => ({ changes: [change({ evidenc
 const dietSay = (value: string, evidence: string) =>
   change({ ref: "c_diet", op: "restrict", constraintType: "diet" as never, value, evidence });
 
-test("DietMix opens only on a diet/allergy mention or the Plan a round tap: 'we are 8' alone does not", async () => {
+test("a group size alone offers a tap-only path through dietary choices to group ideas", async () => {
   start();
-  const r = await say("We are 8", { partyTotal: 8 });
-  assert.equal(getMeal().party.total, 8, "the headcount still lands");
-  assert.equal(dietPending(), undefined, "headcount alone never opens DietMix");
-  assert.equal(r.questions.some((q) => q.kind === "diet_mix"), false);
+  const r = await say("We are eight people.", { partyTotal: 8 });
+  assert.equal(getMeal().party.total, 8);
+  assert.deepEqual(r.questions.map((q) => q.kind), ["diet_mix"]);
+  assert.match(program(), /DietMix\(/);
+  assert.doesNotMatch(program(), /PartySize|DishCard/);
+  assert.equal(getMeal().audiences.length, 1, "no assumed split");
   assert.equal(getMeal().tasks.length, 0);
 
+  tapDm("veg_inc", 5);
+  tapDm("nonveg_inc", 3);
+  tapDm("avoid_mushroom");
+  tapDm("allergy_peanut");
+  tapDm("done");
+  assert.deepEqual(getMeal().tasks.map((t) => t.audienceIds), [["aud_veg"], ["aud_nonveg"]]);
+  assert.match(program(), /DishCard/);
+  assert.ok(getMeal().constraints.some((c) => c.type === "allergy" && c.value === "peanut"));
+  assert.ok(getMeal().constraints.some((c) => c.id === "con_avoid_mushroom"));
+  const add = Object.entries(active().actionMap).find(([, a]) => a.kind === "op" && a.op.kind === "stage");
+  assert.ok(add && tap(add[0]).ok);
+  assert.equal(getMeal().lines.length, 1);
+});
+
+test("a clear spoken group size goes straight to the picker and Skip shows table ideas after reload", async () => {
+  start();
+  await say("We are eight people.", { partyTotal: 8, audiences: [aud("aud_table", 8, [], "root", [])] }, true);
+  assert.match(program(), /DietMix\(/);
+  assert.equal(getMeal().party.total, 8);
+  __resetMealStore();
+  hydrateMeal("7");
+  tapDm("skip");
+  assert.equal(dietPending(), undefined);
+  assert.deepEqual(getMeal().tasks.map((t) => t.audienceIds), [["aud_table"]]);
+  assert.equal(getMeal().audiences.length, 1);
+  assert.match(program(), /DishCard/);
+  assert.ok(undo().ok);
+  assert.match(program(), /DietMix\(/);
+  assert.equal(getMeal().party.total, 8);
+  assert.ok(undo().ok, "undo the original spoken count in one tap");
+  assert.equal(getMeal().party.total, null);
+  assert.equal(dietPending(), undefined);
+});
+
+test("the headcount follow-up stays out of corrections, pending questions and explicit requests", async () => {
+  start(build({ kind: "party", total: 4, source: g }));
+  await say("Actually, there are eight of us", { partyTotal: 8 });
+  assert.equal(dietPending(), undefined);
+
+  start();
+  await say("Something spicy", suggest({ taste: "spicy" }));
+  await say("We are eight", { partyTotal: 8 });
+  assert.deepEqual(getMeal().pending.map((q) => q.kind), ["spice_level"]);
+
+  start();
+  await say("We are eight, suggest starters", { partyTotal: 8, ...suggest({ course: "starter" }) });
+  assert.equal(dietPending(), undefined);
+  assert.match(program(), /DishCard/);
+});
+
+test("a diet mention or the Plan a round tap opens DietMix", async () => {
   start();
   await say("We are 8, some Jain", { partyTotal: 8, changes: [dietSay("jain", "some Jain")] });
   assert.ok(dietPending(), "a diet mention opens the editor");

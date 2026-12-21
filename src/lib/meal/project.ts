@@ -140,6 +140,7 @@ export interface CompactContext {
     visible?: string[];
     prefs?: { taste?: string; ingredient?: string };
   })[];
+  hasPending?: boolean;
   askingParty?: boolean;
   pendingOrders: { id: string; dishId: string }[];
   /** Dish ids on the last visible view, in order. */
@@ -180,6 +181,7 @@ export function compactContext(m: Meal, caps: { lines?: number; history?: number
         ...(typeof prefs.ingredient === "string" ? { ingredient: prefs.ingredient } : {}),
       },
     })),
+    hasPending: m.pending.length > 0,
     askingParty: m.pending.some((q) => q.kind === "party_size"),
     pendingOrders: m.pending.flatMap(({ id, payload }) => payload.kind === "which_audience" ? [{ id, dishId: payload.dishId }] : []),
     lastView: active ? viewRefs(active) : [],

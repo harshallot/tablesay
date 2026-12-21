@@ -327,6 +327,13 @@ export async function sendTurn(
     if ((payload.kind === "which_line" || payload.kind === "which_task" || payload.kind === "which_dish") && !payload.options.length) continue;
     asks.push({ kind: "askPending", question: { id: payload.id, kind: payload.kind, payload, askedTurnId: turnId, createdAt: sent } });
   }
+  // Keep a new headcount and its planning prompt in one Undo, including after voice review.
+  const first = r.changes[0];
+  const followUp = asks.length === 1 ? asks[0].question : null;
+  if (r.changes.length === 1 && first.op.kind === "party" && followUp?.payload.kind === "diet_mix" && followUp.payload.next.suggest) {
+    r = { ...r, changes: [{ ...first, op: { ...first.op, followUp } }] };
+    asks.pop();
+  }
   const response = { ...r, questions: notices };
   if (voice && needsVoiceCheck(r, m)) {
     // A missing dish can have a question or alternatives but no changes to commit.
@@ -581,7 +588,7 @@ export function homeAction(id: string): Outcome {
       writeTurn(`turn_${uuid()}`, { kind: "tap" }, { questionId: `q_${sid(existing.id)}` });
       return { ok: true, changed: [] };
     }
-    // Tapping Plan a round is the one non-mention route into DietMix: who eats what, then ideas.
+    // Plan a round and a standalone group size both start with who eats what, then ideas.
     const turnId = `turn_${uuid()}`;
     const questionId = `plan_${uuid()}`;
     const payload = {

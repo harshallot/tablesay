@@ -499,6 +499,11 @@ export function reduce(m: Meal, op: Op): Reduced {
   }
   const r = apply(m, op);
   if (!r.ok) return r;
+  if (op.kind === "party" && op.followUp) {
+    const ask = apply(r.next, { kind: "askPending", question: op.followUp, opId: op.opId, mealId: m.mealId, baseRev: m.rev });
+    if (!ask.ok) return ask;
+    r.next = ask.next;
+  }
   for (const task of op.taskOps ?? []) {
     if (!["openTask", "decline", "defer", "browse"].includes(task.kind)) return fail("invalid");
     const result = apply(r.next, { ...task, opId: op.opId, mealId: m.mealId, baseRev: m.rev });
