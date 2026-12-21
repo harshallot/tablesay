@@ -78,6 +78,7 @@
   grid-template-columns: 30px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   column-gap: 12px;
+  row-gap: 2px;
   align-items: center;
   min-height: 56px;
   padding: 8px 6px 8px 12px;
@@ -93,13 +94,28 @@
   background: var(--ts-leaf, #1e7a3c); color: #fff;
   display: flex; align-items: center; justify-content: center;
 }
-.q-topic { grid-column: 2; grid-row: 1; font-size: 12px; color: var(--ts-tamarind-soft, #5a3f30); }
+.q-topic {
+  grid-column: 2; grid-row: 1; min-width: 0;
+  font-size: 12px; color: var(--ts-tamarind-soft, #5a3f30);
+}
 [data-state="confirmed"] > .question-prompt {
-  grid-column: 2; grid-row: 2;
+  grid-column: 2; grid-row: 2; min-width: 0;
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 15px; font-weight: 600; line-height: 1.3;
 }
-[data-state="confirmed"] > .question-options { grid-column: 3; grid-row: 1 / 3; display: block; }
+/* The options box must not keep the editor grid (spice 4-col, party 7-col,
+   budget 6-col): as a nested grid in the auto column it claimed the width and
+   squeezed the summary into a narrow column. Confirmed holds only Change. */
+.choice-chips[data-state="confirmed"] > .question-options,
+.party-size[data-state="confirmed"] > .question-options,
+.spice-level[data-state="confirmed"] > .question-options,
+.budget-picker[data-state="confirmed"] > .question-options {
+  grid-column: 3; grid-row: 1 / 3;
+  display: flex; align-items: center; justify-content: flex-end;
+  justify-self: end; align-self: center;
+  grid-template-columns: none; grid-template-rows: none; gap: 0;
+}
+[data-state="confirmed"] .question-option[data-state="change"] { white-space: nowrap; }
 .question-option[data-state="change"] {
   height: 40px; padding: 0 12px; border: 0; border-radius: 10px;
   background: transparent; color: var(--ts-tamarind, #2b1a12);
