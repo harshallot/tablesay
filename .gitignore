@@ -9,3 +9,6 @@ out
 next-env.d.ts
 .vercel
 .netlify
+
+# Local output from the design-taste-frontend skill
+.taste-skill

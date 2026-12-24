@@ -1,6 +1,12 @@
 # Tablesay: instructions for coding agents
 
-Start with `docs/v4/codex/PLAN.md`. Do its tasks in order, one pull request per task, each into `v4`.
+Current work is in `docs/v4/team/BACKLOG.md`. Take the top item unless the owner asks for something else. Use one pull request per task, each into `v4`.
+
+`docs/v4/codex/PLAN.md` is the December 2026 fix plan. Most of it has shipped, so use it for background and its acceptance turns, not as a to-do list. `docs/v4/LOG.md` records what shipped.
+
+## Team
+
+The owner starts the team with `/chief-of-staff`. Roles, file ownership and the report format are in `docs/v4/team/README.md`. Only `ui-designer` uses the `design-taste-frontend` skill, and the canvas wins where they disagree.
 
 ## Project
 

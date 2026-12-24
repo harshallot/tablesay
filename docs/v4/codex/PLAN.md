@@ -1,5 +1,7 @@
 # Tablesay V4: fix plan for Codex
 
+> **Status, 24 December 2026:** most of this plan has shipped. See [the log](../LOG.md) for details and [the backlog](../team/BACKLOG.md) for current work.
+
 Written 20 December 2026, against `v4` @ 077168c. Live build: https://tablesay.netlify.app.
 
 Read `AGENTS.md` first. Its rules apply to every task here.
